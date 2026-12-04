@@ -229,19 +229,6 @@ function updateChartLink() {
   window.history.replaceState(null, '', url);
 }
 
-for (const [value, period] of Object.entries(intervals)) {
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.textContent = value;
-  button.title = period.label;
-  button.dataset.interval = value;
-  button.addEventListener('click', () => {
-    desiredSymbol = undefined;
-    if (value !== currentInterval) selectMarket(currentMarket, value as Interval);
-  });
-  intervalGroup.append(button);
-}
-
 function selectMarket(market: Market, interval: Interval) {
   currentMarket = market;
   currentInterval = interval;

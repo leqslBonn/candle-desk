@@ -43,6 +43,9 @@
             <span class="market-price" id="price">—</span>
             <span class="currency">USDT</span>
             <span class="change" id="change" aria-label="เปลี่ยนแปลงจากราคาเปิดของแท่งล่าสุด">—</span>
+            <button class="favorite-toggle" id="favorite-toggle" type="button" aria-label="เพิ่มรายการโปรด" aria-pressed="false">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m10 2 2.2 4.5 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5-3.6-3.5 5-.7z"/></svg>
+            </button>
           </div>
           <div class="market-caption">ราคาล่าสุด <span aria-hidden="true">·</span> การเปลี่ยนแปลงในแท่ง <span id="interval-label">1 ชม.</span></div>
         </div>
@@ -66,9 +69,30 @@
               <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 12V8m5 4V4m5 8V6"/></svg>
               Volume
             </button>
+            <button id="ema" type="button" aria-pressed="false" title="EMA 20 และ EMA 50">EMA</button>
+            <button id="rsi" type="button" aria-pressed="false" title="RSI 14">RSI</button>
             <button id="reset" type="button">คืนมุมมอง</button>
             <button id="latest" type="button">แท่งล่าสุด</button>
           </div>
+        </div>
+
+        <div class="drawing-toolbar" id="drawing-tools" role="group" aria-label="เครื่องมือตีกราฟ">
+          <div class="drawing-group">
+            <button type="button" data-draw="cursor" aria-label="โหมดเลื่อนกราฟ" title="เลือกหรือเลื่อนกราฟ"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 3v13l4-4 3 5 2-1-3-5h5z"/></svg></button>
+            <button type="button" data-draw="trend" aria-label="เส้นแนวโน้ม"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 14 10-8"/><circle cx="4" cy="15" r="1.5"/><circle cx="16" cy="5" r="1.5"/></svg></button>
+            <button type="button" data-draw="horizontal" aria-label="เส้นแนวนอน"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14"/><circle cx="10" cy="10" r="1.5"/></svg></button>
+            <button type="button" data-draw="vertical" aria-label="เส้นแนวตั้ง"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v14"/><circle cx="10" cy="10" r="1.5"/></svg></button>
+            <button type="button" data-draw="ray" aria-label="เส้นรังสี"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 15 17 4m-5 0h5v5"/><circle cx="4" cy="16" r="1.5"/></svg></button>
+            <button type="button" data-draw="rectangle" aria-label="กรอบราคา"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="4" y="5" width="12" height="10" rx="1"/></svg></button>
+            <button type="button" data-draw="fibonacci" aria-label="Fibonacci"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 5h12M4 9h12m-12 3h12m-12 3h12"/></svg><span>Fib</span></button>
+          </div>
+          <div class="drawing-group drawing-edits">
+            <button type="button" id="draw-undo" aria-label="ย้อนกลับ" title="ย้อนกลับ (Ctrl+Z)"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 5 3 9l4 4M3 9h9a4 4 0 0 1 0 8"/></svg></button>
+            <button type="button" id="draw-redo" aria-label="ทำซ้ำ" title="ทำซ้ำ (Ctrl+Shift+Z)"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m13 5 4 4-4 4m4-4H8a4 4 0 0 0 0 8"/></svg></button>
+            <button type="button" id="draw-delete" aria-label="ลบเส้นที่เลือก" title="ลบเส้นที่เลือก"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 5h12M8 5V3h4v2M6 5l1 12h6l1-12m-5 3v6m2-6v6"/></svg></button>
+            <button type="button" id="draw-cancel" hidden>ยกเลิก</button>
+          </div>
+          <span id="drawing-help" class="drawing-help" role="status"></span>
         </div>
 
         <dl class="legend" aria-label="ข้อมูลแท่งเทียนที่เลือก">
@@ -80,6 +104,10 @@
           <div><dt>Vol</dt><dd id="candle-volume">—</dd></div>
         </dl>
 
+        <div id="indicator-legend" class="indicator-legend" hidden>
+          <span id="ema-values" hidden><span class="ema-fast">EMA 20 <strong id="ema20">—</strong></span><span class="ema-slow">EMA 50 <strong id="ema50">—</strong></span></span>
+          <span id="rsi-values" hidden>RSI 14 <strong id="rsi14">—</strong></span>
+        </div>
         <div class="chart-stage">
           <div id="chart" aria-label="กราฟราคา BTC/USDT รายชั่วโมงและปริมาณซื้อขาย"></div>
           <div class="chart-empty" id="empty">กำลังโหลดแท่งเทียนจาก Binance…</div>
@@ -91,6 +119,7 @@
 
         <div class="panel-footer">
           <span>เวลาไทย UTC+7</span>
+          <button class="sync-status" id="sync-status" type="button">บันทึกบนเครื่องนี้</button>
           <a href="https://www.tradingview.com/" target="_blank" rel="noopener">Lightweight Charts™ · © 2025 TradingView, Inc.</a>
         </div>
       </section>
@@ -112,6 +141,10 @@
               <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4"/><path d="m10 10 3 3"/></svg>
               <input id="market-search" type="search" placeholder="ค้นหา เช่น ETH, SOL" aria-label="ค้นหาคู่คริปโต" autocomplete="off" spellcheck="false">
             </label>
+            <div class="market-filters" role="group" aria-label="กรองรายการคู่">
+              <button id="markets-all" type="button" aria-pressed="true">ทั้งหมด</button>
+              <button id="markets-favorites" type="button" aria-pressed="false">รายการโปรด</button>
+            </div>
           </header>
           <div class="market-columns" aria-hidden="true"><span>คู่ USDT</span><span>ราคา</span><span>24 ชม.</span></div>
           <div class="market-list" id="market-list" aria-label="รายการคู่คริปโต"></div>

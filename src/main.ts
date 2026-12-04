@@ -10,6 +10,9 @@ import {
 import { BinanceFeed, intervals, type Candle, type FeedStatus, type Interval } from './binance';
 import { bindMarketPicker, direction, formatPrice, percent } from './market-picker';
 import { bitcoin, type Market } from './markets';
+import { DeskState } from './state-store';
+import { bindDrawingTools } from './drawing-tools';
+import { bindIndicators } from './indicators';
 import './style.css';
 
 function element<T extends HTMLElement = HTMLElement>(id: string) {
@@ -107,6 +110,30 @@ let desiredSymbol = initialParams.get('symbol')?.trim().toUpperCase();
 let currentMarket = bitcoin;
 let currentInterval: Interval = initialInterval && Object.hasOwn(intervals, initialInterval)
   ? initialInterval as Interval : '1h';
+const desk = new DeskState();
+const drawings = bindDrawingTools(chart, priceSeries, chartElement, desk);
+const indicators = bindIndicators(chart, chartElement, (value) => formatPrice(value, currentMarket.digits));
+const favoriteButton = element<HTMLButtonElement>('favorite-toggle');
+const syncButton = element<HTMLButtonElement>('sync-status');
+const syncLabels = {
+  local: 'บันทึกบนเครื่องนี้', syncing: 'กำลังซิงก์', synced: 'ซิงก์แล้ว', pending: 'รอซิงก์',
+};
+
+function favoriteKey() { return `favorite:${currentMarket.symbol}`; }
+
+function updateSavedState() {
+  const favorite = desk.items()[favoriteKey()] === true;
+  favoriteButton.setAttribute('aria-pressed', String(favorite));
+  favoriteButton.setAttribute('aria-label', favorite ? 'นำออกจากรายการโปรด' : 'เพิ่มรายการโปรด');
+  favoriteButton.title = favoriteButton.getAttribute('aria-label')!;
+  syncButton.dataset.status = desk.status;
+  syncButton.textContent = syncLabels[desk.status];
+  syncButton.title = 'ซิงก์เส้นและรายการโปรด';
+}
+
+desk.subscribe(updateSavedState);
+favoriteButton.addEventListener('click', () => desk.write(favoriteKey(), desk.items()[favoriteKey()] ? null : true));
+syncButton.addEventListener('click', () => void desk.sync());
 const legend = {
   time: element('candle-time'),
   open: element('open'),
@@ -186,6 +213,8 @@ const feed = new BinanceFeed({
     history = new Map(candles.map((candle) => [candle.time, candle]));
     priceSeries.setData(candles);
     volumeSeries.setData(candles.map(volumePoint));
+    drawings.setBars(candles);
+    indicators.setData(candles);
     if (offset === -1) showRecentRange();
     if (offset > 0 && viewport) {
       chart.timeScale().setVisibleLogicalRange({ from: viewport.from + offset, to: viewport.to + offset });
@@ -207,11 +236,12 @@ const feed = new BinanceFeed({
     history.set(candle.time, candle);
     priceSeries.update(candle);
     volumeSeries.update(volumePoint(candle));
+    indicators.update(candle);
     showQuote(candle, receivedAt);
   },
 });
 
-const picker = bindMarketPicker((market) => {
+const picker = bindMarketPicker(desk, (market) => {
   desiredSymbol = undefined;
   if (market.symbol !== currentMarket.symbol) selectMarket(market, currentInterval);
 }, (directory) => {
@@ -244,6 +274,8 @@ function selectMarket(market: Market, interval: Interval) {
     button.setAttribute('aria-pressed', String(button.dataset.interval === interval));
   }
   picker.select(market.symbol);
+  drawings.setContext(market.symbol, interval, intervals[interval].seconds);
+  updateSavedState();
   if (!desiredSymbol) updateChartLink();
 
   history.clear();
@@ -259,6 +291,7 @@ function selectMarket(market: Market, interval: Interval) {
   empty.hidden = false;
   priceSeries.setData([]);
   volumeSeries.setData([]);
+  indicators.setData([]);
   chart.timeScale().applyOptions({ timeVisible: intervals[interval].seconds < 86_400 });
   priceSeries.applyOptions({ priceFormat: { type: 'price', precision: market.digits, minMove: market.tick } });
   feed.select(market.symbol, interval);
@@ -303,3 +336,4 @@ for (const interval of Object.keys(intervals) as Interval[]) {
 if (desiredSymbol === bitcoin.symbol) desiredSymbol = undefined;
 selectMarket(bitcoin, currentInterval);
 void picker.refresh();
+void desk.sync();

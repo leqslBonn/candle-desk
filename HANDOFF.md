@@ -4,24 +4,24 @@ Last agent · Codex (Sol), 4 Dec 2026, Bangkok
 
 ## Done
 
-- Owner-only Site at https://candle-desk-bonn.leqslbonn.chatgpt.site. Phase 2 is ready to publish.
-- Phase 2 adds 100 active Binance Spot crypto/USDT markets ranked by 24h turnover, plus price, 24h change and text search. Main chart has seven intervals from 1m to 1w, lazy paging of older candles and URL state for the pair and interval.
-- The initial request loads up to 500 candles. Uses public WebSocket for updates and REST when streaming is unavailable. Offline keeps loaded candles visible. Reconnect refreshes history.
-- Vite + TypeScript + Lightweight Charts 5.0.9. Run `npm ci`, then `npm run dev`. Build checks are `npm run check` and `npm run build`.
+- Owner-only Site at https://candle-desk-bonn.leqslbonn.chatgpt.site. The complete release is ready to publish.
+- 100 Binance Spot crypto/USDT pairs ranked by 24h turnover, search, seven intervals, live candles and older history.
+- Six drawing tools with touch/mouse drawing, point and line dragging, delete, Undo/Redo, and a persistent drawing set per pair and interval. Chart overlays are time/price anchored Lightweight Charts primitives.
+- Favorites, EMA 20/50 and Wilder RSI 14. ChatGPT Site identity and SQLite/D1 sync favorites and drawings. Local edits are queued across outages. Different objects merge independently, and the latest accepted edit to one object wins.
+- Vite + TypeScript + Lightweight Charts 5.0.9. Run `npm ci` and `npm run dev` for a client preview with local saving. `npm run build` generates the full Worker artifact used for deployment.
 
 ## Files changed
 
-- `index.html`, `src/main.ts`, `src/style.css` implement the responsive chart UI.
-- `src/binance.ts` handles REST history and pagination, WebSocket updates, recovery and cancellation of stale requests.
-- `src/markets.ts` fetches the Spot directory and ranks tickers. `src/market-picker.ts` binds the searchable desktop list and mobile dialog.
-- `.openai/hosting.json` keeps the Site identity and static `dist` configuration.
+- `src/drawing-tools.ts` and `src/drawing-geometry.ts` handle drawing and editing.
+- `src/indicators.ts` builds indicators and the RSI pane. `src/market-picker.ts` adds the favorites filter.
+- `src/state-store.ts` and `src/state-schema.ts` handle local state and sync payloads. `worker/index.ts`, `drizzle/`, `scripts/build-worker.mjs` serve the app, provision D1 schema and isolate records by the authenticated Sites owner.
 
 ## Verification
 
 - TypeScript and production build passed.
-- Chrome desktop and iPhone 13 browser emulation passed with real Binance data. Verified the ranked 100, search, 500-bar older page and boundary, rapid symbol and interval changes with delayed old requests, restoring URL selection, offline retention, reconnect and REST fallback.
-- The live Site is owner-only behind ChatGPT sign-in. Physical-phone verification is open.
+- Chrome desktop and iPhone 13 emulation passed with real Binance candles and the production Worker build backed by local SQLite.
+- Tested the six tools, drag/delete/Undo/Redo, rendered reload after zoom/pan and resizing, EMA and RSI, sync between isolated contexts, offline queue, per-owner isolation and idempotent deletion.
 
 ## Next
 
-- Stop after phase 2 for owner review. Phase 3 adds the first two drawing tools. Store their anchors as market time and price, per pair and interval, and verify anchor alignment after zoom, pan, history pagination, rotation and reload.
+- Check sign-in and the first sync from the owner's physical phone using the same ChatGPT account.

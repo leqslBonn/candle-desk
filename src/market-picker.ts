@@ -1,4 +1,5 @@
-import { loadDirectory, loadTopMarkets, type Market, type MarketTicker } from './markets';
+import { loadDirectory, loadRankedMarkets, type Market, type MarketTicker } from './markets';
+import type { DeskState } from './state-store';
 
 const priceFormats = new Map<number, Intl.NumberFormat>();
 export const percent = new Intl.NumberFormat('en-US', {
@@ -19,6 +20,7 @@ export function direction(value: number) {
 }
 
 export function bindMarketPicker(
+  state: DeskState,
   onSelect: (market: Market) => void,
   onDirectory: (markets: Map<string, Market>) => void,
 ) {
@@ -32,6 +34,8 @@ export function bindMarketPicker(
   const summary = document.getElementById('market-summary')!;
   const note = document.getElementById('market-feedback')!;
   const retry = document.getElementById('markets-retry')!;
+  const allButton = document.getElementById('markets-all')!;
+  const favoritesButton = document.getElementById('markets-favorites')!;
   const mobile = matchMedia('(max-width: 980px)');
 
   let directory: Map<string, Market> | undefined;
@@ -40,10 +44,16 @@ export function bindMarketPicker(
   let activeSymbol = 'BTCUSDT';
   let loading = false;
   let failed = false;
+  let showFavorites = false;
+  let favorites = '';
 
   function render() {
     const query = search.value.trim().toUpperCase().replace(/[\s/_-]/g, '');
-    const rows = markets.filter((market) =>
+    const saved = showFavorites ? state.items() : {};
+    const visible = showFavorites
+      ? markets.filter((market) => saved[`favorite:${market.symbol}`] === true)
+      : markets.slice(0, 100);
+    const rows = visible.filter((market) =>
       market.symbol.includes(query) || market.name.toUpperCase().replace(/\s/g, '').includes(query));
     const focused = list.contains(document.activeElement)
       ? (document.activeElement as HTMLButtonElement).dataset.symbol
@@ -73,10 +83,12 @@ export function bindMarketPicker(
     list.replaceChildren(fragment);
     nextFocus?.focus({ preventScroll: true });
     summary.textContent = markets.length
-      ? `${markets.length} คู่ · เรียงตามมูลค่าซื้อขาย 24 ชม.`
+      ? `${visible.length} คู่ · เรียงตามมูลค่าซื้อขาย 24 ชม.`
       : 'เรียงตามมูลค่าซื้อขาย 24 ชม.';
     note.textContent = failed ? 'อัปเดตรายการจาก Binance ไม่ได้'
-      : !markets.length ? 'กำลังโหลดรายการจาก Binance…' : !rows.length ? 'ไม่พบคู่ที่ค้นหา' : '';
+      : !markets.length ? 'กำลังโหลดรายการจาก Binance…'
+        : showFavorites && !visible.length ? 'กดดาวที่หัวกราฟเพื่อบันทึกคู่โปรด'
+          : !rows.length ? 'ไม่พบคู่ที่ค้นหา' : '';
     note.hidden = !note.textContent;
     retry.hidden = !failed;
   }
@@ -99,7 +111,7 @@ export function bindMarketPicker(
         directoryTime = Date.now();
         onDirectory(directory);
       }
-      markets = await loadTopMarkets(directory);
+      markets = await loadRankedMarkets(directory);
     } catch {
       failed = true;
     } finally {
@@ -111,6 +123,22 @@ export function bindMarketPicker(
   search.addEventListener('input', () => {
     list.scrollTop = 0;
     render();
+  });
+  function setFilter(favorite: boolean) {
+    showFavorites = favorite;
+    allButton.setAttribute('aria-pressed', String(!favorite));
+    favoritesButton.setAttribute('aria-pressed', String(favorite));
+    list.scrollTop = 0;
+    render();
+  }
+  allButton.addEventListener('click', () => setFilter(false));
+  favoritesButton.addEventListener('click', () => setFilter(true));
+  state.subscribe(() => {
+    const next = Object.keys(state.items()).filter((key) => key.startsWith('favorite:')).sort().join(',');
+    if (favorites !== next) {
+      favorites = next;
+      if (showFavorites) render();
+    }
   });
   list.addEventListener('click', (event) => {
     if (!(event.target instanceof Element)) return;

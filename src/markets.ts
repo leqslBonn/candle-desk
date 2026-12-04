@@ -77,7 +77,7 @@ interface TickerRow {
   quoteVolume: string;
 }
 
-export async function loadTopMarkets(directory: Map<string, Market>): Promise<MarketTicker[]> {
+export async function loadRankedMarkets(directory: Map<string, Market>): Promise<MarketTicker[]> {
   const rows = await fetchMarketData('ticker/24hr', new URLSearchParams({ symbolStatus: 'TRADING' }), AbortSignal.timeout(10_000));
   if (!Array.isArray(rows)) throw new Error('Missing Binance 24h tickers');
   const markets: MarketTicker[] = [];
@@ -92,5 +92,5 @@ export async function loadTopMarkets(directory: Map<string, Market>): Promise<Ma
     }
   }
   if (!markets.length) throw new Error('Missing Binance USDT tickers');
-  return markets.sort((first, second) => second.turnover - first.turnover).slice(0, 100);
+  return markets.sort((first, second) => second.turnover - first.turnover);
 }

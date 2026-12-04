@@ -1,0 +1,365 @@
+import type { IChartApi, IPrimitivePaneView, ISeriesApi, ISeriesPrimitive, Logical, UTCTimestamp } from 'lightweight-charts';
+import { distance, distanceToSegment, makeShape, type PlotPoint } from './drawing-geometry';
+import { anchorCount, type Anchor, type Drawing, type DrawingKind } from './state-schema';
+import type { DeskState } from './state-store';
+import type { Candle, Interval } from './binance';
+
+const names: Record<DrawingKind, string> = {
+  trend: 'เส้นแนวโน้ม', horizontal: 'เส้นแนวนอน', vertical: 'เส้นแนวตั้ง',
+  ray: 'เส้นรังสี', rectangle: 'กรอบราคา', fibonacci: 'Fibonacci',
+};
+type Mode = DrawingKind | 'cursor';
+type Edit = { before?: Drawing; after?: Drawing };
+interface Drag { pointer: number; start: PlotPoint; original: Drawing; handle: number; draft: Drawing }
+
+export function bindDrawingTools(chart: IChartApi, series: ISeriesApi<'Candlestick'>, plot: HTMLElement, state: DeskState) {
+  const timeScale = chart.timeScale();
+  const toolbar = document.getElementById('drawing-tools')!;
+  const buttons = Array.from(toolbar.querySelectorAll<HTMLButtonElement>('[data-draw]'));
+  const help = document.getElementById('drawing-help')!;
+  const undoButton = document.querySelector<HTMLButtonElement>('#draw-undo')!;
+  const redoButton = document.querySelector<HTMLButtonElement>('#draw-redo')!;
+  const deleteButton = document.querySelector<HTMLButtonElement>('#draw-delete')!;
+  const cancelButton = document.querySelector<HTMLButtonElement>('#draw-cancel')!;
+  let mode: Mode = 'cursor';
+  let first: Anchor | undefined;
+  let hover: Anchor | undefined;
+  let selected: string | undefined;
+  let drag: Drag | undefined;
+  let tap: { pointer: number; start: PlotPoint } | undefined;
+  let bars: readonly Candle[] = [];
+  let drawings: Drawing[] = [];
+  let prefix = '';
+  let step = 3_600;
+  let height = 0;
+  let undo: Edit[] = [];
+  let redo: Edit[] = [];
+  let requestUpdate = () => {};
+
+  function xForTime(time: number) {
+    const direct = timeScale.timeToCoordinate(time as UTCTimestamp);
+    if (direct !== null) return direct;
+    const oldest = bars[0];
+    const newest = bars.at(-1);
+    if (!oldest || !newest) return null;
+    if (time < oldest.time) return timeScale.logicalToCoordinate(((time - oldest.time) / step) as Logical);
+    if (time > newest.time) {
+      return timeScale.logicalToCoordinate((bars.length - 1 + (time - newest.time) / step) as Logical);
+    }
+    let left = 0;
+    let right = bars.length - 1;
+    while (right - left > 1) {
+      const middle = Math.floor((left + right) / 2);
+      if (bars[middle].time <= time) left = middle;
+      else right = middle;
+    }
+    const gap = bars[right].time - bars[left].time;
+    return timeScale.logicalToCoordinate((left + (gap ? (time - bars[left].time) / gap : 0)) as Logical);
+  }
+
+  function project(anchors: Anchor[]) {
+    const points: PlotPoint[] = [];
+    for (const anchor of anchors) {
+      const x = xForTime(anchor.time);
+      const y = series.priceToCoordinate(anchor.price);
+      if (x === null || y === null) return [];
+      points.push({ x, y });
+    }
+    return points;
+  }
+
+  function anchorAt(point: PlotPoint): Anchor | undefined {
+    const logical = timeScale.coordinateToLogical(point.x);
+    const price = series.coordinateToPrice(point.y);
+    const oldest = bars[0];
+    const newest = bars.at(-1);
+    if (logical === null || price === null || price <= 0 || !oldest || !newest) return;
+    const index = Math.round(logical);
+    const time = bars[index]?.time ?? (index < 0
+      ? oldest.time + index * step
+      : newest.time + (index - bars.length + 1) * step);
+    return time > 0 ? { time, price } : undefined;
+  }
+
+  const pane: IPrimitivePaneView = {
+    zOrder: () => 'top',
+    renderer: () => ({
+      draw(target) {
+        target.useMediaCoordinateSpace(({ context, mediaSize }) => {
+          height = mediaSize.height;
+          if (!bars.length) return;
+          const paint = (kind: DrawingKind, anchors: Anchor[], active: boolean, preview = false) => {
+            const points = project(anchors);
+            if (!points.length) return;
+            const shape = makeShape(kind, points, mediaSize);
+            const color = kind === 'horizontal' ? '#e4bb67' : kind === 'fibonacci' ? '#cfabef' : '#79bdff';
+            context.save();
+            context.strokeStyle = color;
+            context.fillStyle = color;
+            context.lineWidth = active ? 2 : 1.5;
+            if (shape.fill) {
+              const { x, y, width, height: boxHeight } = shape.fill;
+              context.globalAlpha = 0.13;
+              context.fillRect(x, y, width, boxHeight);
+              context.globalAlpha = 1;
+            }
+            if (preview || kind === 'horizontal' || kind === 'vertical') context.setLineDash([5, 4]);
+            context.beginPath();
+            for (const [from, to] of shape.segments) {
+              context.moveTo(from.x, from.y);
+              context.lineTo(to.x, to.y);
+            }
+            context.stroke();
+            context.setLineDash([]);
+            context.font = '12px system-ui, sans-serif';
+            context.textBaseline = 'bottom';
+            for (const { point, text } of shape.labels ?? []) {
+              context.fillText(text, Math.min(point.x, mediaSize.width - 35), point.y - 2);
+            }
+            if (active || preview) {
+              for (const point of points) {
+                context.beginPath();
+                context.arc(point.x, point.y, 4.5, 0, Math.PI * 2);
+                context.fillStyle = '#142229';
+                context.fill();
+                context.stroke();
+              }
+            }
+            context.restore();
+          };
+          for (const drawing of drawings) {
+            const value = drag?.original.id === drawing.id ? drag.draft : drawing;
+            paint(value.kind, value.anchors, value.id === selected);
+          }
+          if (mode !== 'cursor' && (first || hover)) {
+            const start = first ?? hover!;
+            const anchors = first && hover ? [start, hover] : [start];
+            paint(mode, anchors, false, true);
+          }
+        });
+      },
+    }),
+  };
+  const primitive: ISeriesPrimitive = {
+    attached: ({ requestUpdate: update }) => { requestUpdate = update; },
+    paneViews: () => [pane],
+  };
+  series.attachPrimitive(primitive);
+
+  function redraw() {
+    for (const button of buttons) {
+      button.setAttribute('aria-pressed', String(button.dataset.draw === mode));
+      button.disabled = button.dataset.draw !== 'cursor' && !bars.length;
+    }
+    undoButton.disabled = !undo.length;
+    redoButton.disabled = !redo.length;
+    deleteButton.disabled = !selected;
+    cancelButton.hidden = mode === 'cursor';
+    plot.classList.toggle('is-drawing', mode !== 'cursor');
+    plot.classList.toggle('is-editing', Boolean(selected) && mode === 'cursor');
+    help.textContent = selected && mode === 'cursor' ? 'ลากจุดหรือเส้นเพื่อแก้ไข'
+      : mode === 'cursor' ? '' : `${names[mode]} · ${first ? 'เลือกจุดที่สอง'
+        : anchorCount(mode) === 1 ? 'แตะกราฟเพื่อวางเส้น' : 'เลือกจุดแรก'}`;
+    requestUpdate();
+  }
+
+  function refresh() {
+    drawings = Object.entries(state.items()).flatMap(([key, value]) => (
+      prefix && key.startsWith(prefix) && value !== true ? [value] : []
+    ));
+    if (!drawings.some(({ id }) => id === selected)) selected = undefined;
+    redraw();
+  }
+
+  function switchMode(next: Mode) {
+    mode = next;
+    tap = undefined;
+    first = undefined;
+    hover = undefined;
+    redraw();
+  }
+
+  function setDrawing(value: Drawing | undefined, id: string) {
+    state.write(prefix + id, value ?? null);
+  }
+
+  function commit(edit: Edit) {
+    const value = edit.after ?? edit.before!;
+    undo.push(edit);
+    redo = [];
+    selected = edit.after?.id;
+    setDrawing(edit.after, value.id);
+  }
+
+  function historyStep(from: Edit[], to: Edit[], backwards: boolean) {
+    const edit = from.pop();
+    if (!edit) return;
+    switchMode('cursor');
+    to.push(edit);
+    const next = backwards ? edit.before : edit.after;
+    selected = next?.id;
+    setDrawing(next, (edit.before ?? edit.after!).id);
+  }
+
+  function remove() {
+    const drawing = drawings.find(({ id }) => id === selected);
+    if (drawing) commit({ before: drawing });
+  }
+
+  function hit(point: PlotPoint) {
+    const size = { width: timeScale.width(), height };
+    for (const drawing of [...drawings].reverse()) {
+      const anchors = project(drawing.anchors);
+      if (anchors.length && makeShape(drawing.kind, anchors, size).segments
+        .some((segment) => distanceToSegment(point, segment) <= 10)) return drawing;
+    }
+  }
+
+  function place(point: PlotPoint) {
+    if (mode === 'cursor') return;
+    const anchor = anchorAt(point);
+    if (!anchor) return;
+    if (anchorCount(mode) === 2 && !first) {
+      first = anchor;
+      hover = anchor;
+      redraw();
+      return;
+    }
+    if (first && first.time === anchor.time && first.price === anchor.price) return;
+    const drawing: Drawing = { id: crypto.randomUUID(), kind: mode, anchors: first ? [first, anchor] : [anchor] };
+    switchMode('cursor');
+    commit({ after: drawing });
+  }
+
+  chart.subscribeClick(({ point, paneIndex }) => {
+    if (mode !== 'cursor' || !point || !bars.length || (paneIndex !== undefined && paneIndex !== 0)) return;
+    selected = hit(point)?.id;
+    redraw();
+  });
+  chart.subscribeCrosshairMove(({ point, paneIndex }) => {
+    if (mode === 'cursor') return;
+    hover = point && (paneIndex === undefined || paneIndex === 0) ? anchorAt(point) : undefined;
+    requestUpdate();
+  });
+
+  function plotPoint(event: PointerEvent): PlotPoint {
+    const box = plot.getBoundingClientRect();
+    return { x: event.clientX - box.left, y: event.clientY - box.top };
+  }
+
+  function insidePlot(point: PlotPoint) {
+    return point.x >= 0 && point.x < timeScale.width() && point.y >= 0 && point.y < height;
+  }
+
+  plot.addEventListener('pointerdown', (event) => {
+    const point = plotPoint(event);
+    if (mode !== 'cursor') {
+      tap = event.isPrimary && event.button === 0 && insidePlot(point)
+        ? { pointer: event.pointerId, start: point } : undefined;
+      return;
+    }
+    if (event.button !== 0 || drag || !selected || !insidePlot(point)) return;
+    const drawing = drawings.find(({ id }) => id === selected);
+    if (!drawing) return;
+    const handle = project(drawing.anchors).findIndex((anchor) => distance(anchor, point) <= 12);
+    if (handle < 0 && hit(point)?.id !== selected) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    plot.setPointerCapture(event.pointerId);
+    drag = { pointer: event.pointerId, start: point, original: drawing, handle, draft: drawing };
+  }, true);
+  plot.addEventListener('pointermove', (event) => {
+    const current = plotPoint(event);
+    if (tap?.pointer === event.pointerId && distance(tap.start, current) > 8) tap = undefined;
+    if (!drag || drag.pointer !== event.pointerId) return;
+    event.stopImmediatePropagation();
+    if (distance(drag.start, current) < 3) return;
+    const from = anchorAt(drag.start);
+    const to = anchorAt(current);
+    if (!from || !to) return;
+    const { kind, anchors } = drag.original;
+    const timeDelta = kind === 'horizontal' ? 0 : to.time - from.time;
+    const priceDelta = kind === 'vertical' ? 0 : to.price - from.price;
+    const next = anchors.map((anchor, index) => {
+      if (drag!.handle === index) return {
+        time: kind === 'horizontal' ? anchor.time : to.time,
+        price: kind === 'vertical' ? anchor.price : to.price,
+      };
+      return drag!.handle >= 0 ? anchor : { time: anchor.time + timeDelta, price: anchor.price + priceDelta };
+    });
+    if (next.some(({ time, price }) => time <= 0 || price <= 0)) return;
+    drag.draft = { ...drag.original, anchors: next };
+    requestUpdate();
+  }, true);
+  function finishDrag(event: PointerEvent) {
+    if (tap?.pointer === event.pointerId) {
+      const start = tap.start;
+      tap = undefined;
+      const point = plotPoint(event);
+      if (event.type === 'pointerup' && insidePlot(point) && distance(start, point) <= 8) place(point);
+      return;
+    }
+    if (!drag || drag.pointer !== event.pointerId) return;
+    event.stopImmediatePropagation();
+    const { original, draft } = drag;
+    drag = undefined;
+    if (event.type === 'pointerup' && draft !== original) commit({ before: original, after: draft });
+    else redraw();
+  }
+  plot.addEventListener('pointerup', finishDrag, true);
+  plot.addEventListener('pointercancel', finishDrag, true);
+  plot.addEventListener('lostpointercapture', finishDrag, true);
+
+  for (const button of buttons) {
+    const kind = button.dataset.draw as Mode;
+    if (kind !== 'cursor') button.title = names[kind];
+    button.addEventListener('click', () => {
+      switchMode(kind === mode ? 'cursor' : kind);
+      if (mode !== 'cursor' && matchMedia('(max-width: 720px)').matches
+          && plot.getBoundingClientRect().bottom > (window.visualViewport?.height ?? innerHeight)) {
+        toolbar.scrollIntoView({ block: 'start' });
+      }
+    });
+  }
+  undoButton.addEventListener('click', () => historyStep(undo, redo, true));
+  redoButton.addEventListener('click', () => historyStep(redo, undo, false));
+  deleteButton.addEventListener('click', remove);
+  cancelButton.addEventListener('click', () => switchMode('cursor'));
+  window.addEventListener('keydown', (event) => {
+    if (event.target instanceof Element && event.target.closest('input, textarea, [contenteditable]')) return;
+    if (event.key === 'Escape') {
+      selected = undefined;
+      switchMode('cursor');
+    } else if (event.key === 'Delete' && selected) {
+      event.preventDefault();
+      remove();
+    } else if ((event.ctrlKey || event.metaKey) && ['z', 'y'].includes(event.key.toLowerCase())) {
+      const backwards = event.key.toLowerCase() === 'z' && !event.shiftKey;
+      if ((backwards ? undo : redo).length) {
+        event.preventDefault();
+        if (backwards) historyStep(undo, redo, true);
+        else historyStep(redo, undo, false);
+      }
+    }
+  });
+  state.subscribe(refresh);
+  redraw();
+
+  return {
+    setContext(symbol: string, interval: Interval, seconds: number) {
+      prefix = `drawing:${symbol}:${interval}:`;
+      step = seconds;
+      selected = undefined;
+      drag = undefined;
+      bars = [];
+      undo = [];
+      redo = [];
+      switchMode('cursor');
+      refresh();
+    },
+    setBars(candles: readonly Candle[]) {
+      bars = candles;
+      redraw();
+    },
+  };
+}

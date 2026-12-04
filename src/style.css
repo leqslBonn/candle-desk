@@ -1,0 +1,119 @@
+:root {
+  color-scheme: dark;
+  font: 16px/1.45 "Segoe UI", "Leelawadee UI", system-ui, sans-serif;
+  color: #edf1ef;
+  background: #101a20;
+  font-synthesis: none;
+  --muted: #a7b8bd;
+  --rule: #2c3e45;
+  --panel: #142229;
+  --gold: #e5bf70;
+  --up: #61d1b0;
+  --down: #f29993;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; min-width: 280px; }
+a { color: inherit; text-decoration: none; }
+a:hover { text-decoration: underline; text-underline-offset: 3px; }
+button { font: inherit; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+
+.frame { width: min(1440px, calc(100% - 80px)); margin-inline: auto; }
+.topbar { border-bottom: 1px solid var(--rule); }
+.topbar-inner { min-height: 66px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.wordmark { display: flex; align-items: center; gap: 11px; font-size: 1.24rem; font-weight: 760; letter-spacing: -.055em; }
+.wordmark-accent { color: var(--gold); }
+.brand-icon { width: 34px; height: 34px; color: var(--gold); }
+.source { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font-size: .875rem; }
+.source-icon { color: var(--gold); font-size: 1.25rem; line-height: 1; }
+
+.market {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 29px 0 25px;
+}
+.market-identity { display: flex; align-items: center; gap: 11px; }
+.coin {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 44px;
+  height: 44px;
+  background: #362d1d;
+  border: 1px solid #51422a;
+  color: var(--gold);
+  font-size: 1.52rem;
+  font-weight: 650;
+}
+.market-name { color: var(--muted); font-size: .875rem; margin: 0; }
+h1 { margin: 0; font-size: 1.55rem; line-height: 1.15; letter-spacing: -.045em; }
+.pair-slash { color: #95a8ad; padding-inline: 2px; font-weight: 400; }
+.quote-row { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.market-price { font-size: clamp(2.15rem, 4.3vw, 3.45rem); font-weight: 640; letter-spacing: -.06em; line-height: 1.06; }
+.market-price, .change, .legend dd { font-variant-numeric: tabular-nums; }
+.currency { color: var(--muted); font-size: .875rem; font-weight: 600; letter-spacing: .025em; }
+.change { border-radius: 6px; padding: 2px 7px; color: var(--muted); background: #213238; font-size: .875rem; }
+.change[data-direction="up"] { color: var(--up); background: #19352f; }
+.change[data-direction="down"] { color: var(--down); background: #38292b; }
+.market-caption { color: var(--muted); font-size: .875rem; margin-top: 6px; }
+.market-caption span { margin-inline: 3px; }
+
+.connection { display: grid; justify-items: end; align-content: end; gap: 5px; padding: 0 0 2px; min-width: fit-content; }
+.connection-label { display: inline-flex; align-items: center; gap: 8px; font-size: .875rem; color: var(--gold); font-weight: 600; }
+.status-dot { width: 8px; height: 8px; background: currentColor; border-radius: 50%; }
+.connection-label[data-status="live"] { color: var(--up); }
+.connection-label[data-status="offline"], .connection-label[data-status="error"] { color: var(--down); }
+.update-time { font-size: .8125rem; color: var(--muted); white-space: nowrap; }
+.retry { color: var(--gold); background: transparent; border: 0; padding: 3px 0; font-size: .875rem; }
+.retry:hover { text-decoration: underline; }
+
+.chart-panel { border: 1px solid var(--rule); background: var(--panel); border-radius: 16px; overflow: hidden; margin-bottom: 25px; }
+.chart-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 9px 16px; padding: 12px 16px; border-bottom: 1px solid var(--rule); }
+.chart-title, .chart-actions { display: flex; align-items: center; gap: 9px; }
+h2 { font-size: 1rem; font-weight: 650; margin: 0; }
+.interval { color: var(--gold); background: #302b20; padding: 3px 8px; border-radius: 5px; font-size: .875rem; white-space: nowrap; }
+.chart-actions { gap: 6px; flex-wrap: wrap; }
+.chart-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid var(--rule);
+  border-radius: 7px;
+  padding: 0 9px;
+  min-height: 36px;
+  background: transparent;
+  color: #d4dedf;
+  font-size: .875rem;
+}
+.chart-actions button:hover { background: #22363f; }
+.chart-actions button[aria-pressed="true"] { background: #22363f; border-color: #3d545c; color: #f4f7f5; }
+.chart-actions button:disabled { opacity: .55; cursor: default; }
+.chart-actions svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
+.legend { display: flex; flex-wrap: wrap; align-items: center; column-gap: 15px; row-gap: 4px; margin: 0; padding: 10px 16px 6px; font-size: .875rem; min-height: 36px; }
+.legend div { display: flex; align-items: baseline; gap: 5px; }
+.legend dt { color: var(--muted); }
+.legend dd { margin: 0; color: #eaf0f1; }
+.chart-stage { height: clamp(340px, calc(100dvh - 355px), 770px); position: relative; }
+#chart { position: absolute; inset: 0; }
+.chart-empty { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; color: var(--muted); padding-inline: 15px; pointer-events: none; }
+.panel-footer { min-height: 36px; display: flex; justify-content: space-between; align-items: center; gap: 6px 12px; flex-wrap: wrap; border-top: 1px solid var(--rule); padding: 7px 15px; color: var(--muted); font-size: .8125rem; }
+
+@media (max-width: 720px) {
+  .frame { width: calc(100% - 36px); }
+  .topbar-inner { min-height: 56px; }
+  .market { align-items: flex-start; flex-wrap: wrap; padding: 18px 0 16px; gap: 8px; }
+  .connection { justify-items: start; padding-bottom: 0; }
+  .chart-toolbar { padding: 9px 10px; }
+  .legend { column-gap: 10px; padding-inline: 10px; }
+  .chart-stage { height: clamp(290px, calc(100dvh - 342px), 600px); }
+  .chart-actions button { min-height: 42px; }
+}
+@media (max-width: 475px) {
+  .frame { width: calc(100% - 24px); }
+  .connection { width: 100%; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; }
+  .legend .legend-time { width: 100%; }
+}

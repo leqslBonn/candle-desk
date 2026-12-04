@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#101a20">
+    <meta name="description" content="ดูกราฟแท่งเทียน BTC/USDT และปริมาณซื้อขายจาก Binance Spot">
+    <title>Candle Desk · BTC/USDT</title>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="frame topbar-inner">
+        <div class="wordmark">
+          <svg class="brand-icon" viewBox="0 0 36 36" aria-hidden="true">
+            <rect width="36" height="36" rx="10" fill="currentColor"/>
+            <path d="M11 11v14m7-17v17m7-13v15" stroke="#18211f" stroke-width="1.5" stroke-linecap="round"/>
+            <path d="M11 17v5m7-10v6m7 1v5" stroke="#18211f" stroke-width="4" stroke-linecap="round"/>
+          </svg>
+          <span>Candle<span class="wordmark-accent">Desk</span></span>
+        </div>
+        <a class="source" href="https://www.binance.com/en/trade/BTC_USDT" target="_blank" rel="noopener">
+          <span class="source-icon" aria-hidden="true">◇</span> Binance Spot
+        </a>
+      </div>
+    </header>
+
+    <main class="frame">
+      <section class="market" aria-labelledby="market-title">
+        <div class="market-main">
+          <div class="market-identity">
+            <span class="coin" aria-hidden="true">₿</span>
+            <div>
+              <p class="market-name">Bitcoin</p>
+              <h1 id="market-title">BTC<span class="pair-slash">/</span>USDT</h1>
+            </div>
+          </div>
+          <div class="quote-row">
+            <span class="market-price" id="price">—</span>
+            <span class="currency">USDT</span>
+            <span class="change" id="change" aria-label="เปลี่ยนแปลงจากราคาเปิดของแท่งล่าสุด">—</span>
+          </div>
+          <div class="market-caption">ราคาล่าสุด <span aria-hidden="true">·</span> การเปลี่ยนแปลงในแท่ง 1 ชม.</div>
+        </div>
+        <div class="connection">
+          <div class="connection-label" id="connection" data-status="loading" role="status">
+            <span class="status-dot" aria-hidden="true"></span><span id="status">กำลังโหลดข้อมูล</span>
+          </div>
+          <span class="update-time" id="updated">—</span>
+          <button class="retry" id="retry" type="button" hidden>ลองเชื่อมต่อใหม่</button>
+        </div>
+      </section>
+
+      <section class="chart-panel" aria-labelledby="chart-title">
+        <div class="chart-toolbar">
+          <div class="chart-title">
+            <h2 id="chart-title">กราฟแท่งเทียน</h2>
+            <span class="interval" title="หนึ่งแท่งต่อหนึ่งชั่วโมง">1 ชม.</span>
+          </div>
+          <div class="chart-actions">
+            <button id="volume" type="button" aria-pressed="true">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 12V8m5 4V4m5 8V6"/></svg>
+              Volume
+            </button>
+            <button id="reset" type="button">คืนมุมมอง</button>
+            <button id="latest" type="button">แท่งล่าสุด</button>
+          </div>
+        </div>
+
+        <dl class="legend" aria-label="ข้อมูลแท่งเทียนที่เลือก">
+          <div class="legend-time"><dt>เวลา</dt><dd id="candle-time">—</dd></div>
+          <div><dt>O</dt><dd id="open">—</dd></div>
+          <div><dt>H</dt><dd id="high">—</dd></div>
+          <div><dt>L</dt><dd id="low">—</dd></div>
+          <div><dt>C</dt><dd id="close">—</dd></div>
+          <div><dt>Vol</dt><dd id="candle-volume">—</dd></div>
+        </dl>
+
+        <div class="chart-stage">
+          <div id="chart" aria-label="กราฟราคา BTC/USDT รายชั่วโมงและปริมาณซื้อขาย"></div>
+          <div class="chart-empty" id="empty">กำลังโหลดแท่งเทียนจาก Binance…</div>
+        </div>
+
+        <div class="panel-footer">
+          <span>เวลาไทย UTC+7</span>
+          <a href="https://www.tradingview.com/" target="_blank" rel="noopener">Lightweight Charts™ · © 2025 TradingView, Inc.</a>
+        </div>
+      </section>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

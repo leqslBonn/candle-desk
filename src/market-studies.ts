@@ -1,0 +1,86 @@
+import type { Candle } from './binance';
+
+export const zones = {
+  green: { name: 'เขียว', color: '#38d887' },
+  yellow: { name: 'เหลือง', color: '#f5d45f' },
+  orange: { name: 'ส้ม', color: '#f19a50' },
+  red: { name: 'แดง', color: '#f36a75' },
+  aqua: { name: 'ฟ้าอ่อน', color: '#5bdce8' },
+  blue: { name: 'น้ำเงิน', color: '#658fff' },
+} as const;
+type Zone = keyof typeof zones;
+export interface CdcSettings { fast: number; slow: number; source: 'close' | 'hl2' | 'ohlc4' }
+
+export interface StudyRow {
+  time: Candle['time'];
+  sum: number;
+  squares: number;
+  day: number;
+  dayReady: boolean;
+  dayVolume: number;
+  dayValue: number;
+  sma20?: number;
+  sma50?: number;
+  sma200?: number;
+  upper?: number;
+  lower?: number;
+  vwap?: number;
+  ema12: number;
+  ema26: number;
+  macd: number;
+  signal: number;
+  histogram: number;
+  cdcFast: number;
+  cdcSlow: number;
+  zone?: Zone;
+}
+
+function nextEma(value: number, period: number, previous?: number) {
+  return previous === undefined ? value : previous + (value - previous) * 2 / (period + 1);
+}
+
+// Public CDC ActionZone V3 method by piriya33: compare price with both EMAs.
+export function cdcZone(value: number, fast: number, slow: number): Zone | undefined {
+  if (fast > slow) {
+    if (value > fast) return 'green';
+    if (value < slow) return 'orange';
+    if (value > slow && value < fast) return 'yellow';
+  }
+  if (fast < slow) {
+    if (value < fast) return 'red';
+    if (value > slow) return 'blue';
+    if (value > fast && value < slow) return 'aqua';
+  }
+}
+
+export function studyRow(candle: Candle, rows: StudyRow[], index: number, settings: CdcSettings): StudyRow {
+  const previous = rows[index - 1];
+  const { close, open, high, low, time, volume } = candle;
+  const sum = (previous?.sum ?? 0) + close;
+  const squares = (previous?.squares ?? 0) + close * close;
+  const mean = (period: number) => index + 1 >= period
+    ? (sum - (rows[index - period]?.sum ?? 0)) / period : undefined;
+  const sma20 = mean(20);
+  const dev = sma20 === undefined ? undefined
+    : 2 * Math.sqrt(Math.max(0, (squares - (rows[index - 20]?.squares ?? 0)) / 20 - sma20 * sma20));
+  const day = Math.floor(time / 86_400);
+  const dayReady = previous?.day === day ? previous.dayReady : time % 86_400 === 0;
+  const dayVolume = (previous?.day === day ? previous.dayVolume : 0) + volume;
+  const dayValue = (previous?.day === day ? previous.dayValue : 0) + (high + low + close) / 3 * volume;
+  const ema12 = nextEma(close, 12, previous?.ema12);
+  const ema26 = nextEma(close, 26, previous?.ema26);
+  const macd = ema12 - ema26;
+  const signal = nextEma(macd, 9, previous?.signal);
+  const base = settings.source === 'ohlc4' ? (open + high + low + close) / 4
+    : settings.source === 'hl2' ? (high + low) / 2 : close;
+  const cdcFast = nextEma(base, settings.fast, previous?.cdcFast);
+  const cdcSlow = nextEma(base, settings.slow, previous?.cdcSlow);
+  return {
+    time, sum, squares, day, dayReady, dayVolume, dayValue, sma20, sma50: mean(50), sma200: mean(200),
+    upper: dev === undefined || sma20 === undefined ? undefined : sma20 + dev,
+    lower: dev === undefined || sma20 === undefined ? undefined : sma20 - dev,
+    vwap: dayReady && dayVolume ? dayValue / dayVolume : undefined,
+    ema12, ema26, macd, signal, histogram: macd - signal, cdcFast, cdcSlow,
+    zone: cdcZone(base, cdcFast, cdcSlow),
+  };
+}

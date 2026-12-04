@@ -76,6 +76,25 @@
           </div>
         </div>
 
+        <div class="workspace-actions" aria-label="การวิเคราะห์กราฟ">
+          <button id="chart-options" type="button" aria-haspopup="dialog">ตั้งค่ากราฟ</button>
+          <button id="study-options" type="button" aria-haspopup="dialog">อินดิเคเตอร์</button>
+          <button id="replay-toggle" type="button" aria-pressed="false">Bar Replay</button>
+          <button id="alerts-open" type="button" aria-haspopup="dialog">แจ้งเตือนราคา</button>
+          <button id="compare-open" type="button" aria-haspopup="dialog">เปรียบเทียบ</button>
+        </div>
+        <div class="replay-controls" id="replay-controls" hidden>
+          <span id="replay-status" role="status"></span>
+          <button id="replay-play" type="button" disabled>เล่น</button>
+          <button id="replay-step" type="button" disabled>แท่งถัดไป</button>
+          <label>ความเร็ว
+            <select id="replay-speed" aria-label="ความเร็ว Replay">
+              <option value="1000">1×</option><option value="500">2×</option><option value="250">4×</option>
+            </select>
+          </label>
+          <button id="replay-stop" type="button">กลับราคาสด</button>
+        </div>
+        <div class="alert-notice" id="alert-notice" role="status" hidden></div>
         <div class="drawing-toolbar" id="drawing-tools" role="group" aria-label="เครื่องมือตีกราฟ">
           <div class="drawing-group">
             <button type="button" data-draw="cursor" aria-label="โหมดเลื่อนกราฟ" title="เลือกหรือเลื่อนกราฟ"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 3v13l4-4 3 5 2-1-3-5h5z"/></svg></button>
@@ -85,6 +104,9 @@
             <button type="button" data-draw="ray" aria-label="เส้นรังสี"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 15 17 4m-5 0h5v5"/><circle cx="4" cy="16" r="1.5"/></svg></button>
             <button type="button" data-draw="rectangle" aria-label="กรอบราคา"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="4" y="5" width="12" height="10" rx="1"/></svg></button>
             <button type="button" data-draw="fibonacci" aria-label="Fibonacci"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 5h12M4 9h12m-12 3h12m-12 3h12"/></svg><span>Fib</span></button>
+            <button type="button" data-draw="channel" aria-label="ช่องแนวโน้ม"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m3 10 11-6m-8 13 11-6"/></svg></button>
+            <button type="button" data-draw="extension" aria-label="Fibonacci Extension">Fib Ext</button>
+            <button type="button" data-draw="measure" aria-label="วัดราคาและเวลา"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m3 13 10-10 4 4L7 17zm3-3 2 2m1-5 2 2m1-5 2 2"/></svg></button>
           </div>
           <div class="drawing-group drawing-edits">
             <button type="button" id="draw-undo" aria-label="ย้อนกลับ" title="ย้อนกลับ (Ctrl+Z)"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 5 3 9l4 4M3 9h9a4 4 0 0 1 0 8"/></svg></button>
@@ -108,6 +130,8 @@
           <span id="ema-values" hidden><span class="ema-fast">EMA 20 <strong id="ema20">—</strong></span><span class="ema-slow">EMA 50 <strong id="ema50">—</strong></span></span>
           <span id="rsi-values" hidden>RSI 14 <strong id="rsi14">—</strong></span>
         </div>
+        <div id="advanced-legend" class="indicator-legend advanced-legend" hidden></div>
+        <div id="compare-status" class="compare-status" hidden role="status"></div>
         <div class="chart-stage">
           <div id="chart" aria-label="กราฟราคา BTC/USDT รายชั่วโมงและปริมาณซื้อขาย"></div>
           <div class="chart-empty" id="empty">กำลังโหลดแท่งเทียนจาก Binance…</div>
@@ -118,6 +142,14 @@
         </div>
 
         <div class="panel-footer">
+          <div class="range-tools" id="range-tools" role="group" aria-label="ระยะเวลาที่แสดง">
+            <button type="button" data-range="86400">1D</button>
+            <button type="button" data-range="604800">1W</button>
+            <button type="button" data-range="2592000">1M</button>
+            <button type="button" data-range="7776000">3M</button>
+            <button type="button" data-range="0" title="แท่งทั้งหมดที่โหลดแล้ว">ทั้งหมด</button>
+          </div>
+          <span id="range-status" role="status" hidden></span>
           <span>เวลาไทย UTC+7</span>
           <button class="sync-status" id="sync-status" type="button">บันทึกบนเครื่องนี้</button>
           <a href="https://www.tradingview.com/" target="_blank" rel="noopener">Lightweight Charts™ · © 2025 TradingView, Inc.</a>
@@ -156,6 +188,59 @@
       </div>
     </main>
     <dialog class="markets-dialog" id="markets-dialog" aria-labelledby="markets-title"></dialog>
+    <dialog class="desk-dialog" id="chart-options-dialog" aria-labelledby="chart-options-title">
+      <header><h2 id="chart-options-title">ตั้งค่ากราฟ</h2><form method="dialog"><button aria-label="ปิดการตั้งค่ากราฟ">ปิด</button></form></header>
+      <div class="desk-form">
+        <label>รูปแบบกราฟ <select id="chart-type"><option value="candles">แท่งเทียน</option><option value="bars">OHLC Bars</option><option value="line">เส้น</option><option value="area">พื้นที่</option></select></label>
+        <label>แกนราคา <select id="chart-scale"><option value="normal">ปกติ</option><option value="log">Log</option><option value="percent">เปอร์เซ็นต์</option></select></label>
+        <label>ช่วงเวลาเพิ่มเติม <select id="extra-interval"><option value="">เลือกช่วงเวลา</option></select></label>
+        <label class="desk-check"><input id="chart-grid" type="checkbox" checked> แสดงเส้นตาราง</label>
+        <label class="desk-check"><input id="chart-invert" type="checkbox"> กลับด้านแกนราคา</label>
+      </div>
+      <footer><button id="export-image" type="button">ดาวน์โหลด PNG</button><button id="export-csv" type="button">ดาวน์โหลด OHLCV CSV</button></footer>
+    </dialog>
+    <dialog class="desk-dialog" id="study-dialog" aria-labelledby="study-title">
+      <header><h2 id="study-title">อินดิเคเตอร์</h2><form method="dialog"><button aria-label="ปิดอินดิเคเตอร์">ปิด</button></form></header>
+      <div class="desk-form">
+        <label class="desk-check"><input id="study-ema" type="checkbox"> EMA 20/50</label>
+        <label class="desk-check"><input id="study-rsi" type="checkbox"> RSI 14</label>
+        <label class="desk-check"><input id="study-sma" type="checkbox"> SMA 20/50/200</label>
+        <label class="desk-check"><input id="study-bands" type="checkbox"> Bollinger Bands 20, 2σ</label>
+        <label class="desk-check"><input id="study-vwap" type="checkbox"> VWAP รายวัน (UTC)</label>
+        <label class="desk-check"><input id="study-macd" type="checkbox"> MACD 12/26/9</label>
+        <label class="desk-check"><input id="study-cdc" type="checkbox"> CDC ActionZone V3</label>
+        <div class="cdc-settings" id="cdc-settings" hidden>
+          <label>EMA เร็ว <input id="cdc-fast" type="number" min="1" max="100" value="12"></label>
+          <label>EMA ช้า <input id="cdc-slow" type="number" min="2" max="300" value="26"></label>
+          <label>ข้อมูลราคา <select id="cdc-source"><option value="close">Close</option><option value="hl2">HL2</option><option value="ohlc4">OHLC4</option></select></label>
+          <a href="https://www.tradingview.com/script/rGpAOoLi-CDC-ActionZone-V3-2020/" target="_blank" rel="noopener">CDC ActionZone V3 2020 โดย piriya33</a>
+          <span id="cdc-error" role="status"></span>
+        </div>
+      </div>
+    </dialog>
+    <dialog class="desk-dialog" id="alerts-dialog" aria-labelledby="alerts-title">
+      <header><h2 id="alerts-title">แจ้งเตือนราคา</h2><form method="dialog"><button aria-label="ปิดแจ้งเตือนราคา">ปิด</button></form></header>
+      <p class="desk-hint">ตรวจราคาทุก 15 วินาทีระหว่างเปิดแอป</p>
+      <form class="desk-form" id="alert-form">
+        <span id="alert-pair"></span>
+        <label>เงื่อนไข <select id="alert-direction"><option value="up">ข้ามขึ้น</option><option value="down">ข้ามลง</option></select></label>
+        <label>ราคา (USDT) <input id="alert-price" type="number" min="0.000000000000001" max="1000000000000" step="any" required></label>
+        <button type="submit">เพิ่มแจ้งเตือน</button>
+      </form>
+      <p class="desk-hint" id="alert-feedback" role="status"></p>
+      <ul id="alert-list" class="alert-list"></ul>
+    </dialog>
+    <dialog class="desk-dialog" id="compare-dialog" aria-labelledby="compare-title">
+      <header><h2 id="compare-title">เปรียบเทียบเหรียญ</h2><form method="dialog"><button aria-label="ปิดเปรียบเทียบเหรียญ">ปิด</button></form></header>
+      <p class="desk-hint">เทียบการเปลี่ยนแปลงเป็น % ตั้งแต่แท่งเวลาแรกที่ทั้งสองคู่มีร่วมกัน</p>
+      <form class="desk-form" id="compare-form">
+        <label>คู่ USDT ที่จะเทียบ <input id="compare-symbol" list="compare-symbols" placeholder="เช่น ETH หรือ ETHUSDT" autocomplete="off" required></label>
+        <datalist id="compare-symbols"></datalist>
+        <button type="submit">แสดงกราฟเปรียบเทียบ</button>
+        <button id="compare-clear" type="button" disabled>ปิดกราฟเปรียบเทียบ</button>
+      </form>
+      <p class="desk-hint" id="compare-feedback" role="status"></p>
+    </dialog>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

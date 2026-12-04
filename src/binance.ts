@@ -1,16 +1,8 @@
 import type { UTCTimestamp } from 'lightweight-charts';
 import { fetchMarketData } from './markets';
+import { intervals, type Interval } from './timeframes';
 
-export const intervals = {
-  '1m': { seconds: 60, label: '1 นาที' },
-  '5m': { seconds: 300, label: '5 นาที' },
-  '15m': { seconds: 900, label: '15 นาที' },
-  '1h': { seconds: 3_600, label: '1 ชม.' },
-  '4h': { seconds: 14_400, label: '4 ชม.' },
-  '1d': { seconds: 86_400, label: '1 วัน' },
-  '1w': { seconds: 604_800, label: '1 สัปดาห์' },
-};
-export type Interval = keyof typeof intervals;
+export { intervals, type Interval } from './timeframes';
 const historySize = 500;
 const refreshMs = 12_000;
 const streamUrl = 'wss://data-stream.binance.vision/ws/';
@@ -86,6 +78,11 @@ export class BinanceFeed {
     this.candles = [];
     this.setHistoryStatus('idle');
     this.reconnect();
+  }
+
+  stop() {
+    this.disconnect();
+    this.candles = [];
   }
 
   reconnect() {

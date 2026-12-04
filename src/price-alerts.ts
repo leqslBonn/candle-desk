@@ -1,0 +1,103 @@
+import { fetchMarketData, type Market } from './markets';
+import { isPriceAlert, type PriceAlert } from './state-schema';
+import type { DeskState } from './state-store';
+
+export function crossed(previous: number, latest: number, alert: Pick<PriceAlert, 'direction' | 'price'>) {
+  return alert.direction === 'up'
+    ? previous < alert.price && latest >= alert.price
+    : previous > alert.price && latest <= alert.price;
+}
+
+export function bindPriceAlerts(desk: DeskState, market: () => Market) {
+  const dialog = document.querySelector<HTMLDialogElement>('#alerts-dialog')!;
+  const form = document.querySelector<HTMLFormElement>('#alert-form')!;
+  const price = document.querySelector<HTMLInputElement>('#alert-price')!;
+  const direction = document.querySelector<HTMLSelectElement>('#alert-direction')!;
+  const notice = document.getElementById('alert-notice')!;
+  const list = document.getElementById('alert-list')!;
+  const feedback = document.getElementById('alert-feedback')!;
+  const prices = new Map<string, number>();
+  const liveAt = new Map<string, number>();
+  const announced = new Set<string>();
+  let polling = false;
+
+  function alerts() { return Object.entries(desk.items()).filter(([, value]) => isPriceAlert(value)) as [string, PriceAlert][]; }
+  function draw() {
+    if (!dialog.open) return;
+    const rows = alerts();
+    list.replaceChildren(...rows.map(([key, rule]) => {
+      const row = document.createElement('li');
+      const label = document.createElement('span');
+      label.textContent = `${rule.symbol} · ${rule.direction === 'up' ? 'ข้ามขึ้น' : 'ข้ามลง'} ${rule.price.toLocaleString('en-US', { maximumFractionDigits: 15 })} USDT${rule.firedAt ? ' · แจ้งแล้ว' : ''}`;
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.textContent = 'ลบ';
+      remove.setAttribute('aria-label', `ลบแจ้งเตือน ${rule.symbol} ${rule.price}`);
+      remove.addEventListener('click', () => desk.write(key, null));
+      row.append(label, remove);
+      return row;
+    }));
+    if (!rows.length && !feedback.textContent) feedback.textContent = 'ยังไม่มีแจ้งเตือน';
+  }
+
+  function update(symbol: string, latest: number, streamed = false) {
+    if (!Number.isFinite(latest) || latest <= 0) return;
+    if (streamed) liveAt.set(symbol, Date.now());
+    const previous = prices.get(symbol);
+    prices.set(symbol, latest);
+    if (previous === undefined) return;
+    const matched = alerts().filter(([, rule]) => !rule.firedAt && !announced.has(rule.id)
+      && rule.symbol === symbol && crossed(previous, latest, rule));
+    if (!matched.length) return;
+    for (const [key, rule] of matched) {
+      announced.add(rule.id);
+      desk.write(key, { ...rule, firedAt: Date.now() });
+    }
+    const thresholds = matched.map(([, rule]) => rule.price).join(', ');
+    notice.textContent = `${symbol} ข้ามระดับราคา ${thresholds} USDT`;
+    notice.hidden = false;
+  }
+
+  async function poll() {
+    if (polling || !navigator.onLine) return;
+    const symbols = [...new Set(alerts().filter(([, rule]) => !rule.firedAt).map(([, rule]) => rule.symbol))];
+    if (!symbols.length) return;
+    polling = true;
+    try {
+      const rows: unknown = await fetchMarketData('ticker/price',
+        new URLSearchParams({ symbols: JSON.stringify(symbols.slice(0, 50)) }), AbortSignal.timeout(7_000));
+      if (Array.isArray(rows)) for (const row of rows) {
+        if (typeof row?.symbol === 'string' && Date.now() - (liveAt.get(row.symbol) ?? 0) > 10_000) {
+          update(row.symbol, Number(row.price));
+        }
+      }
+    } catch { /* Retry with the next sample. */ }
+    finally { polling = false; }
+  }
+
+  document.getElementById('alerts-open')!.addEventListener('click', () => {
+    document.getElementById('alert-pair')!.textContent = `${market().base}/USDT`;
+    feedback.textContent = '';
+    dialog.showModal();
+    draw();
+  });
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const value = Number(price.value);
+    if (!Number.isFinite(value) || value <= 0) return;
+    if (alerts().length >= 50) {
+      feedback.textContent = 'เก็บได้สูงสุด 50 รายการ ลบรายการเดิมก่อนเพิ่ม';
+      return;
+    }
+    const symbol = market().symbol;
+    const id = crypto.randomUUID();
+    desk.write(`alert:${symbol}:${id}`, { id, symbol, direction: direction.value === 'down' ? 'down' : 'up', price: value });
+    price.value = '';
+    feedback.textContent = 'เพิ่มแจ้งเตือนแล้ว';
+    void poll();
+  });
+  desk.subscribe(draw);
+  setInterval(() => void poll(), 15_000);
+  window.addEventListener('online', () => void poll());
+  return { update };
+}

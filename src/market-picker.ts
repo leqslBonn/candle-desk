@@ -168,6 +168,11 @@ export function bindMarketPicker(
 
   return {
     refresh,
+    find(query: string) {
+      const symbol = query.trim().toUpperCase().replace(/[\s/_-]/g, '');
+      return directory?.get(symbol.endsWith('USDT') ? symbol : `${symbol}USDT`);
+    },
+    ranked() { return markets.slice(0, 100); },
     select(symbol: string) {
       activeSymbol = symbol;
       for (const button of list.querySelectorAll<HTMLButtonElement>('[data-symbol]')) {

@@ -1,12 +1,13 @@
 import type { IChartApi, IPrimitivePaneView, ISeriesApi, ISeriesPrimitive, Logical, UTCTimestamp } from 'lightweight-charts';
 import { distance, distanceToSegment, makeShape, type PlotPoint } from './drawing-geometry';
-import { anchorCount, type Anchor, type Drawing, type DrawingKind } from './state-schema';
+import { anchorCount, drawingNamespace, isDrawing, type Anchor, type Drawing, type DrawingKind } from './state-schema';
 import type { DeskState } from './state-store';
 import type { Candle, Interval } from './binance';
 
 const names: Record<DrawingKind, string> = {
   trend: 'เส้นแนวโน้ม', horizontal: 'เส้นแนวนอน', vertical: 'เส้นแนวตั้ง',
   ray: 'เส้นรังสี', rectangle: 'กรอบราคา', fibonacci: 'Fibonacci',
+  channel: 'ช่องแนวโน้ม', extension: 'Fibonacci Extension', measure: 'วัดราคาและเวลา',
 };
 type Mode = DrawingKind | 'cursor';
 type Edit = { before?: Drawing; after?: Drawing };
@@ -22,14 +23,16 @@ export function bindDrawingTools(chart: IChartApi, series: ISeriesApi<'Candlesti
   const deleteButton = document.querySelector<HTMLButtonElement>('#draw-delete')!;
   const cancelButton = document.querySelector<HTMLButtonElement>('#draw-cancel')!;
   let mode: Mode = 'cursor';
-  let first: Anchor | undefined;
+  let draft: Anchor[] = [];
   let hover: Anchor | undefined;
+  let selectionLocked = false;
+  let cutoff: number | undefined;
   let selected: string | undefined;
   let drag: Drag | undefined;
   let tap: { pointer: number; start: PlotPoint } | undefined;
   let bars: readonly Candle[] = [];
   let drawings: Drawing[] = [];
-  let prefix = '';
+  let scope = '';
   let step = 3_600;
   let height = 0;
   let undo: Edit[] = [];
@@ -78,7 +81,19 @@ export function bindDrawingTools(chart: IChartApi, series: ISeriesApi<'Candlesti
     const time = bars[index]?.time ?? (index < 0
       ? oldest.time + index * step
       : newest.time + (index - bars.length + 1) * step);
-    return time > 0 ? { time, price } : undefined;
+    return time > 0 && (cutoff === undefined || time <= cutoff) ? { time, price } : undefined;
+  }
+
+  function shapeFor(kind: DrawingKind, anchors: Anchor[], points: PlotPoint[], size: { width: number; height: number }) {
+    const [a, b = a, c = b] = anchors;
+    const marks = kind === 'fibonacci' || kind === 'extension'
+      ? (ratio: number) => {
+        const price = kind === 'extension' ? c.price + (b.price - a.price) * ratio : b.price + (a.price - b.price) * ratio;
+        return price > 0 ? series.priceToCoordinate(price) : null;
+      } : undefined;
+    const measurement = kind === 'measure' ? `${((b.price / a.price - 1) * 100).toFixed(2)}% · ${Math.round(Math.abs(b.time - a.time) / step)} แท่ง`
+      : undefined;
+    return makeShape(kind, points, size, marks, measurement);
   }
 
   const pane: IPrimitivePaneView = {
@@ -91,8 +106,9 @@ export function bindDrawingTools(chart: IChartApi, series: ISeriesApi<'Candlesti
           const paint = (kind: DrawingKind, anchors: Anchor[], active: boolean, preview = false) => {
             const points = project(anchors);
             if (!points.length) return;
-            const shape = makeShape(kind, points, mediaSize);
-            const color = kind === 'horizontal' ? '#e4bb67' : kind === 'fibonacci' ? '#cfabef' : '#79bdff';
+            const shape = shapeFor(kind, anchors, points, mediaSize);
+            const color = kind === 'horizontal' ? '#e4bb67'
+              : kind === 'fibonacci' || kind === 'extension' ? '#cfabef' : '#79bdff';
             context.save();
             context.strokeStyle = color;
             context.fillStyle = color;
@@ -131,10 +147,8 @@ export function bindDrawingTools(chart: IChartApi, series: ISeriesApi<'Candlesti
             const value = drag?.original.id === drawing.id ? drag.draft : drawing;
             paint(value.kind, value.anchors, value.id === selected);
           }
-          if (mode !== 'cursor' && (first || hover)) {
-            const start = first ?? hover!;
-            const anchors = first && hover ? [start, hover] : [start];
-            paint(mode, anchors, false, true);
+          if (mode !== 'cursor' && (draft.length || hover)) {
+            paint(mode, hover && draft.length < anchorCount(mode) ? [...draft, hover] : draft, false, true);
           }
         });
       },
@@ -149,7 +163,7 @@ export function bindDrawingTools(chart: IChartApi, series: ISeriesApi<'Candlesti
   function redraw() {
     for (const button of buttons) {
       button.setAttribute('aria-pressed', String(button.dataset.draw === mode));
-      button.disabled = button.dataset.draw !== 'cursor' && !bars.length;
+      button.disabled = button.dataset.draw !== 'cursor' && (!bars.length || selectionLocked);
     }
     undoButton.disabled = !undo.length;
     redoButton.disabled = !redo.length;
@@ -158,14 +172,15 @@ export function bindDrawingTools(chart: IChartApi, series: ISeriesApi<'Candlesti
     plot.classList.toggle('is-drawing', mode !== 'cursor');
     plot.classList.toggle('is-editing', Boolean(selected) && mode === 'cursor');
     help.textContent = selected && mode === 'cursor' ? 'ลากจุดหรือเส้นเพื่อแก้ไข'
-      : mode === 'cursor' ? '' : `${names[mode]} · ${first ? 'เลือกจุดที่สอง'
-        : anchorCount(mode) === 1 ? 'แตะกราฟเพื่อวางเส้น' : 'เลือกจุดแรก'}`;
+      : mode === 'cursor' ? '' : `${names[mode]} · ${anchorCount(mode) === 1 ? 'แตะกราฟเพื่อวางเส้น'
+        : ['เลือกจุดแรก', 'เลือกจุดที่สอง', 'เลือกจุดที่สาม'][draft.length]}`;
     requestUpdate();
   }
 
   function refresh() {
     drawings = Object.entries(state.items()).flatMap(([key, value]) => (
-      prefix && key.startsWith(prefix) && value !== true ? [value] : []
+      scope && isDrawing(value) && key.startsWith(`${drawingNamespace(value.kind)}:${scope}`)
+        && (cutoff === undefined || value.anchors.every(({ time }) => time <= cutoff!)) ? [value] : []
     ));
     if (!drawings.some(({ id }) => id === selected)) selected = undefined;
     redraw();
@@ -174,13 +189,13 @@ export function bindDrawingTools(chart: IChartApi, series: ISeriesApi<'Candlesti
   function switchMode(next: Mode) {
     mode = next;
     tap = undefined;
-    first = undefined;
+    draft = [];
     hover = undefined;
     redraw();
   }
 
-  function setDrawing(value: Drawing | undefined, id: string) {
-    state.write(prefix + id, value ?? null);
+  function setDrawing(value: Drawing | undefined, item: Drawing) {
+    state.write(`${drawingNamespace(item.kind)}:${scope}${item.id}`, value ?? null);
   }
 
   function commit(edit: Edit) {
@@ -188,7 +203,7 @@ export function bindDrawingTools(chart: IChartApi, series: ISeriesApi<'Candlesti
     undo.push(edit);
     redo = [];
     selected = edit.after?.id;
-    setDrawing(edit.after, value.id);
+    setDrawing(edit.after, value);
   }
 
   function historyStep(from: Edit[], to: Edit[], backwards: boolean) {
@@ -198,7 +213,7 @@ export function bindDrawingTools(chart: IChartApi, series: ISeriesApi<'Candlesti
     to.push(edit);
     const next = backwards ? edit.before : edit.after;
     selected = next?.id;
-    setDrawing(next, (edit.before ?? edit.after!).id);
+    setDrawing(next, edit.before ?? edit.after!);
   }
 
   function remove() {
@@ -210,7 +225,7 @@ export function bindDrawingTools(chart: IChartApi, series: ISeriesApi<'Candlesti
     const size = { width: timeScale.width(), height };
     for (const drawing of [...drawings].reverse()) {
       const anchors = project(drawing.anchors);
-      if (anchors.length && makeShape(drawing.kind, anchors, size).segments
+      if (anchors.length && shapeFor(drawing.kind, drawing.anchors, anchors, size).segments
         .some((segment) => distanceToSegment(point, segment) <= 10)) return drawing;
     }
   }
@@ -219,20 +234,21 @@ export function bindDrawingTools(chart: IChartApi, series: ISeriesApi<'Candlesti
     if (mode === 'cursor') return;
     const anchor = anchorAt(point);
     if (!anchor) return;
-    if (anchorCount(mode) === 2 && !first) {
-      first = anchor;
+    const prior = draft.at(-1);
+    if (prior && prior.time === anchor.time && prior.price === anchor.price) return;
+    draft.push(anchor);
+    if (draft.length < anchorCount(mode)) {
       hover = anchor;
       redraw();
       return;
     }
-    if (first && first.time === anchor.time && first.price === anchor.price) return;
-    const drawing: Drawing = { id: crypto.randomUUID(), kind: mode, anchors: first ? [first, anchor] : [anchor] };
+    const drawing: Drawing = { id: crypto.randomUUID(), kind: mode, anchors: draft };
     switchMode('cursor');
     commit({ after: drawing });
   }
 
   chart.subscribeClick(({ point, paneIndex }) => {
-    if (mode !== 'cursor' || !point || !bars.length || (paneIndex !== undefined && paneIndex !== 0)) return;
+    if (selectionLocked || mode !== 'cursor' || !point || !bars.length || (paneIndex !== undefined && paneIndex !== 0)) return;
     selected = hit(point)?.id;
     redraw();
   });
@@ -252,6 +268,7 @@ export function bindDrawingTools(chart: IChartApi, series: ISeriesApi<'Candlesti
   }
 
   plot.addEventListener('pointerdown', (event) => {
+    if (selectionLocked) return;
     const point = plotPoint(event);
     if (mode !== 'cursor') {
       tap = event.isPrimary && event.button === 0 && insidePlot(point)
@@ -347,11 +364,12 @@ export function bindDrawingTools(chart: IChartApi, series: ISeriesApi<'Candlesti
 
   return {
     setContext(symbol: string, interval: Interval, seconds: number) {
-      prefix = `drawing:${symbol}:${interval}:`;
+      scope = `${symbol}:${interval}:`;
       step = seconds;
       selected = undefined;
       drag = undefined;
       bars = [];
+      cutoff = undefined;
       undo = [];
       redo = [];
       switchMode('cursor');
@@ -360,6 +378,16 @@ export function bindDrawingTools(chart: IChartApi, series: ISeriesApi<'Candlesti
     setBars(candles: readonly Candle[]) {
       bars = candles;
       redraw();
+    },
+    setReplaySelection(active: boolean) {
+      selectionLocked = active;
+      if (active) selected = undefined;
+      switchMode('cursor');
+    },
+    setCutoff(time?: number) {
+      if (cutoff === time) return;
+      cutoff = time;
+      refresh();
     },
   };
 }

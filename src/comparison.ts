@@ -1,0 +1,109 @@
+import { LineSeries, type IChartApi, type ISeriesApi } from 'lightweight-charts';
+import { BinanceFeed, type Candle, type Interval } from './binance';
+import type { Market, MarketTicker } from './markets';
+
+export function relativeCloses(first: readonly Candle[], second: readonly Candle[]) {
+  const byTime = new Map(second.map((row) => [row.time, row.close]));
+  const common = first.filter((candle) => byTime.has(candle.time));
+  const base = common[0];
+  if (!base) return { primary: [], other: [] };
+  const reference = byTime.get(base.time)!;
+  return {
+    primary: common.map(({ time, close }) => ({ time, value: (close / base.close - 1) * 100 })),
+    other: common.map(({ time }) => ({ time, value: (byTime.get(time)! / reference - 1) * 100 })),
+  };
+}
+
+export function bindComparison(chart: IChartApi, plot: HTMLElement, picker: {
+  find(query: string): Market | undefined;
+  ranked(): MarketTicker[];
+}, current: () => { market: Market; interval: Interval; visible: readonly Candle[]; replay: boolean }) {
+  const dialog = document.querySelector<HTMLDialogElement>('#compare-dialog')!;
+  const form = document.querySelector<HTMLFormElement>('#compare-form')!;
+  const input = document.querySelector<HTMLInputElement>('#compare-symbol')!;
+  const list = document.querySelector<HTMLDataListElement>('#compare-symbols')!;
+  const feedback = document.getElementById('compare-feedback')!;
+  const status = document.getElementById('compare-status')!;
+  const clear = document.querySelector<HTMLButtonElement>('#compare-clear')!;
+  const number = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2, minimumFractionDigits: 2, signDisplay: 'exceptZero' });
+  let selected: Market | undefined;
+  let first: ISeriesApi<'Line'> | undefined;
+  let second: ISeriesApi<'Line'> | undefined;
+  let candles: Candle[] = [];
+  let failed = false;
+
+  function clearPane() {
+    if (first) chart.removeSeries(first);
+    if (second) chart.removeSeries(second);
+    first = second = undefined;
+  }
+  function draw() {
+    const now = current();
+    status.hidden = !selected;
+    if (!selected || now.replay) {
+      clearPane();
+      status.textContent = selected ? 'พักกราฟเปรียบเทียบระหว่างเล่นย้อนหลัง' : '';
+      return;
+    }
+    const data = relativeCloses(now.visible, candles);
+    if (!data.primary.length) {
+      clearPane();
+      status.textContent = failed ? `โหลด ${selected.base}/USDT ไม่ได้` : `กำลังรอแท่งที่เทียบกับ ${selected.base}/USDT`;
+      return;
+    }
+    if (!first || !second) {
+      const index = chart.panes().length;
+      const priceFormat = { type: 'custom' as const, minMove: 0.01, formatter: (value: number) => `${number.format(value)}%` };
+      first = chart.addSeries(LineSeries, { color: '#79bdff', priceFormat, priceLineVisible: false }, index);
+      second = chart.addSeries(LineSeries, { color: '#e5bf70', priceFormat, priceLineVisible: false }, index);
+      chart.panes()[index]?.setHeight(Math.max(92, Math.round(plot.clientHeight * 0.24)));
+    }
+    first.setData(data.primary);
+    second.setData(data.other);
+    status.textContent = `${now.market.base} ${number.format(data.primary.at(-1)!.value)}% · ${selected.base} ${number.format(data.other.at(-1)!.value)}%`;
+  }
+  const feed = new BinanceFeed({
+    status(state) { failed = state === 'error'; if (failed) draw(); },
+    history(rows) { candles = rows; draw(); },
+    candle() { draw(); },
+    historyStatus() {},
+  });
+  function reset() {
+    candles = [];
+    failed = false;
+    if (selected && selected.symbol === current().market.symbol) {
+      selected = undefined;
+      clear.disabled = true;
+    }
+    if (selected) feed.select(selected.symbol, current().interval);
+    else feed.stop();
+    draw();
+  }
+  document.getElementById('compare-open')!.addEventListener('click', () => {
+    list.replaceChildren(...picker.ranked().map((row) => new Option(row.name, row.base)));
+    feedback.textContent = '';
+    input.value = selected?.base ?? '';
+    dialog.showModal();
+  });
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const market = picker.find(input.value);
+    if (!market || market.symbol === current().market.symbol) {
+      feedback.textContent = market ? 'เลือกคู่ที่ต่างจากกราฟหลัก' : 'ไม่พบคู่ Binance Spot ในรายการ';
+      return;
+    }
+    selected = market;
+    clear.disabled = false;
+    reset();
+    dialog.close();
+  });
+  clear.addEventListener('click', () => {
+    selected = undefined;
+    clear.disabled = true;
+    reset();
+    dialog.close();
+  });
+  window.addEventListener('online', () => { if (selected) feed.reconnect(); });
+  window.addEventListener('offline', () => { if (selected) feed.reconnect(); });
+  return { update: draw, reset };
+}

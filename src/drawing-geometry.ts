@@ -10,9 +10,11 @@ export interface Shape {
 }
 
 const fibLevels = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1];
+const extensionLevels = [0, 0.618, 1, 1.272, 1.618, 2, 2.618];
 
-export function makeShape(kind: DrawingKind, anchors: PlotPoint[], size: PlotSize): Shape {
-  const [a, b = a] = anchors;
+export function makeShape(kind: DrawingKind, anchors: PlotPoint[], size: PlotSize,
+  marks?: (ratio: number) => number | null, measurement?: string): Shape {
+  const [a, b = a, c = b] = anchors;
   switch (kind) {
     case 'horizontal':
       return { segments: [[{ x: 0, y: a.y }, { x: size.width, y: a.y }]] };
@@ -38,12 +40,28 @@ export function makeShape(kind: DrawingKind, anchors: PlotPoint[], size: PlotSiz
         width: Math.abs(b.x - a.x), height: Math.abs(b.y - a.y),
       } };
     }
-    case 'fibonacci': {
-      const left = Math.min(a.x, b.x);
-      const right = Math.max(a.x, b.x);
-      const levels = fibLevels.map((ratio) => ({
-        ratio, y: b.y + (a.y - b.y) * ratio,
-      }));
+    case 'channel': {
+      const dx = b.x - a.x;
+      const offset = dx ? { x: 0, y: c.y - (a.y + (b.y - a.y) * (c.x - a.x) / dx) }
+        : { x: c.x - a.x, y: 0 };
+      const p = { x: a.x + offset.x, y: a.y + offset.y };
+      const q = { x: b.x + offset.x, y: b.y + offset.y };
+      return { segments: [[a, b], [p, q], [a, p], [b, q]] };
+    }
+    case 'measure': {
+      const corner = { x: b.x, y: a.y };
+      return { segments: [[a, corner], [corner, b], [a, b]],
+        labels: measurement ? [{ point: { x: Math.min(a.x, b.x) + 6, y: Math.max(15, Math.min(a.y, b.y) - 5) }, text: measurement }] : [] };
+    }
+    case 'fibonacci':
+    case 'extension': {
+      const extension = kind === 'extension';
+      const left = extension ? c.x : Math.min(a.x, b.x);
+      const right = extension ? Math.max(c.x + 30, a.x, b.x) : Math.max(a.x, b.x);
+      const levels = (extension ? extensionLevels : fibLevels).flatMap((ratio) => {
+        const y = marks ? marks(ratio) : extension ? c.y + (b.y - a.y) * ratio : b.y + (a.y - b.y) * ratio;
+        return y === null ? [] : [{ ratio, y }];
+      });
       return {
         segments: levels.map(({ y }) => [{ x: left, y }, { x: right, y }]),
         labels: levels.map(({ ratio, y }) => ({

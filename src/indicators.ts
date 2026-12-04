@@ -90,17 +90,18 @@ export function bindIndicators(chart: IChartApi, chartElement: HTMLElement, form
       chart.removeSeries(rsi);
       rsi = undefined;
     } else {
+      const pane = chart.panes().length;
       rsi = chart.addSeries(LineSeries, {
         ...common,
         color: '#d9b1fa',
         lineWidth: 2,
         autoscaleInfoProvider: () => ({ priceRange: { minValue: 0, maxValue: 100 } }),
-      }, 1);
+      }, pane);
       rsi.setData(data('rsi'));
       for (const price of [30, 70]) {
         rsi.createPriceLine({ price, color: '#7d6d8d', lineStyle: LineStyle.Dashed, lineWidth: 1 });
       }
-      chart.panes()[1]?.setHeight(Math.max(92, Math.round(chartElement.clientHeight * 0.26)));
+      chart.panes()[pane]?.setHeight(Math.max(92, Math.round(chartElement.clientHeight * 0.26)));
     }
     rsiButton.setAttribute('aria-pressed', String(Boolean(rsi)));
     updateLegend();

@@ -13,6 +13,12 @@ import { bitcoin, type Market } from './markets';
 import { DeskState } from './state-store';
 import { bindDrawingTools } from './drawing-tools';
 import { bindIndicators } from './indicators';
+import { bindAdvancedStudies } from './advanced-studies';
+import { bindChartView } from './chart-view';
+import { bindComparison } from './comparison';
+import { bindPriceAlerts } from './price-alerts';
+import { bindReplay } from './replay';
+import { isInterval, quickIntervals } from './timeframes';
 import './style.css';
 
 function element<T extends HTMLElement = HTMLElement>(id: string) {
@@ -104,12 +110,12 @@ const olderTools = element('older-tools');
 const olderStatus = element('older-status');
 const olderRetry = element<HTMLButtonElement>('older-retry');
 const intervalGroup = element('intervals');
+const rangeStatus = element('range-status');
 const initialParams = new URLSearchParams(location.search);
 const initialInterval = initialParams.get('interval');
 let desiredSymbol = initialParams.get('symbol')?.trim().toUpperCase();
 let currentMarket = bitcoin;
-let currentInterval: Interval = initialInterval && Object.hasOwn(intervals, initialInterval)
-  ? initialInterval as Interval : '1h';
+let currentInterval: Interval = isInterval(initialInterval) ? initialInterval : '1h';
 const desk = new DeskState();
 const drawings = bindDrawingTools(chart, priceSeries, chartElement, desk);
 const indicators = bindIndicators(chart, chartElement, (value) => formatPrice(value, currentMarket.digits));
@@ -128,7 +134,7 @@ function updateSavedState() {
   favoriteButton.title = favoriteButton.getAttribute('aria-label')!;
   syncButton.dataset.status = desk.status;
   syncButton.textContent = syncLabels[desk.status];
-  syncButton.title = 'ซิงก์เส้นและรายการโปรด';
+  syncButton.title = 'ซิงก์เส้น รายการโปรด และแจ้งเตือน';
 }
 
 desk.subscribe(updateSavedState);
@@ -146,8 +152,39 @@ reset.disabled = true;
 latestButton.disabled = true;
 
 let history = new Map<Time, Candle>();
+let visibleBars: Candle[] = [];
+let liveBars: Candle[] = [];
+let liveReceivedAt = 0;
+let liveStatus: FeedStatus = 'loading';
+let rangeRequest = 0;
 let last: Candle | undefined;
 let selectedTime: Time | undefined;
+const extraInterval = element<HTMLSelectElement>('extra-interval');
+const advanced = bindAdvancedStudies(chart, chartElement, () => chartView.setData(visibleBars),
+  (value) => formatPrice(value, currentMarket.digits));
+const chartView = bindChartView(chart, priceSeries, (time) => advanced.barColor(time),
+  () => ({ market: currentMarket, interval: currentInterval, candles: visibleBars }));
+const alerts = bindPriceAlerts(desk, () => currentMarket);
+const replay = bindReplay(chart, () => liveBars, {
+  selection: drawings.setReplaySelection,
+  render(candles) {
+    rangeRequest++;
+    selectedTime = undefined;
+    paintHistory(candles, true);
+    paintConnection();
+    if (candles.length) showQuote(candles.at(-1)!);
+  },
+  step(candle) {
+    appendVisible(candle);
+    showQuote(candle);
+  },
+  resume() {
+    selectedTime = undefined;
+    paintHistory(liveBars, true);
+    paintConnection();
+    if (liveBars.length) showQuote(liveBars.at(-1)!, liveReceivedAt || undefined);
+  },
+});
 
 function showCandle(candle: Candle) {
   legend.time.textContent = fullDate.format(asDate(candle.time));
@@ -158,13 +195,14 @@ function showCandle(candle: Candle) {
   legend.volume.textContent = volume.format(candle.volume);
 }
 
-function showQuote(candle: Candle, receivedAt: number) {
+function showQuote(candle: Candle, receivedAt?: number) {
   last = candle;
   price.textContent = formatPrice(candle.close, currentMarket.digits);
   const relativeChange = (candle.close - candle.open) / candle.open;
   change.textContent = percent.format(relativeChange);
   change.dataset.direction = direction(relativeChange);
-  updated.textContent = `อัปเดต ${clockSeconds.format(receivedAt)}`;
+  updated.textContent = receivedAt === undefined ? 'ข้อมูล ณ แท่งที่เล่นถึง'
+    : `อัปเดต ${clockSeconds.format(receivedAt)}`;
   showCandle((selectedTime && history.get(selectedTime)) || candle);
 }
 
@@ -177,6 +215,7 @@ function volumePoint(candle: Candle) {
 }
 
 function showRecentRange() {
+  rangeStatus.hidden = true;
   const end = history.size - 1;
   if (end < 1) return;
   const visibleBars = Math.min(90, Math.max(26, Math.floor(chartElement.clientWidth / 12)));
@@ -193,13 +232,53 @@ const statuses: Record<FeedStatus, string> = {
   error: 'เชื่อม Binance ไม่ได้',
 };
 
+function paintConnection() {
+  const playing = replay.active();
+  const label = playing ? 'replay' : liveStatus;
+  if (connection.dataset.status !== label) {
+    connection.dataset.status = label;
+    statusLabel.textContent = playing ? 'เล่นย้อนหลัง' : statuses[liveStatus];
+  }
+  retry.hidden = playing || !['offline', 'error', 'reconnecting'].includes(liveStatus);
+}
+
+function paintHistory(candles: readonly Candle[], resetView = false) {
+  const oldest = history.keys().next().value;
+  const viewport = chart.timeScale().getVisibleLogicalRange();
+  const offset = oldest === undefined ? -1 : candles.findIndex(({ time }) => time === oldest);
+  visibleBars = [...candles];
+  history = new Map(candles.map((candle) => [candle.time, candle]));
+  advanced.setData(visibleBars);
+  chartView.setData(visibleBars);
+  volumeSeries.setData(candles.map(volumePoint));
+  drawings.setBars(visibleBars);
+  drawings.setCutoff(replay.active() ? visibleBars.at(-1)?.time : undefined);
+  indicators.setData(visibleBars);
+  comparison.update();
+  if (resetView || offset === -1) showRecentRange();
+  else if (offset > 0 && viewport) {
+    chart.timeScale().setVisibleLogicalRange({ from: viewport.from + offset, to: viewport.to + offset });
+  }
+  empty.hidden = candles.length > 0;
+  reset.disabled = latestButton.disabled = !candles.length;
+}
+
+function appendVisible(candle: Candle) {
+  history.set(candle.time, candle);
+  if (visibleBars.at(-1)?.time === candle.time) visibleBars[visibleBars.length - 1] = candle;
+  else visibleBars.push(candle);
+  advanced.update(candle);
+  chartView.update(candle);
+  volumeSeries.update(volumePoint(candle));
+  indicators.update(candle);
+  if (replay.active()) drawings.setCutoff(candle.time);
+  else comparison.update();
+}
+
 const feed = new BinanceFeed({
   status(status) {
-    if (connection.dataset.status !== status) {
-      connection.dataset.status = status;
-      statusLabel.textContent = statuses[status];
-    }
-    retry.hidden = status !== 'offline' && status !== 'error' && status !== 'reconnecting';
+    liveStatus = status;
+    paintConnection();
     if (!last) {
       empty.textContent = status === 'error' || status === 'offline'
         ? 'ยังโหลดแท่งเทียนไม่ได้ ลองตรวจการเชื่อมต่อแล้วกดเชื่อมต่อใหม่'
@@ -207,36 +286,28 @@ const feed = new BinanceFeed({
     }
   },
   history(candles, receivedAt) {
-    const oldest = history.keys().next().value;
-    const viewport = chart.timeScale().getVisibleLogicalRange();
-    const offset = oldest === undefined ? -1 : candles.findIndex(({ time }) => time === oldest);
-    history = new Map(candles.map((candle) => [candle.time, candle]));
-    priceSeries.setData(candles);
-    volumeSeries.setData(candles.map(volumePoint));
-    drawings.setBars(candles);
-    indicators.setData(candles);
-    if (offset === -1) showRecentRange();
-    if (offset > 0 && viewport) {
-      chart.timeScale().setVisibleLogicalRange({ from: viewport.from + offset, to: viewport.to + offset });
+    liveBars = candles;
+    if (receivedAt !== undefined) {
+      liveReceivedAt = receivedAt;
+      alerts.update(currentMarket.symbol, candles.at(-1)!.close);
     }
-    empty.hidden = true;
-    reset.disabled = false;
-    latestButton.disabled = false;
+    if (replay.active()) return;
+    paintHistory(candles);
     if (receivedAt !== undefined) showQuote(candles.at(-1)!, receivedAt);
     else if (last) showCandle((selectedTime && history.get(selectedTime)) || last);
   },
   historyStatus(status) {
-    olderTools.hidden = status === 'idle';
+    olderTools.hidden = replay.active() || status === 'idle';
     olderRetry.hidden = status !== 'error';
     olderStatus.textContent = status === 'loading' ? 'กำลังโหลดแท่งก่อนหน้า…'
       : status === 'error' ? 'โหลดแท่งก่อนหน้าไม่ได้'
         : status === 'end' ? 'ถึงแท่งแรกที่มีข้อมูลแล้ว' : '';
   },
   candle(candle, receivedAt) {
-    history.set(candle.time, candle);
-    priceSeries.update(candle);
-    volumeSeries.update(volumePoint(candle));
-    indicators.update(candle);
+    liveReceivedAt = receivedAt;
+    alerts.update(currentMarket.symbol, candle.close, true);
+    if (replay.active()) return;
+    appendVisible(candle);
     showQuote(candle, receivedAt);
   },
 });
@@ -251,6 +322,9 @@ const picker = bindMarketPicker(desk, (market) => {
   if (market.symbol !== currentMarket.symbol) selectMarket(market, currentInterval);
   else updateChartLink();
 });
+const comparison = bindComparison(chart, chartElement, picker, () => ({
+  market: currentMarket, interval: currentInterval, visible: visibleBars, replay: replay.active(),
+}));
 
 function updateChartLink() {
   const url = new URL(location.href);
@@ -260,6 +334,9 @@ function updateChartLink() {
 }
 
 function selectMarket(market: Market, interval: Interval) {
+  replay.exit(false);
+  rangeRequest++;
+  rangeStatus.hidden = true;
   currentMarket = market;
   currentInterval = interval;
   const label = intervals[interval].label;
@@ -273,12 +350,16 @@ function selectMarket(market: Market, interval: Interval) {
   for (const button of intervalGroup.querySelectorAll<HTMLButtonElement>('button')) {
     button.setAttribute('aria-pressed', String(button.dataset.interval === interval));
   }
+  extraInterval.value = quickIntervals.includes(interval) ? '' : interval;
   picker.select(market.symbol);
   drawings.setContext(market.symbol, interval, intervals[interval].seconds);
   updateSavedState();
   if (!desiredSymbol) updateChartLink();
 
   history.clear();
+  visibleBars = [];
+  liveBars = [];
+  liveReceivedAt = 0;
   last = undefined;
   selectedTime = undefined;
   price.textContent = '—';
@@ -289,11 +370,14 @@ function selectMarket(market: Market, interval: Interval) {
   reset.disabled = true;
   latestButton.disabled = true;
   empty.hidden = false;
-  priceSeries.setData([]);
+  chartView.setData([]);
   volumeSeries.setData([]);
   indicators.setData([]);
+  advanced.setInterval(intervals[interval].seconds);
+  advanced.setData([]);
+  comparison.reset();
   chart.timeScale().applyOptions({ timeVisible: intervals[interval].seconds < 86_400 });
-  priceSeries.applyOptions({ priceFormat: { type: 'price', precision: market.digits, minMove: market.tick } });
+  chartView.setMarket(market);
   feed.select(market.symbol, interval);
 }
 
@@ -303,7 +387,7 @@ chart.subscribeCrosshairMove(({ time }) => {
   if (candle) showCandle(candle);
 });
 chart.timeScale().subscribeVisibleLogicalRangeChange((range) => {
-  if (range && range.from < 35 && history.size) void feed.loadOlder();
+  if (range && range.from < 35 && history.size && !replay.active()) void feed.loadOlder();
 });
 volumeToggle.addEventListener('click', () => {
   const visible = volumeToggle.getAttribute('aria-pressed') !== 'true';
@@ -320,7 +404,7 @@ window.addEventListener('offline', () => feed.reconnect());
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') feed.resume();
 });
-for (const interval of Object.keys(intervals) as Interval[]) {
+for (const interval of quickIntervals) {
   const button = document.createElement('button');
   button.type = 'button';
   button.dataset.interval = interval;
@@ -333,7 +417,39 @@ for (const interval of Object.keys(intervals) as Interval[]) {
   });
   intervalGroup.append(button);
 }
+for (const period of Object.keys(intervals).filter(isInterval)) {
+  if (!quickIntervals.includes(period)) extraInterval.add(new Option(intervals[period].label, period));
+}
+extraInterval.addEventListener('change', () => {
+  if (!isInterval(extraInterval.value) || extraInterval.value === currentInterval) return;
+  desiredSymbol = undefined;
+  selectMarket(currentMarket, extraInterval.value);
+  element<HTMLDialogElement>('chart-options-dialog').close();
+});
+element('range-tools').addEventListener('click', async (event) => {
+  if (!(event.target instanceof Element)) return;
+  const button = event.target.closest<HTMLButtonElement>('[data-range]');
+  if (!button || !visibleBars.length) return;
+  const request = ++rangeRequest;
+  const seconds = Number(button.dataset.range);
+  const start = visibleBars.at(-1)!.time - seconds + intervals[currentInterval].seconds;
+  if (seconds && !replay.active()) {
+    for (let page = 0; page < 4 && visibleBars[0].time > start; page++) {
+      const before = visibleBars.length;
+      await feed.loadOlder();
+      if (request !== rangeRequest || visibleBars.length <= before) break;
+    }
+  }
+  if (request !== rangeRequest) return;
+  const first = seconds ? visibleBars.findIndex(({ time }) => time >= start) : 0;
+  const end = visibleBars.length - 1;
+  chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, Math.min(first, end - 1)), to: end + 5 });
+  rangeStatus.hidden = !seconds || visibleBars[0].time <= start;
+  if (!rangeStatus.hidden) rangeStatus.textContent = 'แสดงเท่าที่มีข้อมูลโหลดไว้';
+});
 if (desiredSymbol === bitcoin.symbol) desiredSymbol = undefined;
+chartView.restore();
+advanced.restore();
 selectMarket(bitcoin, currentInterval);
 void picker.refresh();
 void desk.sync();

@@ -1,12 +1,19 @@
 import type { UTCTimestamp } from 'lightweight-charts';
+import { fetchMarketData } from './markets';
 
-const symbol = 'BTCUSDT';
-const interval = '1h';
-const hour = 3_600;
+export const intervals = {
+  '1m': { seconds: 60, label: '1 นาที' },
+  '5m': { seconds: 300, label: '5 นาที' },
+  '15m': { seconds: 900, label: '15 นาที' },
+  '1h': { seconds: 3_600, label: '1 ชม.' },
+  '4h': { seconds: 14_400, label: '4 ชม.' },
+  '1d': { seconds: 86_400, label: '1 วัน' },
+  '1w': { seconds: 604_800, label: '1 สัปดาห์' },
+};
+export type Interval = keyof typeof intervals;
 const historySize = 500;
 const refreshMs = 12_000;
-const restUrl = 'https://data-api.binance.vision/api/v3/klines';
-const streamUrl = 'wss://data-stream.binance.vision/ws/btcusdt@kline_1h';
+const streamUrl = 'wss://data-stream.binance.vision/ws/';
 
 export interface Candle {
   time: UTCTimestamp;
@@ -18,10 +25,12 @@ export interface Candle {
 }
 
 export type FeedStatus = 'loading' | 'polling' | 'live' | 'reconnecting' | 'offline' | 'error';
+export type HistoryStatus = 'idle' | 'loading' | 'end' | 'error';
 
 interface FeedView {
   status: (status: FeedStatus) => void;
-  history: (candles: Candle[], receivedAt: number) => void;
+  history: (candles: Candle[], receivedAt?: number) => void;
+  historyStatus: (status: HistoryStatus) => void;
   candle: (candle: Candle, receivedAt: number) => void;
 }
 
@@ -31,12 +40,12 @@ function parseCandle(values: unknown[]): Candle | undefined {
   if (numbers.length !== 6 || !numbers.every(Number.isFinite)) return;
   const [milliseconds, open, high, low, close, volume] = numbers;
   const time = milliseconds / 1_000;
-  if (time <= 0 || time % hour !== 0 || low <= 0 || low > Math.min(open, close)
+  if (!Number.isSafeInteger(time) || time <= 0 || low <= 0 || low > Math.min(open, close)
       || high < Math.max(open, close) || volume < 0) return;
   return { time: time as UTCTimestamp, open, high, low, close, volume };
 }
 
-function parseStream(data: string): Candle | undefined {
+function parseStream(data: string, symbol: string, interval: Interval): Candle | undefined {
   try {
     const event = JSON.parse(data);
     const row = event?.k;
@@ -47,12 +56,22 @@ function parseStream(data: string): Candle | undefined {
   }
 }
 
+function mergeCandles(older: Candle[], updates: Candle[]) {
+  const unique = new Map(older.map((candle) => [candle.time, candle]));
+  for (const candle of updates) unique.set(candle.time, candle);
+  return Array.from(unique.values()).sort((first, second) => first.time - second.time);
+}
+
 export class BinanceFeed {
+  private symbol = 'BTCUSDT';
+  private interval: Interval = '1h';
   private generation = 0;
   private socket?: WebSocket;
   private timer?: ReturnType<typeof setInterval>;
   private request?: AbortController;
-  private lastCandle?: Candle;
+  private olderRequest?: AbortController;
+  private olderStatus: HistoryStatus = 'idle';
+  private candles: Candle[] = [];
   private lastStreamAt = 0;
   private socketStartedAt = 0;
   private lastAttemptAt = 0;
@@ -61,13 +80,21 @@ export class BinanceFeed {
 
   constructor(private readonly view: FeedView) {}
 
+  select(symbol: string, interval: Interval) {
+    this.symbol = symbol;
+    this.interval = interval;
+    this.candles = [];
+    this.setHistoryStatus('idle');
+    this.reconnect();
+  }
+
   reconnect() {
     this.disconnect();
     if (!navigator.onLine) {
       this.view.status('offline');
       return;
     }
-    this.view.status(this.lastCandle ? 'reconnecting' : 'loading');
+    this.view.status(this.candles.length ? 'reconnecting' : 'loading');
     const generation = this.generation;
     void this.refresh(generation);
     this.timer = setInterval(() => this.tick(generation), refreshMs);
@@ -79,11 +106,45 @@ export class BinanceFeed {
     }
   }
 
+  async loadOlder(force = false) {
+    const before = this.candles[0]?.time;
+    if (!navigator.onLine || !before || this.olderRequest || this.olderStatus === 'end'
+        || (this.olderStatus === 'error' && !force)) return;
+    const request = new AbortController();
+    this.olderRequest = request;
+    this.setHistoryStatus('loading');
+    try {
+      const older = await this.getCandles(request.signal, before * 1_000 - 1);
+      if (this.olderRequest !== request || this.candles[0]?.time !== before) return;
+      if (older.some((candle) => candle.time >= before)) throw new Error('Invalid history boundary');
+      if (older.length) {
+        this.candles = older.concat(this.candles);
+        this.view.history(this.candles);
+      }
+      this.setHistoryStatus(older.length < historySize ? 'end' : 'idle');
+    } catch {
+      if (this.olderRequest === request) this.setHistoryStatus('error');
+    } finally {
+      if (this.olderRequest === request) {
+        this.olderRequest = undefined;
+        if (this.olderStatus === 'loading') this.setHistoryStatus('idle');
+      }
+    }
+  }
+
+  private setHistoryStatus(status: HistoryStatus) {
+    this.olderStatus = status;
+    this.view.historyStatus(status);
+  }
+
   private disconnect() {
     this.generation++;
     clearInterval(this.timer);
     this.request?.abort();
     this.request = undefined;
+    this.olderRequest?.abort();
+    this.olderRequest = undefined;
+    if (this.olderStatus === 'loading') this.setHistoryStatus('idle');
     this.closeSocket();
     this.latestStream = undefined;
     this.lastAttemptAt = 0;
@@ -118,47 +179,60 @@ export class BinanceFeed {
     this.request = request;
     this.lastAttemptAt = Date.now();
     const revision = this.streamRevision;
-    const timeout = setTimeout(() => request.abort(), 9_000);
     try {
-      const url = new URL(restUrl);
-      url.search = new URLSearchParams({ symbol, interval, limit: String(historySize) }).toString();
-      const response = await fetch(url, { signal: request.signal, cache: 'no-store' });
-      if (!response.ok) throw new Error(`Binance HTTP ${response.status}`);
-      const rows: unknown = await response.json();
-      if (!Array.isArray(rows) || !rows.length) throw new Error('Missing Binance candles');
-      const candles = rows.map((row) => Array.isArray(row) ? parseCandle(row) : undefined);
-      if (!candles.every((row): row is Candle => Boolean(row))) throw new Error('Invalid Binance candles');
-      if (candles.some((row, index) => index && row.time <= candles[index - 1].time)) {
-        throw new Error('Unordered Binance candles');
-      }
+      const candles = await this.getCandles(request.signal);
       if (generation !== this.generation) return;
+      if (!candles.length) throw new Error('Missing Binance candles');
       const stream = this.latestStream;
       const latest = candles.at(-1)!;
+      const step = intervals[this.interval].seconds;
       if (stream && (this.streamRevision !== revision || stream.time > latest.time)) {
         if (stream.time === latest.time) candles[candles.length - 1] = stream;
-        if (stream.time === latest.time + hour) candles.push(stream);
+        if (stream.time === latest.time + step) candles.push(stream);
       }
-      const current = candles.at(-1)!;
-      if (!this.lastCandle || current.time >= this.lastCandle.time) {
-        this.lastCandle = current;
-        this.view.history(candles, Date.now());
+      const previous = this.candles.at(-1);
+      if (!previous || candles.at(-1)!.time >= previous.time) {
+        if (previous && candles[0].time > previous.time + step) {
+          this.olderRequest?.abort();
+          this.olderRequest = undefined;
+          this.setHistoryStatus('idle');
+          this.candles = candles;
+        } else {
+          this.candles = mergeCandles(this.candles, candles);
+        }
+        this.view.history(this.candles, Date.now());
       }
       this.view.status(this.lastStreamAt ? 'live' : 'polling');
       if (!this.socket) this.connectSocket(generation);
     } catch {
       if (generation === this.generation && !this.lastStreamAt) {
-        this.view.status(this.lastCandle ? 'reconnecting' : 'error');
+        this.view.status(this.candles.length ? 'reconnecting' : 'error');
       }
     } finally {
-      clearTimeout(timeout);
       if (request === this.request) this.request = undefined;
     }
+  }
+
+  private async getCandles(signal: AbortSignal, endTime?: number): Promise<Candle[]> {
+    const query = new URLSearchParams({
+      symbol: this.symbol, interval: this.interval, limit: String(historySize),
+    });
+    if (endTime !== undefined) query.set('endTime', String(endTime));
+    const rows: unknown = await fetchMarketData('klines', query,
+      AbortSignal.any([signal, AbortSignal.timeout(9_000)]));
+    if (!Array.isArray(rows)) throw new Error('Missing Binance candles');
+    const candles = rows.map((row) => Array.isArray(row) ? parseCandle(row) : undefined);
+    if (!candles.every((row): row is Candle => Boolean(row))) throw new Error('Invalid Binance candles');
+    if (candles.some((row, index) => index && row.time <= candles[index - 1].time)) {
+      throw new Error('Unordered Binance candles');
+    }
+    return candles;
   }
 
   private connectSocket(generation: number) {
     let socket: WebSocket;
     try {
-      socket = new WebSocket(streamUrl);
+      socket = new WebSocket(`${streamUrl}${this.symbol.toLowerCase()}@kline_${this.interval}`);
     } catch {
       return;
     }
@@ -166,11 +240,12 @@ export class BinanceFeed {
     this.socketStartedAt = Date.now();
     socket.addEventListener('message', (event) => {
       if (socket !== this.socket || typeof event.data !== 'string') return;
-      const candle = parseStream(event.data);
-      if (!candle || !this.lastCandle || candle.time < this.lastCandle.time) return;
+      const candle = parseStream(event.data, this.symbol, this.interval);
+      const previous = this.candles.at(-1);
+      if (!candle || !previous || candle.time < previous.time) return;
       this.latestStream = candle;
       this.streamRevision++;
-      if (candle.time > this.lastCandle.time + hour) {
+      if (candle.time > previous.time + intervals[this.interval].seconds) {
         this.lastStreamAt = 0;
         this.view.status('reconnecting');
         if (Date.now() - this.lastAttemptAt >= refreshMs - 100) void this.refresh(generation);
@@ -178,7 +253,11 @@ export class BinanceFeed {
       }
       const receivedAt = Date.now();
       this.lastStreamAt = receivedAt;
-      this.lastCandle = candle;
+      if (candle.time === previous.time) {
+        this.candles[this.candles.length - 1] = candle;
+      } else {
+        this.candles.push(candle);
+      }
       this.view.candle(candle, receivedAt);
       this.view.status('live');
     });

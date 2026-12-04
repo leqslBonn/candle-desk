@@ -7,7 +7,9 @@ import {
   createChart,
   type Time,
 } from 'lightweight-charts';
-import { BinanceFeed, type Candle, type FeedStatus } from './binance';
+import { BinanceFeed, intervals, type Candle, type FeedStatus, type Interval } from './binance';
+import { bindMarketPicker, direction, formatPrice, percent } from './market-picker';
+import { bitcoin, type Market } from './markets';
 import './style.css';
 
 function element<T extends HTMLElement = HTMLElement>(id: string) {
@@ -70,11 +72,7 @@ const volumeSeries = chart.addSeries(HistogramSeries, {
 });
 volumeSeries.priceScale().applyOptions({ scaleMargins: { top: 0.81, bottom: 0 } });
 
-const amount = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const volume = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
-const percentage = new Intl.NumberFormat('en-US', {
-  style: 'percent', minimumFractionDigits: 2, maximumFractionDigits: 2, signDisplay: 'exceptZero',
-});
 function asDate(time: Time) {
   if (typeof time === 'number') return new Date(time * 1_000);
   if (typeof time === 'string') return new Date(time);
@@ -99,6 +97,16 @@ const retry = element<HTMLButtonElement>('retry');
 const volumeToggle = element<HTMLButtonElement>('volume');
 const reset = element<HTMLButtonElement>('reset');
 const latestButton = element<HTMLButtonElement>('latest');
+const olderTools = element('older-tools');
+const olderStatus = element('older-status');
+const olderRetry = element<HTMLButtonElement>('older-retry');
+const intervalGroup = element('intervals');
+const initialParams = new URLSearchParams(location.search);
+const initialInterval = initialParams.get('interval');
+let desiredSymbol = initialParams.get('symbol')?.trim().toUpperCase();
+let currentMarket = bitcoin;
+let currentInterval: Interval = initialInterval && Object.hasOwn(intervals, initialInterval)
+  ? initialInterval as Interval : '1h';
 const legend = {
   time: element('candle-time'),
   open: element('open'),
@@ -116,19 +124,19 @@ let selectedTime: Time | undefined;
 
 function showCandle(candle: Candle) {
   legend.time.textContent = fullDate.format(asDate(candle.time));
-  legend.open.textContent = amount.format(candle.open);
-  legend.high.textContent = amount.format(candle.high);
-  legend.low.textContent = amount.format(candle.low);
-  legend.close.textContent = amount.format(candle.close);
+  legend.open.textContent = formatPrice(candle.open, currentMarket.digits);
+  legend.high.textContent = formatPrice(candle.high, currentMarket.digits);
+  legend.low.textContent = formatPrice(candle.low, currentMarket.digits);
+  legend.close.textContent = formatPrice(candle.close, currentMarket.digits);
   legend.volume.textContent = volume.format(candle.volume);
 }
 
 function showQuote(candle: Candle, receivedAt: number) {
   last = candle;
-  price.textContent = amount.format(candle.close);
+  price.textContent = formatPrice(candle.close, currentMarket.digits);
   const relativeChange = (candle.close - candle.open) / candle.open;
-  change.textContent = percentage.format(relativeChange);
-  change.dataset.direction = relativeChange === 0 ? 'flat' : relativeChange > 0 ? 'up' : 'down';
+  change.textContent = percent.format(relativeChange);
+  change.dataset.direction = direction(relativeChange);
   updated.textContent = `อัปเดต ${clockSeconds.format(receivedAt)}`;
   showCandle((selectedTime && history.get(selectedTime)) || candle);
 }
@@ -172,14 +180,28 @@ const feed = new BinanceFeed({
     }
   },
   history(candles, receivedAt) {
+    const oldest = history.keys().next().value;
+    const viewport = chart.timeScale().getVisibleLogicalRange();
+    const offset = oldest === undefined ? -1 : candles.findIndex(({ time }) => time === oldest);
     history = new Map(candles.map((candle) => [candle.time, candle]));
     priceSeries.setData(candles);
     volumeSeries.setData(candles.map(volumePoint));
-    if (!last) showRecentRange();
+    if (offset === -1) showRecentRange();
+    if (offset > 0 && viewport) {
+      chart.timeScale().setVisibleLogicalRange({ from: viewport.from + offset, to: viewport.to + offset });
+    }
     empty.hidden = true;
     reset.disabled = false;
     latestButton.disabled = false;
-    showQuote(candles.at(-1)!, receivedAt);
+    if (receivedAt !== undefined) showQuote(candles.at(-1)!, receivedAt);
+    else if (last) showCandle((selectedTime && history.get(selectedTime)) || last);
+  },
+  historyStatus(status) {
+    olderTools.hidden = status === 'idle';
+    olderRetry.hidden = status !== 'error';
+    olderStatus.textContent = status === 'loading' ? 'กำลังโหลดแท่งก่อนหน้า…'
+      : status === 'error' ? 'โหลดแท่งก่อนหน้าไม่ได้'
+        : status === 'end' ? 'ถึงแท่งแรกที่มีข้อมูลแล้ว' : '';
   },
   candle(candle, receivedAt) {
     history.set(candle.time, candle);
@@ -189,10 +211,79 @@ const feed = new BinanceFeed({
   },
 });
 
+const picker = bindMarketPicker((market) => {
+  desiredSymbol = undefined;
+  if (market.symbol !== currentMarket.symbol) selectMarket(market, currentInterval);
+}, (directory) => {
+  if (!desiredSymbol) return;
+  const market = directory.get(desiredSymbol) ?? bitcoin;
+  desiredSymbol = undefined;
+  if (market.symbol !== currentMarket.symbol) selectMarket(market, currentInterval);
+  else updateChartLink();
+});
+
+function updateChartLink() {
+  const url = new URL(location.href);
+  url.searchParams.set('symbol', currentMarket.symbol);
+  url.searchParams.set('interval', currentInterval);
+  window.history.replaceState(null, '', url);
+}
+
+for (const [value, period] of Object.entries(intervals)) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = value;
+  button.title = period.label;
+  button.dataset.interval = value;
+  button.addEventListener('click', () => {
+    desiredSymbol = undefined;
+    if (value !== currentInterval) selectMarket(currentMarket, value as Interval);
+  });
+  intervalGroup.append(button);
+}
+
+function selectMarket(market: Market, interval: Interval) {
+  currentMarket = market;
+  currentInterval = interval;
+  const label = intervals[interval].label;
+  document.title = `Candle Desk · ${market.base}/USDT`;
+  element('market-base').textContent = market.base;
+  element('market-name').textContent = market.name === market.base ? 'Binance Spot' : market.name;
+  element('coin').textContent = market.base === 'BTC' ? '₿' : market.base.slice(0, 1);
+  element<HTMLAnchorElement>('source').href = `https://www.binance.com/en/trade/${encodeURIComponent(market.base)}_USDT`;
+  element('interval-label').textContent = label;
+  chartElement.setAttribute('aria-label', `กราฟราคา ${market.base}/USDT ช่วง ${label} และปริมาณซื้อขาย`);
+  for (const button of intervalGroup.querySelectorAll<HTMLButtonElement>('button')) {
+    button.setAttribute('aria-pressed', String(button.dataset.interval === interval));
+  }
+  picker.select(market.symbol);
+  if (!desiredSymbol) updateChartLink();
+
+  history.clear();
+  last = undefined;
+  selectedTime = undefined;
+  price.textContent = '—';
+  change.textContent = '—';
+  change.dataset.direction = 'flat';
+  updated.textContent = '—';
+  for (const field of Object.values(legend)) field.textContent = '—';
+  reset.disabled = true;
+  latestButton.disabled = true;
+  empty.hidden = false;
+  priceSeries.setData([]);
+  volumeSeries.setData([]);
+  chart.timeScale().applyOptions({ timeVisible: intervals[interval].seconds < 86_400 });
+  priceSeries.applyOptions({ priceFormat: { type: 'price', precision: market.digits, minMove: market.tick } });
+  feed.select(market.symbol, interval);
+}
+
 chart.subscribeCrosshairMove(({ time }) => {
   selectedTime = time;
   const candle = (time && history.get(time)) || last;
   if (candle) showCandle(candle);
+});
+chart.timeScale().subscribeVisibleLogicalRangeChange((range) => {
+  if (range && range.from < 35 && history.size) void feed.loadOlder();
 });
 volumeToggle.addEventListener('click', () => {
   const visible = volumeToggle.getAttribute('aria-pressed') !== 'true';
@@ -203,9 +294,25 @@ volumeToggle.addEventListener('click', () => {
 reset.addEventListener('click', showRecentRange);
 latestButton.addEventListener('click', () => chart.timeScale().scrollToRealTime());
 retry.addEventListener('click', () => feed.reconnect());
+olderRetry.addEventListener('click', () => void feed.loadOlder(true));
 window.addEventListener('online', () => feed.reconnect());
 window.addEventListener('offline', () => feed.reconnect());
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') feed.resume();
 });
-feed.reconnect();
+for (const interval of Object.keys(intervals) as Interval[]) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.dataset.interval = interval;
+  button.textContent = interval;
+  button.setAttribute('aria-label', intervals[interval].label);
+  button.addEventListener('click', () => {
+    if (interval === currentInterval) return;
+    desiredSymbol = undefined;
+    selectMarket(currentMarket, interval);
+  });
+  intervalGroup.append(button);
+}
+if (desiredSymbol === bitcoin.symbol) desiredSymbol = undefined;
+selectMarket(bitcoin, currentInterval);
+void picker.refresh();

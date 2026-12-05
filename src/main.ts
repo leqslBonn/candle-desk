@@ -1,6 +1,5 @@
 import {
   CandlestickSeries,
-  ColorType,
   CrosshairMode,
   HistogramSeries,
   TickMarkType,
@@ -22,7 +21,7 @@ import { isInterval, quickIntervals } from './timeframes';
 import { ForexFeed } from './forex-feed';
 import { ecbReferenceUrl, forexMarket, isForex, pairName } from './fx-markets';
 import { bindPineChart } from './pine-chart';
-import { chartTheme } from './chart-theme';
+import { bindTheme, chartAppearance, chartColors } from './chart-theme';
 import './style.css';
 
 function element<T extends HTMLElement = HTMLElement>(id: string) {
@@ -39,28 +38,27 @@ const day = new Intl.DateTimeFormat('en-GB', { ...zone, day: 'numeric', month: '
 const year = new Intl.DateTimeFormat('en-GB', { ...zone, year: 'numeric' });
 
 const chartElement = element('chart');
+bindTheme(element<HTMLButtonElement>('theme-toggle'), () => { chart.applyOptions(chartAppearance()); });
+const appearance = chartAppearance();
 const chart = createChart(chartElement, {
+  ...appearance,
   autoSize: true,
   layout: {
-    background: { type: ColorType.Solid, color: chartTheme.background },
-    textColor: chartTheme.text,
+    ...appearance.layout,
     fontFamily: 'Segoe UI, system-ui, sans-serif',
     attributionLogo: false,
-    panes: { separatorColor: '#294063', separatorHoverColor: '#4c719f' },
   },
-  grid: { vertLines: { color: chartTheme.grid }, horzLines: { color: chartTheme.grid } },
   rightPriceScale: {
-    borderColor: chartTheme.axis,
+    ...appearance.rightPriceScale,
     scaleMargins: { top: 0.09, bottom: 0.25 },
     minimumWidth: 75,
   },
   crosshair: {
+    ...appearance.crosshair,
     mode: CrosshairMode.Normal,
-    vertLine: { color: '#789095', labelBackgroundColor: '#465f64' },
-    horzLine: { color: '#789095', labelBackgroundColor: '#465f64' },
   },
   timeScale: {
-    borderColor: chartTheme.axis,
+    ...appearance.timeScale,
     timeVisible: true,
     secondsVisible: false,
     rightOffset: 5,
@@ -72,14 +70,12 @@ const chart = createChart(chartElement, {
   ).format(asDate(time)) },
 });
 
-const colors = { up: chartTheme.up, down: chartTheme.down };
 const priceSeries = chart.addSeries(CandlestickSeries, {
-  upColor: colors.up,
-  downColor: colors.down,
-  wickUpColor: colors.up,
-  wickDownColor: colors.down,
+  upColor: chartColors.up,
+  downColor: chartColors.down,
+  wickUpColor: chartColors.up,
+  wickDownColor: chartColors.down,
   borderVisible: false,
-  priceLineColor: chartTheme.accent,
   priceFormat: { type: 'price', precision: 2, minMove: 0.01 },
 });
 const volumeSeries = chart.addSeries(HistogramSeries, {
@@ -173,7 +169,7 @@ let last: Candle | undefined;
 let selectedTime: Time | undefined;
 const extraInterval = element<HTMLSelectElement>('extra-interval');
 const advanced = bindAdvancedStudies(chart, () => chartView.setData(visibleBars),
-  (value) => formatPrice(value, currentMarket.digits));
+  (markers) => chartView.setMarkers(markers), (value) => formatPrice(value, currentMarket.digits));
 const chartView = bindChartView(chart, priceSeries, (time) => advanced.barColor(time),
   () => ({ market: currentMarket, interval: currentInterval, candles: visibleBars }));
 const alerts = bindPriceAlerts(desk, () => currentMarket);
@@ -225,7 +221,7 @@ function volumePoint(candle: Candle) {
   return {
     time: candle.time,
     value: candle.volume,
-    color: candle.close >= candle.open ? chartTheme.upVolume : chartTheme.downVolume,
+    color: candle.close >= candle.open ? chartColors.upVolume : chartColors.downVolume,
   };
 }
 
@@ -265,7 +261,7 @@ function paintHistory(candles: readonly Candle[], resetView = false) {
   const offset = oldest === undefined ? -1 : candles.findIndex(({ time }) => time === oldest);
   visibleBars = [...candles];
   history = new Map(candles.map((candle) => [candle.time, candle]));
-  advanced.setData(visibleBars);
+  advanced.setData(visibleBars, replay.active());
   chartView.setData(visibleBars);
   volumeSeries.setData(isForex(currentMarket) ? [] : candles.map(volumePoint));
   drawings.setBars(visibleBars);
@@ -285,7 +281,7 @@ function appendVisible(candle: Candle) {
   history.set(candle.time, candle);
   if (visibleBars.at(-1)?.time === candle.time) visibleBars[visibleBars.length - 1] = candle;
   else visibleBars.push(candle);
-  advanced.update(candle);
+  advanced.update(candle, replay.active());
   chartView.update(candle);
   if (!isForex(currentMarket)) volumeSeries.update(volumePoint(candle));
   indicators.update(candle);

@@ -260,7 +260,7 @@ export function evaluatePine(program: Statement[], candles: readonly Candle[], r
           if (output.plots.length >= 8) throw new Error('แสดงได้สูงสุด 8 เส้นต่อสคริปต์');
           const values = get(0, value === 'hline' ? 'price' : 'series');
           const colors = get(2, 'color');
-          const width = numeric(get(3, 'linewidth')[0]) ?? 2;
+          const width = numeric(get(3, 'linewidth')[0]) ?? 1;
           output.plots.push({
             values, colors, width: [1, 2, 3, 4].includes(width) ? width as PinePlot['width'] : 2,
             title: String(get(1, 'title')[0] ?? `Plot ${output.plots.length + 1}`),

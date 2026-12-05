@@ -1,14 +1,14 @@
-import { AreaSeries, BarSeries, LineSeries, PriceScaleMode, type AutoscaleInfo, type IChartApi, type ISeriesApi } from 'lightweight-charts';
+import { AreaSeries, BarSeries, ColorType, LineSeries, PriceScaleMode, createSeriesMarkers, type AutoscaleInfo, type IChartApi, type ISeriesApi, type SeriesMarker, type Time } from 'lightweight-charts';
 import type { Candle } from './binance';
 import type { Market } from './markets';
 import { isForex, pairName } from './fx-markets';
-import { chartTheme } from './chart-theme';
+import { chartColors } from './chart-theme';
 
 type Style = 'candles' | 'bars' | 'line' | 'area';
 const modes = { normal: PriceScaleMode.Normal, log: PriceScaleMode.Logarithmic, percent: PriceScaleMode.Percentage };
 type Scale = keyof typeof modes;
 const storageKey = 'candle-desk.chart-view.v1';
-const { up: rise, down: fall } = chartTheme;
+const { up: rise, down: fall } = chartColors;
 
 export function bindChartView(chart: IChartApi, primary: ISeriesApi<'Candlestick'>,
   color: (time: Candle['time']) => string | undefined,
@@ -21,6 +21,8 @@ export function bindChartView(chart: IChartApi, primary: ISeriesApi<'Candlestick
   let style: Style = 'candles';
   let cryptoStyle: Style = 'candles';
   let alternate: ISeriesApi<'Bar'> | ISeriesApi<'Line'> | ISeriesApi<'Area'> | undefined;
+  let markers: SeriesMarker<Time>[] = [];
+  let markerLayer = createSeriesMarkers(primary, markers, { autoScale: false, zOrder: 'top' });
 
   function applyScale() {
     chart.priceScale('right', 0).applyOptions({
@@ -63,6 +65,7 @@ export function bindChartView(chart: IChartApi, primary: ISeriesApi<'Candlestick
     else (alternate as ISeriesApi<'Line' | 'Area'> | undefined)?.update(linePoint(candle));
   }
   function setStyle(next: Style) {
+    markerLayer.detach();
     if (alternate) chart.removeSeries(alternate);
     alternate = undefined;
     style = next;
@@ -75,13 +78,14 @@ export function bindChartView(chart: IChartApi, primary: ISeriesApi<'Candlestick
       autoscaleInfoProvider: candles ? (original: () => AutoscaleInfo | null) => original() : () => null,
     });
     if (style === 'bars') alternate = chart.addSeries(BarSeries, { upColor: rise, downColor: fall });
-    if (style === 'line') alternate = chart.addSeries(LineSeries, { color: '#e5bf70', lineWidth: 2 });
+    if (style === 'line') alternate = chart.addSeries(LineSeries, { color: chartColors.gold, lineWidth: 2 });
     if (style === 'area') alternate = chart.addSeries(AreaSeries, {
-      lineColor: '#79bdff', topColor: '#79bdff66', bottomColor: '#79bdff00', lineWidth: 2,
+      lineColor: chartColors.blue, topColor: `${chartColors.blue}66`, bottomColor: `${chartColors.blue}00`, lineWidth: 2,
     });
     const state = current();
     setPriceFormat(state.market);
     setData(state.candles);
+    markerLayer = createSeriesMarkers(alternate ?? primary, markers, { autoScale: false, zOrder: 'top' });
   }
   function setMarket(market: Market) {
     const forex = isForex(market);
@@ -119,11 +123,12 @@ export function bindChartView(chart: IChartApi, primary: ISeriesApi<'Candlestick
     canvas.height = screenshot.height + 28;
     const context = canvas.getContext('2d');
     if (!context) return;
-    context.fillStyle = chartTheme.background;
+    const layout = chart.options().layout;
+    context.fillStyle = layout.background.type === ColorType.Solid ? layout.background.color : layout.background.bottomColor;
     context.fillRect(0, 0, canvas.width, canvas.height);
     context.drawImage(screenshot, 0, 0);
     context.font = '12px system-ui';
-    context.fillStyle = chartTheme.accent;
+    context.fillStyle = layout.textColor;
     const frequency = current().interval === '1y' ? 'annual year-end' : 'daily';
     context.fillText(`${pairName(market)} · ECB ${frequency} reference rates${scaleMenu.value === 'percent' ? ' · % scale' : ''}`, 8, screenshot.height + 18);
     canvas.toBlob((blob) => { if (blob) download(blob, 'png'); }, 'image/png');
@@ -151,5 +156,9 @@ export function bindChartView(chart: IChartApi, primary: ISeriesApi<'Candlestick
       setMarket(current().market);
     },
     setData, setMarket, update,
+    setMarkers(next: SeriesMarker<Time>[]) {
+      markers = next;
+      markerLayer.setMarkers(markers);
+    },
   };
 }

@@ -15,6 +15,7 @@ export interface Candle {
   low: number;
   close: number;
   volume: number;
+  closed?: boolean;
 }
 
 export type FeedStatus = 'loading' | 'polling' | 'live' | 'reference' | 'reconnecting' | 'offline' | 'error';
@@ -43,7 +44,9 @@ function parseStream(data: string, symbol: string, interval: Interval): Candle |
     const event = JSON.parse(data);
     const row = event?.k;
     if (event?.e !== 'kline' || event.s !== symbol || row?.i !== interval) return;
-    return parseCandle([row.t, row.o, row.h, row.l, row.c, row.v]);
+    const candle = parseCandle([row.t, row.o, row.h, row.l, row.c, row.v]);
+    if (candle) candle.closed = row.x === true;
+    return candle;
   } catch {
     return;
   }
@@ -216,10 +219,16 @@ export class BinanceFeed {
       symbol: this.symbol, interval: this.interval === '1y' ? '1M' : this.interval, limit: String(historySize),
     });
     if (endTime !== undefined) query.set('endTime', String(endTime));
+    const requestedAt = Date.now();
     const rows: unknown = await fetchMarketData('klines', query,
       AbortSignal.any([signal, AbortSignal.timeout(9_000)]));
     if (!Array.isArray(rows)) throw new Error('Missing Binance candles');
-    const candles = rows.map((row) => Array.isArray(row) ? parseCandle(row) : undefined);
+    const candles = rows.map((row) => {
+      if (!Array.isArray(row)) return;
+      const candle = parseCandle(row);
+      if (candle) candle.closed = Number.isFinite(row[6]) && row[6] < requestedAt;
+      return candle;
+    });
     if (!candles.every((row): row is Candle => Boolean(row))) throw new Error('Invalid Binance candles');
     if (candles.some((row, index) => index && row.time <= candles[index - 1].time)) {
       throw new Error('Unordered Binance candles');

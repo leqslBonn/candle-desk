@@ -2,9 +2,10 @@ import { HistogramSeries, LineSeries, type IChartApi, type ISeriesApi, type Time
 import { compilePine, evaluatePine, type PineOutput, type PinePlot } from './pine';
 import type { Candle } from './binance';
 import { balanceStudyPanes } from './study-panes';
+import { chartColors } from './chart-theme';
 
 const storageKey = 'candle-desk.pine-script.v1';
-const defaults = ['#7abaff', '#e8c774', '#c7a5f3', '#58d5c2', '#f97989'];
+const defaults = [chartColors.blue, chartColors.gold, chartColors.violet, chartColors.teal, chartColors.down];
 const examples: Record<string, string> = {
   ema: `//@version=6
 indicator("EMA 20 / 50", overlay=true)

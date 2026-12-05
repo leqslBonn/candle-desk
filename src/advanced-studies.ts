@@ -1,17 +1,18 @@
-import { HistogramSeries, LineSeries, type IChartApi, type ISeriesApi, type Time } from 'lightweight-charts';
+import { HistogramSeries, LineSeries, type IChartApi, type ISeriesApi, type SeriesMarker, type Time } from 'lightweight-charts';
 import { studyRow, zones, type CdcSettings, type StudyRow } from './market-studies';
 import type { Candle } from './binance';
 import { balanceStudyPanes } from './study-panes';
+import { chartColors } from './chart-theme';
 
 type Study = 'sma' | 'bands' | 'vwap' | 'macd' | 'cdc';
 type Field = 'sma20' | 'sma50' | 'sma200' | 'upper' | 'lower' | 'vwap' | 'macd' | 'signal' | 'cdcFast' | 'cdcSlow';
 type Line = { field: Field; color: string; series: ISeriesApi<'Line'> };
 const groups: Record<Study, [Field, string][]> = {
-  sma: [['sma20', '#a4d5ff'], ['sma50', '#e5bf70'], ['sma200', '#d9b1fa']],
-  bands: [['upper', '#78a9f4'], ['lower', '#78a9f4']],
-  vwap: [['vwap', '#6de3d2']],
-  macd: [['macd', '#79bdff'], ['signal', '#f2b55d']],
-  cdc: [['cdcFast', '#2fca83'], ['cdcSlow', '#fa747d']],
+  sma: [['sma20', chartColors.blue], ['sma50', chartColors.gold], ['sma200', chartColors.violet]],
+  bands: [['upper', chartColors.blue], ['lower', chartColors.blue]],
+  vwap: [['vwap', chartColors.teal]],
+  macd: [['macd', chartColors.blue], ['signal', chartColors.gold]],
+  cdc: [['cdcFast', chartColors.up], ['cdcSlow', chartColors.down]],
 };
 const settingsKey = 'candle-desk.advanced-studies.v1';
 const common = { priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false } as const;
@@ -21,13 +22,15 @@ const validSettings = ({ fast, slow, source }: CdcSettings) => (
   && slow > fast && slow <= 300 && ['close', 'hl2', 'ohlc4'].includes(source)
 );
 
-export function bindAdvancedStudies(chart: IChartApi, redrawPrice: () => void, format: (price: number) => string) {
+export function bindAdvancedStudies(chart: IChartApi, redrawPrice: () => void,
+  showMarkers: (markers: SeriesMarker<Time>[]) => void, format: (price: number) => string) {
   const dialog = document.querySelector<HTMLDialogElement>('#study-dialog')!;
   const legend = document.getElementById('advanced-legend')!;
   const cdcSettings = document.getElementById('cdc-settings')!;
   const cdcFast = document.querySelector<HTMLInputElement>('#cdc-fast')!;
   const cdcSlow = document.querySelector<HTMLInputElement>('#cdc-slow')!;
   const cdcSource = document.querySelector<HTMLSelectElement>('#cdc-source')!;
+  const cdcMarkers = document.querySelector<HTMLInputElement>('#cdc-markers')!;
   const error = document.getElementById('cdc-error')!;
   const studies = Object.keys(groups) as Study[];
   const enabled = new Map<Study, Line[]>();
@@ -43,11 +46,13 @@ export function bindAdvancedStudies(chart: IChartApi, redrawPrice: () => void, f
   let selected: Time | undefined;
   let intraday = true;
   let referenceOnly = false;
+  let confirmLatest = false;
   let saved: Study[] = [];
   try {
     const value = JSON.parse(localStorage.getItem(settingsKey) ?? 'null');
     if (value?.settings && validSettings(value.settings)) settings = value.settings;
     if (Array.isArray(value?.enabled)) saved = value.enabled.filter((key: Study) => studies.includes(key));
+    if (typeof value?.markers === 'boolean') cdcMarkers.checked = value.markers;
   } catch { /* Use defaults. */ }
   cdcFast.value = String(settings.fast);
   cdcSlow.value = String(settings.slow);
@@ -55,17 +60,17 @@ export function bindAdvancedStudies(chart: IChartApi, redrawPrice: () => void, f
 
   function save() {
     try {
-      localStorage.setItem(settingsKey, JSON.stringify({ settings, enabled: Array.from(enabled.keys()) }));
+      localStorage.setItem(settingsKey, JSON.stringify({ settings, enabled: Array.from(enabled.keys()), markers: cdcMarkers.checked }));
     } catch { /* Keep the settings for this session. */ }
   }
 
   function paintLegend() {
     const row = (selected && byTime.get(selected)) || rows.at(-1);
     const spans: HTMLElement[] = [];
-    function item(text: string, color?: string) {
+    function item(text: string, className?: string) {
       const span = document.createElement('span');
       span.textContent = text;
-      if (color) span.style.color = color;
+      if (className) span.className = className;
       spans.push(span);
     }
     if (row) {
@@ -76,18 +81,41 @@ export function bindAdvancedStudies(chart: IChartApi, redrawPrice: () => void, f
         }
       }
       if (enabled.has('bands') && row.upper !== undefined && row.lower !== undefined) {
-        item(`BB ${format(row.lower)} – ${format(row.upper)}`, '#78a9f4');
+        item(`BB ${format(row.lower)} – ${format(row.upper)}`, 'ema-fast');
       }
       if (enabled.has('vwap')) item(referenceOnly ? 'VWAP ต้องใช้ข้อมูล Volume' : !intraday ? 'VWAP ใช้ช่วงเวลาต่ำกว่า 1 วัน'
-        : row.vwap === undefined ? 'VWAP รอแท่งตั้งแต่ 00:00 UTC' : `VWAP ${format(row.vwap)}`, '#6de3d2');
-      if (enabled.has('macd')) item(`MACD ${format(row.macd)} · Signal ${format(row.signal)}`, '#a4d5ff');
-      if (enabled.has('cdc')) item(
-        `CDC ${settings.fast}/${settings.slow} · ${row.zone ? zones[row.zone].name : 'เส้นแตะกัน'}`,
-        row.zone ? zones[row.zone].color : '#c1ced2',
-      );
+        : row.vwap === undefined ? 'VWAP รอแท่งตั้งแต่ 00:00 UTC' : `VWAP ${format(row.vwap)}`);
+      if (enabled.has('macd')) item(`MACD ${format(row.macd)} · Signal ${format(row.signal)}`, 'ema-fast');
+      if (enabled.has('cdc')) {
+        item(`CDC ${settings.fast}/${settings.slow} · ${row.zone ? zones[row.zone].name : 'เส้นแตะกัน'}`);
+        if (cdcMarkers.checked) {
+          item('ซื้อ', 'cdc-key cdc-buy');
+          item('ขาย', 'cdc-key cdc-sell');
+        }
+      }
     }
     legend.replaceChildren(...spans);
     legend.hidden = !spans.length;
+  }
+
+  function paintMarkers() {
+    const markers: SeriesMarker<Time>[] = [];
+    if (enabled.has('cdc') && cdcMarkers.checked) {
+      const latestClosed = confirmLatest || referenceOnly || history.at(-1)?.closed;
+      const end = latestClosed ? rows.length : rows.length - 1;
+      for (let i = 0; i < end; i++) {
+        const { time, cdcSignal } = rows[i];
+        if (!cdcSignal) continue;
+        const buy = cdcSignal === 'buy';
+        markers.push({
+          time,
+          position: buy ? 'belowBar' : 'aboveBar',
+          color: buy ? '#12aa67' : chartColors.down,
+          shape: 'circle',
+        });
+      }
+    }
+    showMarkers(markers);
   }
 
   function hist(row: StudyRow) {
@@ -110,6 +138,7 @@ export function bindAdvancedStudies(chart: IChartApi, redrawPrice: () => void, f
     for (const lines of enabled.values()) lines.forEach(assign);
     histogram?.setData(rows.map(hist));
     paintLegend();
+    if (enabled.has('cdc')) paintMarkers();
   }
 
   function setEnabled(study: Study, on: boolean) {
@@ -138,7 +167,7 @@ export function bindAdvancedStudies(chart: IChartApi, redrawPrice: () => void, f
     cdcSettings.hidden = !enabled.has('cdc');
     paintLegend();
     save();
-    if (study === 'cdc') redrawPrice();
+    if (study === 'cdc') { redrawPrice(); paintMarkers(); }
   }
 
   for (const study of studies) {
@@ -165,6 +194,7 @@ export function bindAdvancedStudies(chart: IChartApi, redrawPrice: () => void, f
     save();
     redrawPrice();
   });
+  cdcMarkers.addEventListener('change', () => { paintMarkers(); paintLegend(); save(); });
   chart.subscribeCrosshairMove(({ time }) => {
     if (enabled.size) {
       selected = time;
@@ -177,8 +207,12 @@ export function bindAdvancedStudies(chart: IChartApi, redrawPrice: () => void, f
       intraday = seconds < 86_400;
       referenceOnly = referenceRates;
     },
-    setData: loadRows,
-    update(candle: Candle) {
+    setData(candles: readonly Candle[], latestIsFinal = false) {
+      confirmLatest = latestIsFinal;
+      loadRows(candles);
+    },
+    update(candle: Candle, latestIsFinal = false) {
+      confirmLatest = latestIsFinal;
       const same = history.at(-1)?.time === candle.time;
       const index = same ? history.length - 1 : history.length;
       history[index] = candle;
@@ -191,6 +225,7 @@ export function bindAdvancedStudies(chart: IChartApi, redrawPrice: () => void, f
       }
       histogram?.update(hist(row));
       if (enabled.size) paintLegend();
+      if (enabled.has('cdc') && (!same || latestIsFinal || candle.closed)) paintMarkers();
     },
     barColor(time: Time) {
       if (!enabled.has('cdc')) return;

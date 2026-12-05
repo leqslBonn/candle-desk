@@ -4,13 +4,13 @@ Last agent · Codex (Sol), 5 Dec 2026, Bangkok
 
 ## Done
 
-- Seven-step analysis upgrade published to the owner-only Site at https://candle-desk-bonn.leqslbonn.chatgpt.site from commit `47db4b8e0c1393f70d9416cfb31a3560e732b1c1`.
+- Annual chart, workspace, Forex and Pine subset upgrade published to the owner-only Site at https://candle-desk-bonn.leqslbonn.chatgpt.site from commit `987b873b189ac6df9bb5e7bd0fd5c7c4a5d74f2d`.
 - 100 Binance Spot crypto/USDT pairs ranked by 24h turnover, search, seven intervals, live candles and older history.
 - Six drawing tools with touch/mouse drawing, point and line dragging, delete, Undo/Redo, and a persistent drawing set per pair and interval. Chart overlays are time/price anchored Lightweight Charts primitives.
 - Favorites, EMA 20/50 and Wilder RSI 14. ChatGPT Site identity and SQLite/D1 sync favorites and drawings. Local edits are queued across outages. Different objects merge independently, and the latest accepted edit to one object wins.
 - Added chart styles (candles, OHLC bars, line, area), Log/% axes, additional intervals, date-range controls, SMA 20/50/200, Bollinger Bands, VWAP UTC, MACD, and the six candle-color zones of CDC ActionZone V3 (piriya33).
 - Added parallel channel, Fibonacci Extension and date/price measurement, Bar Replay, while-open price-crossing alerts, simultaneous market comparison, PNG and OHLCV CSV. Replay only exports revealed bars. Extended drawings use a distinct key namespace so older tabs can still read base drawings.
-- The next release adds a compact dark workspace with vivid candles, a left drawing rail on desktop and a collapsible right watchlist. Big Cap uses a predefined set of core tickers; the remaining ranked pairs are in ซิ่ง, sorted by absolute 24h change. Favorites filter each group.
+- The workspace has vivid candles, a left drawing rail on desktop and a collapsible right watchlist. Big Cap uses a predefined set of core tickers; the remaining ranked pairs are in ซิ่ง, sorted by absolute 24h change. Favorites filter each group.
 - Added 1Y chart bars and a separate one-year chart range. Binance 1Y aggregates UTC calendar years from real monthly OHLCV. Forex shows ECB daily and completed year-end reference observations for EUR/USD, EUR/THB, EUR/JPY, EUR/GBP and EUR/CHF.
 - Added a browser-only editor for a limited Pine subset with templates for EMA, RSI and return histogram. The script is stored in the current browser. Forex exports include the ECB source and only reference rate fields.
 - Vite + TypeScript + Lightweight Charts 5.0.9. Run `npm ci` and `npm run dev` for a client preview with local saving. `npm run build` generates the full Worker artifact used for deployment.

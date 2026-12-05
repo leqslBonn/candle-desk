@@ -9,6 +9,7 @@ export const zones = {
   blue: { name: 'น้ำเงิน', color: '#658fff' },
 } as const;
 type Zone = keyof typeof zones;
+type CdcSignal = 'buy' | 'sell';
 export interface CdcSettings { fast: number; slow: number; source: 'close' | 'hl2' | 'ohlc4' }
 
 export interface StudyRow {
@@ -33,6 +34,8 @@ export interface StudyRow {
   cdcFast: number;
   cdcSlow: number;
   zone?: Zone;
+  cdcBias?: CdcSignal;
+  cdcSignal?: CdcSignal;
 }
 
 function nextEma(value: number, period: number, previous?: number) {
@@ -75,12 +78,15 @@ export function studyRow(candle: Candle, rows: StudyRow[], index: number, settin
     : settings.source === 'hl2' ? (high + low) / 2 : close;
   const cdcFast = nextEma(base, settings.fast, previous?.cdcFast);
   const cdcSlow = nextEma(base, settings.slow, previous?.cdcSlow);
+  const zone = cdcZone(base, cdcFast, cdcSlow);
+  // Transitional zones retain the previous directional signal.
+  const cdcBias = zone === 'green' ? 'buy' : zone === 'red' ? 'sell' : previous?.cdcBias;
   return {
     time, sum, squares, day, dayReady, dayVolume, dayValue, sma20, sma50: mean(50), sma200: mean(200),
     upper: dev === undefined || sma20 === undefined ? undefined : sma20 + dev,
     lower: dev === undefined || sma20 === undefined ? undefined : sma20 - dev,
     vwap: dayReady && dayVolume ? dayValue / dayVolume : undefined,
     ema12, ema26, macd, signal, histogram: macd - signal, cdcFast, cdcSlow,
-    zone: cdcZone(base, cdcFast, cdcSlow),
+    zone, cdcBias, cdcSignal: cdcBias !== previous?.cdcBias ? cdcBias : undefined,
   };
 }

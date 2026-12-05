@@ -1,6 +1,7 @@
 import { LineSeries, LineStyle, type IChartApi, type ISeriesApi, type Time } from 'lightweight-charts';
 import type { Candle } from './binance';
 import { balanceStudyPanes } from './study-panes';
+import { chartColors } from './chart-theme';
 
 interface IndicatorRow {
   time: Candle['time'];
@@ -77,8 +78,8 @@ export function bindIndicators(chart: IChartApi, format: (value: number) => stri
       chart.removeSeries(slow);
       fast = slow = undefined;
     } else {
-      fast = chart.addSeries(LineSeries, { ...common, color: '#a4d5ff', lineWidth: 2 });
-      slow = chart.addSeries(LineSeries, { ...common, color: '#e5bf70', lineWidth: 2 });
+      fast = chart.addSeries(LineSeries, { ...common, color: chartColors.blue, lineWidth: 1 });
+      slow = chart.addSeries(LineSeries, { ...common, color: chartColors.gold, lineWidth: 1 });
       fast.setData(data('ema20'));
       slow.setData(data('ema50'));
     }
@@ -95,8 +96,8 @@ export function bindIndicators(chart: IChartApi, format: (value: number) => stri
       const pane = chart.panes().length;
       rsi = chart.addSeries(LineSeries, {
         ...common,
-        color: '#d9b1fa',
-        lineWidth: 2,
+        color: chartColors.violet,
+        lineWidth: 1,
         autoscaleInfoProvider: () => ({ priceRange: { minValue: 0, maxValue: 100 } }),
       }, pane);
       rsi.setData(data('rsi'));

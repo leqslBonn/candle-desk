@@ -27,6 +27,7 @@ import { bindChartMenu, bindIntervalPicker } from './chart-controls';
 import { bindStudyPresets } from './study-presets';
 import { bindSecondChart } from './second-chart';
 import { bindLayouts } from './layouts';
+import { bindAccount } from './account';
 import './style.css';
 
 function element<T extends HTMLElement = HTMLElement>(id: string) {
@@ -134,6 +135,7 @@ let currentInterval: Interval = isInterval(initialInterval) ? initialInterval : 
 let lastCryptoInterval: Interval = forexMarket(desiredSymbol) ? '1h' : currentInterval;
 let lastForexInterval: Interval = initialInterval === '1y' && forexMarket(desiredSymbol) ? '1y' : '1d';
 const desk = new DeskState();
+bindAccount(desk);
 const drawings = bindDrawingTools(chart, priceSeries, chartElement, desk);
 const indicators = bindIndicators(chart, (value) => formatPrice(value, currentMarket.digits));
 const pine = bindPineChart(chart, (value) => formatPrice(value, currentMarket.digits));

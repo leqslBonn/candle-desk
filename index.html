@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#080808">
+    <meta name="candle-account" content="">
     <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
     <link rel="apple-touch-icon" href="/app-icon-180.png">
     <meta name="description" content="ดูกราฟแท่งเทียนและปริมาณซื้อขายของ 100 คู่ USDT จาก Binance Spot">
@@ -29,6 +30,9 @@
           <a class="source" id="source" href="https://www.binance.com/en/trade/BTC_USDT" target="_blank" rel="noopener">
             <span class="source-icon" aria-hidden="true">◇</span><span id="source-name">Binance Spot</span>
           </a>
+          <button class="account-open" type="button" id="account-open" aria-haspopup="dialog" aria-label="บัญชี Candle Desk" title="บัญชี Candle Desk">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="6.5" r="3"/><path d="M4 16c0-3 2.5-5 6-5s6 2 6 5"/></svg>
+          </button>
           <a class="app-install-link" href="/install.html" aria-label="ติดตั้ง Candle Desk" title="ติดตั้ง Candle Desk">
             <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="5" y="2" width="10" height="16" rx="2"/><path d="M10 6v6m-2-2 2 2 2-2m-3 5h2"/></svg><span>ติดตั้ง</span>
           </a>
@@ -216,9 +220,14 @@
                 <h2 id="markets-title">ตลาดคริปโต</h2>
                 <p id="market-summary">เรียงตามมูลค่าซื้อขาย 24 ชม.</p>
               </div>
-              <button class="market-close" id="markets-close" type="button" aria-label="ปิดรายการคู่" autofocus>
-                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8"/></svg>
-              </button>
+              <div class="markets-title-actions">
+                <button class="market-size" id="market-size" type="button" aria-label="แสดงตารางเหรียญแบบกว้าง" aria-pressed="false" title="ขยายตารางเหรียญ">
+                  <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M6 5 3 8l3 3m4-6 3 3-3 3"/></svg>
+                </button>
+                <button class="market-close" id="markets-close" type="button" aria-label="ปิดรายการคู่" autofocus>
+                  <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8"/></svg>
+                </button>
+              </div>
             </div>
             <label class="market-search">
               <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4"/><path d="m10 10 3 3"/></svg>
@@ -230,7 +239,7 @@
               <button id="markets-favorites" type="button" aria-pressed="false" aria-label="รายการโปรด" title="เฉพาะคู่โปรดในกลุ่ม">★</button>
             </div>
           </header>
-          <div class="market-columns" aria-hidden="true" id="market-columns"><span>คู่ USDT</span><span>ราคา</span><span>Δ 24 ชม.</span><span>%</span></div>
+          <div class="market-columns" aria-hidden="true" id="market-columns"><span>คู่ USDT</span><span>ราคา</span><span class="market-difference">Δ 24 ชม.</span><span>24 ชม. %</span></div>
           <div class="market-list" id="market-list" aria-label="รายการคู่คริปโต"></div>
           <div class="market-feedback">
             <span id="market-feedback" role="status">กำลังโหลดรายการจาก Binance…</span>
@@ -299,6 +308,7 @@
       <header><h2 id="drawing-panel-title">จัดการเส้น</h2><form method="dialog"><button type="submit" aria-label="ปิดจัดการเส้น">ปิด</button></form></header>
       <div class="desk-form">
         <label>เส้นในคู่และช่วงเวลานี้ <select id="drawing-select"></select></label>
+        <div class="drawing-panel-actions"><button type="button" data-history-open aria-haspopup="dialog">ประวัติเส้นทั้งหมด</button></div>
         <span class="desk-hint" id="drawing-panel-empty" hidden>วาดเส้นบนกราฟก่อน แล้วเลือกเส้นจากรายการนี้</span>
       </div>
       <form class="desk-form drawing-style-form" id="drawing-style-form" hidden>
@@ -319,6 +329,31 @@
         </div>
         <span class="desk-hint" id="drawing-form-status" role="status"></span>
       </form>
+    </dialog>
+    <dialog class="desk-dialog" id="account-dialog" aria-labelledby="account-title">
+      <header><h2 id="account-title">บัญชี Candle Desk</h2><form method="dialog"><button type="submit" aria-label="ปิดบัญชี Candle Desk">ปิด</button></form></header>
+      <div class="desk-form">
+        <strong id="account-name">กำลังตรวจสอบบัญชี</strong>
+        <span class="desk-hint" id="account-sync-status">เส้น รายการเหรียญ และ Layout ซิงก์เมื่อใช้บัญชี ChatGPT เดิม</span>
+        <div class="drawing-panel-actions">
+          <button type="button" data-history-open aria-haspopup="dialog">ประวัติเส้น</button>
+          <a class="account-action" id="account-sign-in" href="/signin-with-chatgpt?return_to=%2F" target="_top" hidden>เข้าสู่ระบบด้วย ChatGPT</a>
+          <a class="account-action" id="account-sign-out" href="/signout-with-chatgpt?return_to=%2F" target="_top" hidden>ออกจากระบบ</a>
+        </div>
+      </div>
+      <div class="desk-form account-share">
+        <strong>ส่งลิงก์ให้เพื่อน</strong>
+        <span class="desk-hint">เพื่อนที่ได้รับสิทธิ์เข้าไซต์จะลงชื่อเข้าใช้ด้วยบัญชี ChatGPT ของตัวเอง</span>
+        <label>ลิงก์แอป <input id="account-share-link" type="url" readonly></label>
+        <div class="drawing-panel-actions"><button id="account-copy-link" type="button">คัดลอกลิงก์</button></div>
+        <span class="desk-hint" id="account-copy-status" role="status"></span>
+      </div>
+    </dialog>
+    <dialog class="desk-dialog history-dialog" id="history-dialog" aria-labelledby="history-title">
+      <header><h2 id="history-title">ประวัติเส้นของฉัน</h2><form method="dialog"><button type="submit" aria-label="ปิดประวัติเส้น">ปิด</button></form></header>
+      <p class="desk-hint" id="history-status" role="status"></p>
+      <ul id="drawing-history-list" class="history-list"></ul>
+      <footer><button id="drawing-history-more" type="button" hidden>โหลดประวัติเพิ่ม</button></footer>
     </dialog>
     <dialog class="desk-dialog" id="chart-options-dialog" aria-labelledby="chart-options-title">
       <header><h2 id="chart-options-title">ตั้งค่ากราฟ</h2><form method="dialog"><button aria-label="ปิดการตั้งค่ากราฟ">ปิด</button></form></header>

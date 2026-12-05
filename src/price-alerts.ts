@@ -1,6 +1,20 @@
 import { fetchMarketData, type Market } from './markets';
 import { isPriceAlert, type PriceAlert } from './state-schema';
 import type { DeskState } from './state-store';
+import { loadAlertMarketData, type AlertMarketData, type AlertRange } from './alert-market-data';
+
+interface AlertCheck {
+  found: { symbol: string; price: number }[];
+  checked: number;
+  unavailable: string[];
+}
+
+function requestAlertCheck(options: { plan: true } | { market_data: AlertMarketData }) {
+  return fetch('/api/alerts/check', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(options), signal: AbortSignal.timeout(10_000),
+  });
+}
 
 export function crossed(previous: number, latest: number, alert: Pick<PriceAlert, 'direction' | 'price'>) {
   return alert.direction === 'up'
@@ -108,14 +122,27 @@ export function bindPriceAlerts(desk: DeskState, market: () => Market) {
     feedback.textContent = 'กำลังตรวจจากแท่งที่ปิดแล้ว';
     try {
       await desk.sync();
-      const response = await fetch('/api/alerts/check', { method: 'POST', signal: AbortSignal.timeout(35_000) });
+      const response = await requestAlertCheck({ plan: true });
       if (response.status === 401) { feedback.textContent = 'ลงชื่อเข้าใช้ด้วยบัญชี ChatGPT ก่อนตรวจย้อนหลัง'; return; }
       if (!response.ok) throw new Error('Alert scan failed');
-      const result: { found: { symbol: string; price: number }[]; checked: number; pending: number; unavailable: string[] } = await response.json();
+      const plan: { markets: AlertRange[]; pending: number } = await response.json();
+      const result: AlertCheck = { found: [], checked: 0, unavailable: [] };
+      for (let start = 0; start < plan.markets.length; start += 4) {
+        await Promise.all(plan.markets.slice(start, start + 4).map(async (market) => {
+          try {
+            const submitted = await requestAlertCheck({ market_data: await loadAlertMarketData(market) });
+            if (!submitted.ok) throw new Error('Unable to check market');
+            const part: AlertCheck = await submitted.json();
+            result.found.push(...part.found);
+            result.unavailable.push(...part.unavailable);
+            result.checked += part.checked;
+          } catch { result.unavailable.push(market.symbol); }
+        }));
+      }
       const details = result.found.length ? `พบการข้ามราคา ${result.found.length} รายการ` : 'ไม่พบการข้ามราคาใหม่';
-      feedback.textContent = result.checked ? details : 'ยังไม่มีแท่งใหม่สำหรับกฎที่ตรวจย้อนหลัง';
+      feedback.textContent = result.checked ? details : plan.markets.length ? 'รอบนี้ยังตรวจราคาไม่สำเร็จ' : 'ยังไม่มีแท่งใหม่สำหรับกฎที่ตรวจย้อนหลัง';
       if (result.unavailable.length) feedback.textContent += ` · โหลดข้อมูลไม่ได้ ${result.unavailable.length} คู่`;
-      if (result.pending) feedback.textContent += ` · กดตรวจอีกครั้งสำหรับ ${result.pending} คู่ที่เหลือ`;
+      if (plan.pending) feedback.textContent += ` · กดตรวจอีกครั้งสำหรับ ${plan.pending} คู่ที่เหลือ`;
       if (result.found.length) {
         notice.textContent = 'พบย้อนหลัง ' + result.found.map(({ symbol, price }) => `${symbol} ${price.toLocaleString('en-US', { maximumFractionDigits: 15 })}`).join(' · ');
         notice.hidden = false;

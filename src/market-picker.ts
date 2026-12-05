@@ -9,6 +9,7 @@ const bigCap = new Set([
   'XLM', 'HBAR', 'SUI', 'AVAX', 'TON', 'DOT', 'LTC', 'UNI', 'ZEC', 'NEAR',
 ]);
 const watchlistKey = 'candle-desk.watchlist-open.v1';
+const watchlistWidthKey = 'candle-desk.watchlist-wide.v1';
 const orderKey = 'watchlist:config';
 type Group = keyof WatchlistOrder;
 const groupNames: Record<Group, string> = { bigcap: 'Big Cap', fast: 'ซิ่ง' };
@@ -39,6 +40,7 @@ export function bindMarketPicker(
   const dialog = document.querySelector<HTMLDialogElement>('#markets-dialog')!;
   const trigger = document.getElementById('markets-trigger')!;
   const close = document.getElementById('markets-close')!;
+  const size = document.getElementById('market-size')!;
   const search = document.querySelector<HTMLInputElement>('#market-search')!;
   const list = document.getElementById('market-list')!;
   const summary = document.getElementById('market-summary')!;
@@ -69,7 +71,9 @@ export function bindMarketPicker(
   let group: Group = 'bigcap';
   let favoritesOnly = false;
   let watchlistOpen = true;
+  let watchlistWide = false;
   try { watchlistOpen = localStorage.getItem(watchlistKey) !== 'false'; } catch { /* Default to open. */ }
+  try { watchlistWide = localStorage.getItem(watchlistWidthKey) === 'true'; } catch { /* Use a compact list. */ }
   let favorites = '';
   let orderSignature = '';
 
@@ -130,9 +134,12 @@ export function bindMarketPicker(
       base.append(badge, text);
       base.title = row.name;
       value.textContent = formatPrice(row.price, row.digits);
+      value.title = value.textContent;
       difference.textContent = (row.priceChange > 0 ? '+' : '') + formatPrice(row.priceChange, row.digits);
+      difference.className = 'market-difference';
       difference.dataset.direction = direction(row.priceChange);
       change.textContent = percent.format(row.change);
+      change.title = `${change.textContent} · ${difference.textContent} USDT`;
       change.dataset.direction = direction(row.change);
       button.append(base, value, difference, change);
       fragment.append(button);
@@ -144,6 +151,7 @@ export function bindMarketPicker(
       : favoritesOnly ? `${visible.length} คู่โปรดในกลุ่ม`
       : markets.length ? `${visible.length} คู่ · ${saved[group].length ? 'จัดลำดับเอง' : group === 'fast' ? 'เรียงตามขนาดการเปลี่ยนแปลง 24 ชม.' : 'เรียงตามมูลค่าซื้อขาย 24 ชม.'}`
         : 'กำลังจัดรายการคู่';
+    summary.classList.toggle('is-searching', Boolean(query));
     note.textContent = failed ? 'อัปเดตรายการจาก Binance ไม่ได้'
       : !markets.length ? 'กำลังโหลดรายการจาก Binance…'
         : favoritesOnly && !visible.length ? 'กดดาวที่หัวกราฟเพื่อบันทึกคู่โปรด'
@@ -326,6 +334,9 @@ export function bindMarketPicker(
   });
   function updateVisibility() {
     workspace.classList.toggle('watchlist-collapsed', !mobile.matches && !watchlistOpen);
+    workspace.classList.toggle('watchlist-wide', watchlistWide);
+    size.setAttribute('aria-pressed', String(watchlistWide));
+    size.title = watchlistWide ? 'ย่อรายการเหรียญ' : 'ขยายตารางเหรียญ';
     slot.hidden = !mobile.matches && !watchlistOpen;
     watchlistToggle.setAttribute('aria-expanded', String(watchlistOpen));
     if (mobile.matches) trigger.setAttribute('aria-haspopup', 'dialog');
@@ -337,6 +348,11 @@ export function bindMarketPicker(
     updateVisibility();
   }
   watchlistToggle.addEventListener('click', () => showWatchlist(!watchlistOpen));
+  size.addEventListener('click', () => {
+    watchlistWide = !watchlistWide;
+    try { localStorage.setItem(watchlistWidthKey, String(watchlistWide)); } catch { /* Keep the setting for this session. */ }
+    updateVisibility();
+  });
   close.addEventListener('click', () => {
     if (dialog.open) dialog.close();
     else { showWatchlist(false); watchlistToggle.focus(); }

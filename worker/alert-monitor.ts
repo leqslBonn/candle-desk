@@ -1,5 +1,5 @@
 import type { PriceAlert } from '../src/state-schema';
-import { fetchMarketData } from '../src/markets';
+import { alertMinute as minute, loadAlertMarketData, parseAlertMinutes, type AlertMarketData, type AlertMinute } from '../src/alert-market-data';
 
 export interface Statement {
   bind(...values: (number | string | null)[]): Statement;
@@ -9,7 +9,6 @@ export interface Database {
   prepare(query: string): Statement;
   batch(statements: Statement[]): Promise<unknown>;
 }
-interface Minute { time: number; open: number; high: number; low: number; close: number }
 interface AlertRow {
   seq: number;
   item_key: string;
@@ -19,7 +18,6 @@ interface AlertRow {
 }
 interface Candidate { row: AlertRow; rule: PriceAlert; from: number }
 interface Hit { symbol: string; direction: PriceAlert['direction']; price: number; time: number }
-const minute = 60_000;
 const maximumMinutes = 24 * 60;
 const maxSymbols = 20;
 
@@ -46,7 +44,7 @@ const confirmed = `
   WHERE owner = ? AND op_id = ?
   AND seq = (SELECT max(seq) FROM desk_operations WHERE owner = current.owner AND item_key = current.item_key)`;
 
-export function showsCrossing(bar: Pick<Minute, 'open' | 'high' | 'low' | 'close'>, prior: number | undefined,
+export function showsCrossing(bar: AlertMinute, prior: number | undefined,
     rule: Pick<PriceAlert, 'price' | 'direction'>) {
   const { price, direction } = rule;
   // Open and close give a known order. A high and a low alone do not.
@@ -57,39 +55,8 @@ export function showsCrossing(bar: Pick<Minute, 'open' | 'high' | 'low' | 'close
         || (bar.high > price && bar.close <= price);
 }
 
-async function loadMinutes(symbol: string, from: number, to: number) {
-  const candles: Minute[] = [];
-  const signal = AbortSignal.timeout(6_000);
-  let start = from;
-  for (let page = 0; start < to && page < 2; page++) {
-    const query = new URLSearchParams({
-      symbol, interval: '1m', startTime: String(start), endTime: String(to - 1), limit: '1000',
-    });
-    const rows: unknown = await fetchMarketData('klines', query, signal);
-    if (!Array.isArray(rows)) throw new Error('Invalid Binance response');
-    let previousTime = start - 1;
-    for (const row of rows) {
-      if (!Array.isArray(row)) throw new Error('Invalid Binance bar');
-      const [time, open, high, low, close] = row.slice(0, 5).map(Number);
-      if (!Number.isSafeInteger(time) || time < start || time >= to || time <= previousTime || time % minute !== 0
-        || ![open, high, low, close].every((value) => Number.isFinite(value) && value > 0)
-        || low > Math.min(open, close) || high < Math.max(open, close)) throw new Error('Invalid Binance bar');
-      candles.push({ time, open, high, low, close });
-      previousTime = time;
-    }
-    if (rows.length < 1000) break;
-    start = previousTime + minute;
-  }
-  return candles;
-}
-
-export async function checkPriceAlerts(db: Database, owner: string, dryRun = false, now = Date.now()) {
-  const to = Math.floor(now / minute) * minute;
+async function groupPlan(db: Database, owner: string, to: number) {
   const { results } = await db.prepare(active).bind(owner).all<AlertRow>();
-  if (dryRun) {
-    const candles = await loadMinutes('BTCUSDT', to - minute * 3, to);
-    return { checked: 0, pending: 0, unavailable: [], found: [], marketReady: candles.length > 0 };
-  }
   const cutoff = to - minute * maximumMinutes;
   const groups = new Map<string, Candidate[]>();
   for (const row of results) {
@@ -101,17 +68,42 @@ export async function checkPriceAlerts(db: Database, owner: string, dryRun = fal
     group.push({ row, rule, from });
     groups.set(rule.symbol, group);
   }
-  const ordered = [...groups.entries()]
+  return [...groups.entries()]
     .map(([symbol, rules]) => ({ symbol, rules, from: Math.min(...rules.map(({ from }) => from)) }))
     .sort((first, second) => first.from - second.from);
+}
+
+export async function priceAlertPlan(db: Database, owner: string) {
+  const to = Math.floor(Date.now() / minute) * minute;
+  const groups = await groupPlan(db, owner, to);
+  return { markets: groups.slice(0, maxSymbols).map(({ symbol, from }) => ({ symbol, from, to })),
+    pending: Math.max(0, groups.length - maxSymbols), sample: { symbol: 'BTCUSDT', from: to - minute * 3, to } };
+}
+
+export async function checkPriceAlerts(db: Database, owner: string, dryRun = false, supplied?: AlertMarketData) {
+  const to = Math.floor(Date.now() / minute) * minute;
+  if (supplied && (typeof supplied.symbol !== 'string' || !/^[\p{L}\p{N}]{1,30}USDT$/u.test(supplied.symbol)
+    || !Number.isSafeInteger(supplied.from) || !Number.isSafeInteger(supplied.to) || supplied.from <= 0
+    || supplied.to > to || supplied.from >= supplied.to || supplied.to - supplied.from > maximumMinutes * minute)) {
+    throw new Error('Invalid market data interval');
+  }
+  const suppliedBars = supplied && parseAlertMinutes(supplied.bars, supplied.from, supplied.to);
+  if (dryRun) {
+    const sample = suppliedBars ?? parseAlertMinutes((await loadAlertMarketData({ symbol: 'BTCUSDT', from: to - minute * 3, to })).bars, to - minute * 3, to);
+    return { checked: 0, pending: 0, unavailable: [], found: [], marketReady: sample.length > 0 };
+  }
+  const ordered = await groupPlan(db, owner, to);
   const found: Hit[] = [];
   const unavailable: string[] = [];
   let checked = 0;
-  const batch = ordered.slice(0, maxSymbols);
+  const batch = supplied ? ordered.filter(({ symbol }) => symbol === supplied.symbol) : ordered.slice(0, maxSymbols);
   for (let offset = 0; offset < batch.length; offset += 4) {
     await Promise.all(batch.slice(offset, offset + 4).map(async ({ symbol, rules, from }) => {
-      let candles: Minute[];
-      try { candles = await loadMinutes(symbol, from, to); }
+      let candles: AlertMinute[];
+      try {
+        if (supplied && supplied.from > from) { unavailable.push(symbol); return; }
+        candles = suppliedBars ?? parseAlertMinutes((await loadAlertMarketData({ symbol, from, to })).bars, from, to);
+      }
       catch { unavailable.push(symbol); return; }
       const last = candles.at(-1);
       if (!last) { unavailable.push(symbol); return; }

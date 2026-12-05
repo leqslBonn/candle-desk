@@ -1,15 +1,10 @@
 import type { IChartApi, IPrimitivePaneView, ISeriesApi, ISeriesPrimitive, Logical, UTCTimestamp } from 'lightweight-charts';
-import { distance, distanceToSegment, drawingColor, makeShape, type PlotPoint } from './drawing-geometry';
+import { distance, distanceToSegment, drawingColor, drawingNames as names, makeShape, type PlotPoint } from './drawing-geometry';
 import { anchorCount, drawingNamespace, isDrawing, isDrawingStyle, type Anchor, type Drawing, type DrawingKind, type DrawingStyle } from './state-schema';
 import type { DeskState } from './state-store';
 import type { Candle, Interval } from './binance';
 import { bindDrawingPanel } from './drawing-panel';
 
-const names: Record<DrawingKind, string> = {
-  trend: 'เส้นแนวโน้ม', horizontal: 'เส้นแนวนอน', vertical: 'เส้นแนวตั้ง',
-  ray: 'เส้นรังสี', rectangle: 'กรอบราคา', fibonacci: 'Fibonacci',
-  channel: 'ช่องแนวโน้ม', extension: 'Fibonacci Extension', measure: 'วัดราคาและเวลา',
-};
 type Mode = DrawingKind | 'cursor';
 type ShapeEdit = { before?: Drawing; after?: Drawing; key?: string };
 type Edit = ShapeEdit | { style: { before: DrawingStyle; after: DrawingStyle; key: string } };

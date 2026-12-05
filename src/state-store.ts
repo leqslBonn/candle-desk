@@ -7,6 +7,8 @@ type SyncState = 'local' | 'syncing' | 'synced' | 'pending';
 type Pending = Operation & { at: number; owner?: string };
 
 export class DeskState {
+  private account = decodeURIComponent(document.querySelector<HTMLMetaElement>('meta[name="candle-account"]')?.content ?? '') || undefined;
+  private readonly hostedAccount = Boolean(this.account);
   private snapshot?: StateSnapshot;
   private readonly queue = new Map<string, Pending>();
   private readonly listeners = new Set<() => void>();
@@ -19,16 +21,25 @@ export class DeskState {
     this.readCache();
     window.addEventListener('storage', (event) => {
       if (event.key === null || event.key === cacheKey || event.key.startsWith(queuePrefix)) {
+        if (event.key === cacheKey && event.newValue && this.account) {
+          try {
+            const incoming: StateSnapshot = JSON.parse(event.newValue);
+            if (incoming.owner && incoming.owner !== this.account) {
+              this.account = undefined;
+              this.snapshot = undefined;
+              this.notify();
+              location.reload();
+              return;
+            }
+          } catch { /* Verify the active account on the next sync. */ }
+        }
         this.readCache();
         this.notify();
       }
     });
     window.addEventListener('online', () => void this.sync());
     window.addEventListener('offline', () => this.setStatus('pending'));
-    window.addEventListener('storage', ({ key }) => {
-      if (key === cacheKey) this.readCache();
-      if (key === cacheKey || key?.startsWith(queuePrefix)) this.notify();
-    });
+    window.addEventListener('pageshow', (event) => { if (event.persisted) location.reload(); });
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') void this.sync();
     });
@@ -50,9 +61,18 @@ export class DeskState {
     this.listeners.add(listener);
   }
 
+  get owner() { return this.account; }
+
+  clearAccount() {
+    this.account = undefined;
+    this.save(undefined);
+    this.setStatus('local');
+  }
+
   write(key: string, value: StateValue | null) {
+    if (this.hostedAccount && !this.account) return;
     const at = Math.max(Date.now(), this.lastAt + 1);
-    const op: Pending = { key, value, at, id: crypto.randomUUID(), owner: this.snapshot?.owner };
+    const op: Pending = { key, value, at, id: crypto.randomUUID(), owner: this.account };
     if (!validOperation(op)) return;
     this.lastAt = at;
     this.queue.set(op.id, op);
@@ -102,13 +122,13 @@ export class DeskState {
       body: operations.length ? JSON.stringify({ owner: this.snapshot?.owner, operations }) : undefined,
     });
     if (response.status === 409) {
-      this.save(undefined);
+      this.clearAccount();
       this.retryTimer = setTimeout(() => void this.sync(), 300);
       return;
     }
     if (response.status === 404 || response.status === 401
         || (response.ok && !response.headers.get('Content-Type')?.includes('application/json'))) {
-      this.setStatus('local');
+      this.clearAccount();
       return;
     }
     if (!response.ok) throw new Error(`Sync HTTP ${response.status}`);
@@ -118,6 +138,7 @@ export class DeskState {
   }
 
   private pending() {
+    if (this.hostedAccount && !this.account) return [];
     const queued = new Map(this.queue);
     try {
       for (let index = 0; index < localStorage.length; index++) {
@@ -130,19 +151,21 @@ export class DeskState {
       }
     } catch { /* Preserve the in-memory queue. */ }
     return [...queued.values()]
-      .filter((op) => !op.owner || op.owner === this.snapshot?.owner)
+      .filter((op) => op.owner === this.account)
       .sort((first, second) => first.at - second.at || first.id.localeCompare(second.id));
   }
 
   private readCache() {
     try {
       const raw = localStorage.getItem(cacheKey);
-      this.snapshot = raw ? JSON.parse(raw) as StateSnapshot : undefined;
+      const snapshot = raw ? JSON.parse(raw) as StateSnapshot : undefined;
+      if (snapshot?.owner === this.account) this.snapshot = snapshot;
     } catch { /* Preserve the in-memory snapshot. */ }
   }
 
   private save(snapshot: StateSnapshot | undefined) {
     this.snapshot = snapshot;
+    if (snapshot) this.account = snapshot.owner;
     try {
       if (snapshot) localStorage.setItem(cacheKey, JSON.stringify(snapshot));
       else localStorage.removeItem(cacheKey);

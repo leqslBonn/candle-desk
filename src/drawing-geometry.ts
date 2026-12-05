@@ -1,5 +1,11 @@
 import type { DrawingKind } from './state-schema';
 
+export const drawingNames: Record<DrawingKind, string> = {
+  trend: 'เส้นแนวโน้ม', horizontal: 'เส้นแนวนอน', vertical: 'เส้นแนวตั้ง',
+  ray: 'เส้นรังสี', rectangle: 'กรอบราคา', fibonacci: 'Fibonacci',
+  channel: 'ช่องแนวโน้ม', extension: 'Fibonacci Extension', measure: 'วัดราคาและเวลา',
+};
+
 export interface PlotPoint { x: number; y: number }
 type Segment = [PlotPoint, PlotPoint];
 interface PlotSize { width: number; height: number }

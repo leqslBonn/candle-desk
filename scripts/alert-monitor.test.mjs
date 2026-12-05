@@ -11,7 +11,7 @@ const cookie = 'oai-authenticated-user-id';
 
 async function createDesk() {
   const sql = new DatabaseSync(':memory:');
-  for (const migration of ['0000_desk_state', '0001_alert_checkpoints']) {
+  for (const migration of ['0000_desk_state', '0001_alert_checkpoints', '0002_drawing_history']) {
     sql.exec(await readFile(new URL('../drizzle/' + migration + '.sql', import.meta.url), 'utf8'));
   }
   const DB = {
@@ -136,4 +136,25 @@ test('market errors are reported and a check cannot resurrect a deleted rule', a
   assert.deepEqual(response.unavailable, ['ETHUSDT']);
   assert.deepEqual(response.found, []);
   assert.equal(desk.sql.prepare('SELECT count(*) AS count FROM desk_alert_checkpoints').get().count, 0);
+});
+
+test('externally fetched bars are validated and still limited to the signed-in owner', async (t) => {
+  const desk = await createDesk();
+  t.after(() => desk.sql.close());
+  await desk.setup('BTCUSDT');
+  const privateRule = await desk.setup('BTCUSDT', {}, 'owner-b');
+  const plan = await (await desk.request('/api/alerts/check', 'owner-a', 'POST', { plan: true })).json();
+  assert.equal(plan.markets.length, 1);
+  const range = plan.markets[0];
+  const simulated = { ...range, bars: [kline(-3, 98, 103, 97, 98).slice(0, 5)] };
+  const dryRun = await (await desk.request('/mcp', 'owner-a', 'POST', {
+    jsonrpc: '2.0', id: 2, method: 'tools/call', params: {
+      name: 'check_price_alerts', arguments: { dry_run: true, market_data: simulated },
+    },
+  })).json();
+  assert.equal(dryRun.result.structuredContent.marketReady, true);
+  const response = await (await desk.request('/api/alerts/check', 'owner-a', 'POST', { market_data: simulated })).json();
+  assert.equal(response.found.length, 1);
+  const copy = await (await desk.request('/api/state', 'owner-b')).json();
+  assert.equal(copy.items[privateRule.key].firedAt, undefined);
 });

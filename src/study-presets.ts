@@ -1,0 +1,81 @@
+import { isStudyPreset, type StudySetup, type StudyPreset } from './state-schema';
+import type { DeskState } from './state-store';
+
+const prefix = 'study-preset:';
+
+export function bindStudyPresets(desk: DeskState, actions: {
+  setup(): StudySetup;
+  applySetup(value: StudySetup): void;
+}) {
+  const dialog = document.querySelector<HTMLDialogElement>('#study-dialog')!;
+  const search = document.querySelector<HTMLInputElement>('#study-search')!;
+  const filters = dialog.querySelectorAll<HTMLLabelElement>('label:has(> input[id^="study-"][type="checkbox"])');
+  const moreCdc = document.getElementById('cdc-settings')!;
+  const empty = document.getElementById('study-search-empty')!;
+  const name = document.querySelector<HTMLInputElement>('#study-preset-name')!;
+  const select = document.querySelector<HTMLSelectElement>('#study-preset-select')!;
+  const form = document.querySelector<HTMLFormElement>('#study-preset-form')!;
+  const apply = document.querySelector<HTMLButtonElement>('#study-preset-apply')!;
+  const remove = document.querySelector<HTMLButtonElement>('#study-preset-delete')!;
+  const status = document.getElementById('study-preset-status')!;
+
+  function filter() {
+    const query = search.value.trim().toLowerCase();
+    let count = 0;
+    for (const row of filters) {
+      const cdcLabel = row.querySelector('#study-cdc');
+      const match = row.textContent.toLowerCase().includes(query);
+      row.hidden = !match;
+      if (match) count++;
+      if (cdcLabel) moreCdc.classList.toggle('study-filter-hidden', !match);
+    }
+    empty.hidden = count > 0;
+  }
+
+  function presets() {
+    return Object.entries(desk.items()).flatMap(([key, value]) =>
+      key.startsWith(prefix) && isStudyPreset(value) ? [value] : []);
+  }
+
+  function render(preferred = select.value) {
+    if (!dialog.open) return;
+    const entries = presets();
+    select.replaceChildren(...(entries.length
+      ? entries.map((preset) => new Option(preset.name, preset.presetId))
+      : [new Option('ยังไม่มีชุดที่บันทึก', '')]));
+    if (entries.some((preset) => preset.presetId === preferred)) select.value = preferred;
+    select.disabled = apply.disabled = remove.disabled = !select.value;
+  }
+
+  document.getElementById('study-options')!.addEventListener('click', () => {
+    search.value = '';
+    filter();
+    status.textContent = '';
+    render();
+  });
+  search.addEventListener('input', filter);
+  select.addEventListener('change', () => { status.textContent = ''; });
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const title = name.value.trim();
+    if (!title) { name.focus(); return; }
+    const existing = presets().find((item) => item.name.toLowerCase() === title.toLowerCase());
+    const preset: StudyPreset = { ...actions.setup(), presetId: existing?.presetId ?? crypto.randomUUID(), name: title };
+    desk.write(prefix + preset.presetId, preset);
+    render(preset.presetId);
+    name.value = '';
+    status.textContent = `บันทึกชุด ${title} แล้ว`;
+  });
+  apply.addEventListener('click', () => {
+    const preset = presets().find((item) => item.presetId === select.value);
+    if (!preset) return;
+    actions.applySetup(preset);
+    status.textContent = `ใช้ชุด ${preset.name} แล้ว`;
+  });
+  remove.addEventListener('click', () => {
+    if (!select.value) return;
+    desk.write(prefix + select.value, null);
+    status.textContent = 'ลบชุดแล้ว';
+  });
+  desk.subscribe(() => render());
+}

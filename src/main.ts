@@ -24,6 +24,9 @@ import { bindPineChart } from './pine-chart';
 import { chartAppearance, chartColors } from './chart-theme';
 import { bindTheme } from './theme-preference';
 import { bindChartMenu, bindIntervalPicker } from './chart-controls';
+import { bindStudyPresets } from './study-presets';
+import { bindSecondChart } from './second-chart';
+import { bindLayouts } from './layouts';
 import './style.css';
 
 function element<T extends HTMLElement = HTMLElement>(id: string) {
@@ -40,7 +43,10 @@ const day = new Intl.DateTimeFormat('en-GB', { ...zone, day: 'numeric', month: '
 const year = new Intl.DateTimeFormat('en-GB', { ...zone, year: 'numeric' });
 
 const chartElement = element('chart');
-bindTheme(element<HTMLButtonElement>('theme-toggle'), () => { chart.applyOptions(chartAppearance()); });
+bindTheme(element<HTMLButtonElement>('theme-toggle'), () => {
+  chart.applyOptions(chartAppearance());
+  second.applyTheme();
+});
 const appearance = chartAppearance();
 const chart = createChart(chartElement, {
   ...appearance,
@@ -254,6 +260,7 @@ const statuses: Record<FeedStatus, string> = {
 
 function paintConnection() {
   const playing = replay.active();
+  second.setReplay(playing);
   const label = playing ? 'replay' : liveStatus;
   if (connection.dataset.status !== label) {
     connection.dataset.status = label;
@@ -353,6 +360,28 @@ const picker = bindMarketPicker(desk, (market) => {
 const comparison = bindComparison(chart, picker, () => ({
   market: currentMarket, interval: currentInterval, visible: visibleBars, replay: replay.active(),
 }));
+const second = bindSecondChart({ primary: () => currentMarket, find: picker.find });
+const findLayoutMarket = (symbol: string) => symbol === bitcoin.symbol ? bitcoin : forexMarket(symbol) ?? picker.find(symbol);
+bindLayouts(desk, {
+  current: () => ({
+    symbol: currentMarket.symbol, interval: currentInterval, chart: chartView.preferences(),
+    studies: advanced.setup(), volume: volumeToggle.getAttribute('aria-pressed') === 'true', second: second.snapshot(),
+  }),
+  apply(layout) {
+    const market = findLayoutMarket(layout.symbol);
+    const secondary = layout.second && findLayoutMarket(layout.second.symbol);
+    if (!market || (layout.second && (!secondary || isForex(secondary)))) return false;
+    desiredSymbol = undefined;
+    if (currentMarket.symbol !== market.symbol || currentInterval !== layout.interval) selectMarket(market, layout.interval);
+    else if (replay.active()) replay.exit();
+    chartView.applyPreferences(layout.chart);
+    advanced.applySetup(layout.studies);
+    volumeToggle.setAttribute('aria-pressed', String(layout.volume));
+    updateVolumeView();
+    second.set(layout.second && secondary ? { market: secondary, interval: layout.second.interval } : undefined);
+    return true;
+  },
+});
 
 function updateChartLink() {
   const url = new URL(location.href);
@@ -516,6 +545,7 @@ const initialForex = forexMarket(desiredSymbol);
 if (desiredSymbol === bitcoin.symbol || initialForex) desiredSymbol = undefined;
 chartView.restore();
 advanced.restore();
+bindStudyPresets(desk, advanced);
 selectMarket(initialForex ?? bitcoin, initialForex ? lastForexInterval : currentInterval);
 void picker.refresh();
 void desk.sync();

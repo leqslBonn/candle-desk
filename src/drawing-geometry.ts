@@ -9,11 +9,16 @@ export interface Shape {
   fill?: { x: number; y: number; width: number; height: number };
 }
 
-const fibLevels = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1];
-const extensionLevels = [0, 0.618, 1, 1.272, 1.618, 2, 2.618];
+export const fibLevels = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1];
+export const extensionLevels = [0, 0.618, 1, 1.272, 1.618, 2, 2.618];
+export function drawingColor(kind: DrawingKind) {
+  if (kind === 'horizontal') return '#e4bb67';
+  if (kind === 'fibonacci' || kind === 'extension') return '#cfabef';
+  return '#79bdff';
+}
 
 export function makeShape(kind: DrawingKind, anchors: PlotPoint[], size: PlotSize,
-  marks?: (ratio: number) => number | null, measurement?: string): Shape {
+  marks?: (ratio: number) => number | null, measurement?: string, customLevels?: readonly number[]): Shape {
   const [a, b = a, c = b] = anchors;
   switch (kind) {
     case 'horizontal':
@@ -58,7 +63,7 @@ export function makeShape(kind: DrawingKind, anchors: PlotPoint[], size: PlotSiz
       const extension = kind === 'extension';
       const left = extension ? c.x : Math.min(a.x, b.x);
       const right = extension ? Math.max(c.x + 30, a.x, b.x) : Math.max(a.x, b.x);
-      const levels = (extension ? extensionLevels : fibLevels).flatMap((ratio) => {
+      const levels = (customLevels ?? (extension ? extensionLevels : fibLevels)).flatMap((ratio) => {
         const y = marks ? marks(ratio) : extension ? c.y + (b.y - a.y) * ratio : b.y + (a.y - b.y) * ratio;
         return y === null ? [] : [{ ratio, y }];
       });

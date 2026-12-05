@@ -3,8 +3,9 @@ import { studyRow, zones, type CdcSettings, type StudyRow } from './market-studi
 import type { Candle } from './binance';
 import { balanceStudyPanes } from './study-panes';
 import { chartColors } from './chart-theme';
+import { advancedStudyKeys, validCdcSettings, type AdvancedStudyKey, type StudySetup } from './state-schema';
 
-type Study = 'sma' | 'bands' | 'vwap' | 'macd' | 'cdc';
+type Study = AdvancedStudyKey;
 type Field = 'sma20' | 'sma50' | 'sma200' | 'upper' | 'lower' | 'vwap' | 'macd' | 'signal' | 'cdcFast' | 'cdcSlow';
 type Line = { field: Field; color: string; series: ISeriesApi<'Line'> };
 const groups: Record<Study, [Field, string][]> = {
@@ -17,10 +18,6 @@ const groups: Record<Study, [Field, string][]> = {
 const settingsKey = 'candle-desk.advanced-studies.v1';
 const common = { priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false } as const;
 const defaults: CdcSettings = { fast: 12, slow: 26, source: 'close' };
-const validSettings = ({ fast, slow, source }: CdcSettings) => (
-  Number.isInteger(fast) && fast >= 1 && fast <= 100 && Number.isInteger(slow)
-  && slow > fast && slow <= 300 && ['close', 'hl2', 'ohlc4'].includes(source)
-);
 
 export function bindAdvancedStudies(chart: IChartApi, redrawPrice: () => void,
   showMarkers: (markers: SeriesMarker<Time>[]) => void, format: (price: number) => string) {
@@ -32,7 +29,7 @@ export function bindAdvancedStudies(chart: IChartApi, redrawPrice: () => void,
   const cdcSource = document.querySelector<HTMLSelectElement>('#cdc-source')!;
   const cdcMarkers = document.querySelector<HTMLInputElement>('#cdc-markers')!;
   const error = document.getElementById('cdc-error')!;
-  const studies = Object.keys(groups) as Study[];
+  const studies = advancedStudyKeys;
   const enabled = new Map<Study, Line[]>();
   const basic = ['ema', 'rsi'].map((key) => ({
     button: document.querySelector<HTMLButtonElement>(`#${key}`)!,
@@ -50,13 +47,16 @@ export function bindAdvancedStudies(chart: IChartApi, redrawPrice: () => void,
   let saved: Study[] = [];
   try {
     const value = JSON.parse(localStorage.getItem(settingsKey) ?? 'null');
-    if (value?.settings && validSettings(value.settings)) settings = value.settings;
+    if (validCdcSettings(value?.settings)) settings = value.settings;
     if (Array.isArray(value?.enabled)) saved = value.enabled.filter((key: Study) => studies.includes(key));
     if (typeof value?.markers === 'boolean') cdcMarkers.checked = value.markers;
   } catch { /* Use defaults. */ }
-  cdcFast.value = String(settings.fast);
-  cdcSlow.value = String(settings.slow);
-  cdcSource.value = settings.source;
+  function showCdcSettings() {
+    cdcFast.value = String(settings.fast);
+    cdcSlow.value = String(settings.slow);
+    cdcSource.value = settings.source;
+  }
+  showCdcSettings();
 
   function save() {
     try {
@@ -184,7 +184,7 @@ export function bindAdvancedStudies(chart: IChartApi, redrawPrice: () => void,
   });
   for (const field of [cdcFast, cdcSlow, cdcSource]) field.addEventListener('change', () => {
     const value = { fast: Number(cdcFast.value), slow: Number(cdcSlow.value), source: cdcSource.value as CdcSettings['source'] };
-    if (!validSettings(value)) {
+    if (!validCdcSettings(value)) {
       error.textContent = 'EMA เร็วต้องต่ำกว่า EMA ช้า และอยู่ในช่วงที่กำหนด';
       return;
     }
@@ -203,6 +203,31 @@ export function bindAdvancedStudies(chart: IChartApi, redrawPrice: () => void,
   });
   return {
     restore() { for (const study of saved) setEnabled(study, true); },
+    setup(): StudySetup {
+      return {
+        ema: basic[0].button.getAttribute('aria-pressed') === 'true',
+        rsi: basic[1].button.getAttribute('aria-pressed') === 'true',
+        settings: { ...settings }, enabled: [...enabled.keys()], markers: cdcMarkers.checked,
+      };
+    },
+    applySetup(value: StudySetup) {
+      settings = { ...value.settings };
+      showCdcSettings();
+      error.textContent = '';
+      cdcMarkers.checked = value.markers;
+      for (const [index, { button, input }] of basic.entries()) {
+        input.checked = index === 0 ? value.ema : value.rsi;
+        if (input.checked !== (button.getAttribute('aria-pressed') === 'true')) button.click();
+      }
+      for (const study of studies) {
+        const active = value.enabled.includes(study);
+        document.querySelector<HTMLInputElement>(`#study-${study}`)!.checked = active;
+        setEnabled(study, active);
+      }
+      loadRows(history);
+      redrawPrice();
+      save();
+    },
     setInterval(seconds: number, referenceRates = false) {
       intraday = seconds < 86_400;
       referenceOnly = referenceRates;

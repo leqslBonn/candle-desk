@@ -32,15 +32,15 @@
       <div class="roadmap-overview">
         <section class="roadmap-summary" aria-labelledby="roadmap-progress-label">
           <h2 id="roadmap-progress-label">ความคืบหน้าตามแผน</h2>
-          <p class="roadmap-count"><strong id="roadmap-done">2</strong><span> / <span id="roadmap-total">7</span> ช่วงเสร็จ</span></p>
+          <p class="roadmap-count"><strong id="roadmap-done">5</strong><span> / <span id="roadmap-total">7</span> ช่วงเสร็จ</span></p>
           <div id="roadmap-meter" class="roadmap-meter" aria-hidden="true"></div>
           <p class="roadmap-muted">แต่ละช่วงใช้เวลาต่างกัน ตัวเลขนี้นับจำนวนช่วงที่ผ่านเกณฑ์</p>
         </section>
         <section class="roadmap-now" aria-labelledby="now-title">
-          <p class="roadmap-now-label"><span class="roadmap-dot"></span> กำลังทำ · ช่วง 3</p>
-          <h2 id="now-title">เครื่องมือตีกราฟ</h2>
-          <p>เปิด Magnet เพื่อจับราคาเปิด สูงสุด ต่ำสุด และปิดตอนวางหรือแก้จุดบนเส้นได้แล้ว</p>
-          <p class="roadmap-muted">ถัดไปคือเครื่องมือจัดการเส้น เช่น ล็อก ซ่อน และตั้งรูปแบบเส้น</p>
+          <p class="roadmap-now-label"><span class="roadmap-dot"></span> กำลังทำ · ช่วง 6</p>
+          <h2 id="now-title">Replay และ Alerts</h2>
+          <p>Replay ย้อนทีละแท่งและเริ่มใหม่จากจุดเดิมได้ กราฟที่สองจะพักระหว่างเล่นย้อนหลัง</p>
+          <p class="roadmap-muted">ถัดไปคือระบบตรวจราคาและส่งแจ้งเตือนระหว่างปิดหน้าเว็บ</p>
           <a href="/?symbol=BTCUSDT&amp;interval=1h">ลองบนกราฟ BTC/USDT</a>
         </section>
       </div>
@@ -68,40 +68,39 @@
               </div>
             </details>
           </li>
+          <li data-status="done">
+            <details>
+              <summary><span class="phase-number" aria-hidden="true"></span><span class="phase-name">เครื่องมือตีกราฟ<small>Magnet, รูปแบบเส้น และแผงจัดการเส้น</small></span><span class="phase-status">เสร็จ</span><span class="phase-caret" aria-hidden="true"></span></summary>
+              <div class="phase-detail">
+                <p><strong>เสร็จแล้ว</strong> Magnet จับราคา OHLC ตอนวางและลากจุด เปิดแผงจัดการเส้นเพื่อตั้งชื่อ สี ความหนา ลายเส้น ระดับ Fibonacci ล็อกตำแหน่ง และซ่อนเส้น</p>
+                <p><strong>ทดสอบแล้ว</strong> เส้นที่ล็อกลากไม่ขยับ ซ่อนแล้วหายจากกราฟ และ Undo เรียกกลับมาได้</p>
+              </div>
+            </details>
+          </li>
+          <li data-status="done">
+            <details>
+              <summary><span class="phase-number" aria-hidden="true"></span><span class="phase-name">Watchlist และอินดิเคเตอร์<small>ย้ายเหรียญ จัดอันดับ และบันทึกชุดอินดิเคเตอร์</small></span><span class="phase-status">เสร็จ</span><span class="phase-caret" aria-hidden="true"></span></summary>
+              <div class="phase-detail">
+                <p><strong>เสร็จแล้ว</strong> ปุ่มจัดรายการย้ายเหรียญระหว่าง Big Cap กับซิ่งและเลื่อนขึ้นลงได้ เมนูอินดิเคเตอร์ค้นหาและบันทึกชุดอย่าง CDC + EMA ได้</p>
+                <p><strong>ทดสอบแล้ว</strong> เปิดชุดอินดิเคเตอร์เดิมและเห็นลำดับเหรียญเดียวกันจากอีกเบราว์เซอร์ด้วยบัญชีทดสอบเดียวกัน</p>
+              </div>
+            </details>
+          </li>
+          <li data-status="done">
+            <details>
+              <summary><span class="phase-number" aria-hidden="true"></span><span class="phase-name">Layout และซิงก์<small>Layout แบบตั้งชื่อ กราฟคู่ และเส้นข้าม Timeframe</small></span><span class="phase-status">เสร็จ</span><span class="phase-caret" aria-hidden="true"></span></summary>
+              <div class="phase-detail">
+                <p><strong>เสร็จแล้ว</strong> บันทึกคู่ ช่วงเวลา รูปแบบกราฟ อินดิเคเตอร์ และกราฟที่สองใน Layout แบบตั้งชื่อ เลือกให้เส้นบนกราฟหลักแสดงข้าม Timeframe ของคู่เดียวกันได้</p>
+                <p><strong>ทดสอบแล้ว</strong> บันทึก BTC 1H + ETH 1D ที่เดสก์ท็อปแล้วเปิดบนหน้าจอมือถือจำลองด้วยบัญชีทดสอบเดียวกัน</p>
+              </div>
+            </details>
+          </li>
           <li data-status="active">
             <details open>
-              <summary><span class="phase-number" aria-hidden="true"></span><span class="phase-name">เครื่องมือตีกราฟ<small>ประมาณ 5–8 วันทำงานสำหรับช่วงนี้</small></span><span class="phase-status">กำลังทำ</span><span class="phase-caret" aria-hidden="true"></span></summary>
+              <summary><span class="phase-number" aria-hidden="true"></span><span class="phase-name">Replay และ Alerts<small>Replay ย้อนแท่งได้ · แจ้งเตือนตอนปิดหน้ายังเหลือ</small></span><span class="phase-status">กำลังทำ</span><span class="phase-caret" aria-hidden="true"></span></summary>
               <div class="phase-detail">
-                <p><strong>เสร็จรอบนี้</strong> Magnet จับจุดใกล้ราคา OHLC ตอนวางเส้นและลากจุดแก้ไข เปิด–ปิดจากแถบเครื่องมือได้</p>
-                <p><strong>มีแล้ว</strong> เส้นแนวนอน เส้นแนวโน้ม Fibonacci ช่องแนวโน้ม และเครื่องมือวัด พร้อมแก้จุด ลบ และ Undo/Redo</p>
-                <p><strong>เกณฑ์ผ่าน</strong> จับ OHLC ด้วย Magnet ตั้งสีและความหนา ปรับระดับ Fibonacci และล็อกหรือซ่อนเส้นจากแผงจัดการได้</p>
-              </div>
-            </details>
-          </li>
-          <li data-status="planned">
-            <details>
-              <summary><span class="phase-number" aria-hidden="true"></span><span class="phase-name">Watchlist และอินดิเคเตอร์<small>ประมาณ 3–5 วันทำงาน</small></span><span class="phase-status">วางแผนแล้ว</span><span class="phase-caret" aria-hidden="true"></span></summary>
-              <div class="phase-detail">
-                <p><strong>มีแล้ว</strong> Big Cap และซิ่ง รายการโปรด CDC ActionZone พร้อมจุดซื้อขาย EMA และ RSI</p>
-                <p><strong>เกณฑ์ผ่าน</strong> แก้สมาชิกและลำดับในแต่ละกลุ่ม ค้นหาอินดิเคเตอร์ และเรียกชุด CDC + EMA ที่บันทึกไว้ได้</p>
-              </div>
-            </details>
-          </li>
-          <li data-status="planned">
-            <details>
-              <summary><span class="phase-number" aria-hidden="true"></span><span class="phase-name">Layout และซิงก์<small>ประมาณ 4–6 วันทำงาน</small></span><span class="phase-status">วางแผนแล้ว</span><span class="phase-caret" aria-hidden="true"></span></summary>
-              <div class="phase-detail">
-                <p><strong>มีแล้ว</strong> ซิงก์รายการโปรดและเส้นตามคู่และ Timeframe ผ่านบัญชีเดียวกัน</p>
-                <p><strong>เกณฑ์ผ่าน</strong> ตั้งชื่อ Layout เปิด BTC แบบ 1H คู่กับ 1D และกลับมาเปิด Layout เดิมบนอุปกรณ์อื่นได้พร้อมเส้นที่เลือกซิงก์</p>
-              </div>
-            </details>
-          </li>
-          <li data-status="planned">
-            <details>
-              <summary><span class="phase-number" aria-hidden="true"></span><span class="phase-name">Replay และ Alerts<small>ประมาณ 4–7 วันทำงาน</small></span><span class="phase-status">วางแผนแล้ว</span><span class="phase-caret" aria-hidden="true"></span></summary>
-              <div class="phase-detail">
-                <p><strong>มีแล้ว</strong> Bar Replay เดินทีละแท่ง และแจ้งเตือนราคาเมื่อเปิดหน้าเว็บ</p>
-                <p><strong>เกณฑ์ผ่าน</strong> Replay และการส่งออกแสดงเฉพาะแท่งที่เล่นถึง พร้อมส่งแจ้งเตือนราคาได้เมื่อปิดหน้าเว็บ</p>
+                <p><strong>เสร็จรอบนี้</strong> Replay เดินหน้า ย้อนแท่ง และเริ่มใหม่จากจุดเดิมได้ ข้อมูลที่แสดงและส่งออกจำกัดตามแท่งที่เล่นถึง</p>
+                <p><strong>เหลือ</strong> ส่งแจ้งเตือนราคาเมื่อปิดหน้าเว็บ ตอนนี้การแจ้งเตือนยังทำงานในหน้า Candle Desk ที่เปิดอยู่</p>
               </div>
             </details>
           </li>

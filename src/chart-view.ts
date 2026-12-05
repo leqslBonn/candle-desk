@@ -3,8 +3,9 @@ import type { Candle } from './binance';
 import type { Market } from './markets';
 import { isForex, pairName } from './fx-markets';
 import { chartColors } from './chart-theme';
+import type { ChartPreferences } from './state-schema';
 
-type Style = 'candles' | 'bars' | 'line' | 'area';
+type Style = ChartPreferences['style'];
 const modes = { normal: PriceScaleMode.Normal, log: PriceScaleMode.Logarithmic, percent: PriceScaleMode.Percentage };
 type Scale = keyof typeof modes;
 const storageKey = 'candle-desk.chart-view.v1';
@@ -33,10 +34,12 @@ export function bindChartView(chart: IChartApi, primary: ISeriesApi<'Candlestick
 
   function save() {
     try {
-      localStorage.setItem(storageKey, JSON.stringify({
-        style: cryptoStyle, scale: scaleMenu.value, grid: grid.checked, inverted: inverted.checked,
-      }));
+      localStorage.setItem(storageKey, JSON.stringify(preferences()));
     } catch { /* Device-local preferences may be unavailable. */ }
+  }
+
+  function preferences(): ChartPreferences {
+    return { style: cryptoStyle, scale: scaleMenu.value as Scale, grid: grid.checked, inverted: inverted.checked };
   }
 
   function candlePoint(candle: Candle) {
@@ -156,6 +159,16 @@ export function bindChartView(chart: IChartApi, primary: ISeriesApi<'Candlestick
       setMarket(current().market);
     },
     setData, setMarket, update,
+    preferences,
+    applyPreferences(value: ChartPreferences) {
+      cryptoStyle = value.style;
+      scaleMenu.value = value.scale;
+      grid.checked = value.grid;
+      inverted.checked = value.inverted;
+      applyScale();
+      setMarket(current().market);
+      save();
+    },
     setMarkers(next: SeriesMarker<Time>[]) {
       markers = next;
       markerLayer.setMarkers(markers);

@@ -1,6 +1,7 @@
 import { loadDirectory, loadRankedMarkets, type Market, type MarketTicker } from './markets';
 import { forexMarkets, pairName } from './fx-markets';
 import type { DeskState } from './state-store';
+import { isWatchlistOrder, type WatchlistOrder } from './state-schema';
 
 const priceFormats = new Map<number, Intl.NumberFormat>();
 const bigCap = new Set([
@@ -8,6 +9,9 @@ const bigCap = new Set([
   'XLM', 'HBAR', 'SUI', 'AVAX', 'TON', 'DOT', 'LTC', 'UNI', 'ZEC', 'NEAR',
 ]);
 const watchlistKey = 'candle-desk.watchlist-open.v1';
+const orderKey = 'watchlist:config';
+type Group = keyof WatchlistOrder;
+const groupNames: Record<Group, string> = { bigcap: 'Big Cap', fast: 'ซิ่ง' };
 export const percent = new Intl.NumberFormat('en-US', {
   style: 'percent', minimumFractionDigits: 2, maximumFractionDigits: 2, signDisplay: 'exceptZero',
 });
@@ -47,6 +51,12 @@ export function bindMarketPicker(
   const forexDialog = document.querySelector<HTMLDialogElement>('#forex-markets-dialog')!;
   const forexList = document.getElementById('forex-market-list')!;
   const watchlistToggle = document.getElementById('watchlist-toggle')!;
+  const editor = document.querySelector<HTMLDialogElement>('#watchlist-editor')!;
+  const editorPair = document.querySelector<HTMLSelectElement>('#watchlist-editor-pair')!;
+  const up = document.querySelector<HTMLButtonElement>('#watchlist-up')!;
+  const down = document.querySelector<HTMLButtonElement>('#watchlist-down')!;
+  const move = document.querySelector<HTMLButtonElement>('#watchlist-move')!;
+  const editorStatus = document.getElementById('watchlist-editor-status')!;
   const workspace = document.querySelector<HTMLElement>('main.workspace')!;
   const mobile = matchMedia('(max-width: 980px)');
 
@@ -56,18 +66,40 @@ export function bindMarketPicker(
   let activeSymbol = 'BTCUSDT';
   let loading = false;
   let failed = false;
-  let group: 'bigcap' | 'fast' = 'bigcap';
+  let group: Group = 'bigcap';
   let favoritesOnly = false;
   let watchlistOpen = true;
   try { watchlistOpen = localStorage.getItem(watchlistKey) !== 'false'; } catch { /* Default to open. */ }
   let favorites = '';
+  let orderSignature = '';
+
+  function order(): WatchlistOrder {
+    const saved = state.items()[orderKey];
+    return saved && isWatchlistOrder(saved) ? saved : { bigcap: [], fast: [] };
+  }
+
+  function groupOf(market: Market, saved: WatchlistOrder): Group {
+    if (saved.bigcap.includes(market.symbol)) return 'bigcap';
+    if (saved.fast.includes(market.symbol)) return 'fast';
+    return bigCap.has(market.base) ? 'bigcap' : 'fast';
+  }
+
+  function getRows(saved: WatchlistOrder, selectedGroup?: Group, showFavorites = false) {
+    const favorites = showFavorites ? state.items() : {};
+    const pinned = new Set([...saved.bigcap, ...saved.fast]);
+    const rows = markets.filter((market, index) =>
+      (showFavorites ? favorites[`favorite:${market.symbol}`] === true : index < 100 || pinned.has(market.symbol))
+      && (!selectedGroup || groupOf(market, saved) === selectedGroup));
+    if (!selectedGroup) return rows;
+    if (selectedGroup === 'fast') rows.sort((a, b) => Math.abs(b.change) - Math.abs(a.change));
+    const positions = new Map(saved[selectedGroup].map((symbol, index) => [symbol, index]));
+    return rows.sort((a, b) => (positions.get(a.symbol) ?? positions.size) - (positions.get(b.symbol) ?? positions.size));
+  }
 
   function render() {
     const query = search.value.trim().toUpperCase().replace(/[\s/_-]/g, '');
-    const saved = favoritesOnly ? state.items() : {};
-    const visible = (favoritesOnly ? markets : markets.slice(0, 100)).filter((market) =>
-      (query || bigCap.has(market.base) === (group === 'bigcap')) && (!favoritesOnly || saved[`favorite:${market.symbol}`] === true));
-    if (group === 'fast' && !query) visible.sort((a, b) => Math.abs(b.change) - Math.abs(a.change));
+    const saved = order();
+    const visible = getRows(saved, query ? undefined : group, favoritesOnly);
     const rows = visible.filter((market) =>
       market.symbol.includes(query) || pairName(market).replace('/', '').includes(query)
       || market.name.toUpperCase().replace(/\s/g, '').includes(query));
@@ -110,7 +142,7 @@ export function bindMarketPicker(
     nextFocus?.focus({ preventScroll: true });
     summary.textContent = query ? `${rows.length} ผลการค้นหาใน${favoritesOnly ? 'รายการโปรด' : 'ทั้งสองกลุ่ม'}`
       : favoritesOnly ? `${visible.length} คู่โปรดในกลุ่ม`
-      : markets.length ? `${visible.length} คู่ · ${group === 'fast' ? 'เรียงตามขนาดการเปลี่ยนแปลง 24 ชม.' : 'เรียงตามมูลค่าซื้อขาย 24 ชม.'}`
+      : markets.length ? `${visible.length} คู่ · ${saved[group].length ? 'จัดลำดับเอง' : group === 'fast' ? 'เรียงตามขนาดการเปลี่ยนแปลง 24 ชม.' : 'เรียงตามมูลค่าซื้อขาย 24 ชม.'}`
         : 'กำลังจัดรายการคู่';
     note.textContent = failed ? 'อัปเดตรายการจาก Binance ไม่ได้'
       : !markets.length ? 'กำลังโหลดรายการจาก Binance…'
@@ -119,6 +151,58 @@ export function bindMarketPicker(
     note.hidden = !note.textContent;
     retry.hidden = !failed;
   }
+
+  function otherGroup(): Group { return group === 'bigcap' ? 'fast' : 'bigcap'; }
+
+  function paintEditor(preferred = editorPair.value) {
+    if (!editor.open) return;
+    const rows = getRows(order(), group);
+    editorPair.replaceChildren(...rows.map((market) => new Option(pairName(market), market.symbol)));
+    if (rows.some(({ symbol }) => symbol === preferred)) editorPair.value = preferred;
+    editorPair.disabled = !rows.length;
+    up.disabled = editorPair.selectedIndex <= 0;
+    down.disabled = editorPair.selectedIndex < 0 || editorPair.selectedIndex >= rows.length - 1;
+    move.disabled = !rows.length;
+    move.textContent = `ย้ายไป ${groupNames[otherGroup()]}`;
+  }
+
+  function saveOrder(next: WatchlistOrder, message: string) {
+    if (next.bigcap.length + next.fast.length > 200) {
+      editorStatus.textContent = 'รายการที่จัดเองเต็มแล้ว';
+      return;
+    }
+    state.write(orderKey, next);
+    editorStatus.textContent = message;
+  }
+
+  function reorder(direction: number) {
+    const saved = order();
+    const rows = getRows(saved, group).map(({ symbol }) => symbol);
+    const at = rows.indexOf(editorPair.value);
+    const to = at + direction;
+    if (at < 0 || to < 0 || to >= rows.length) return;
+    [rows[at], rows[to]] = [rows[to], rows[at]];
+    const orderForGroup = new Set(rows);
+    saveOrder({ ...saved, [group]: [...rows, ...saved[group].filter((symbol) => !orderForGroup.has(symbol))] }, 'บันทึกลำดับแล้ว');
+  }
+
+  document.getElementById('watchlist-edit')!.addEventListener('click', () => {
+    document.getElementById('watchlist-editor-title')!.textContent = `จัดรายการ ${groupNames[group]}`;
+    editorStatus.textContent = '';
+    editor.showModal();
+    paintEditor(activeSymbol);
+  });
+  editorPair.addEventListener('change', () => { editorStatus.textContent = ''; paintEditor(); });
+  up.addEventListener('click', () => reorder(-1));
+  down.addEventListener('click', () => reorder(1));
+  move.addEventListener('click', () => {
+    const pair = editorPair.value;
+    if (!pair) return;
+    const next = otherGroup();
+    const saved = order();
+    saveOrder({ ...saved, [group]: saved[group].filter((symbol) => symbol !== pair),
+      [next]: [...saved[next], pair] }, `ย้าย ${pair} ไป ${groupNames[next]} แล้ว`);
+  });
 
   async function refresh() {
     if (loading) return;
@@ -144,6 +228,7 @@ export function bindMarketPicker(
     } finally {
       loading = false;
       render();
+      paintEditor();
     }
   }
 
@@ -202,6 +287,12 @@ export function bindMarketPicker(
   });
   state.subscribe(() => {
     const next = Object.keys(state.items()).filter((key) => key.startsWith('favorite:')).sort().join(',');
+    const nextOrder = JSON.stringify(order());
+    if (nextOrder !== orderSignature) {
+      orderSignature = nextOrder;
+      render();
+      paintEditor();
+    }
     if (favorites !== next) {
       favorites = next;
       if (favoritesOnly) render();

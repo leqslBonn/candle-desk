@@ -1,8 +1,9 @@
 import type { IChartApi, IPrimitivePaneView, ISeriesApi, ISeriesPrimitive, Logical, UTCTimestamp } from 'lightweight-charts';
-import { distance, distanceToSegment, makeShape, type PlotPoint } from './drawing-geometry';
-import { anchorCount, drawingNamespace, isDrawing, type Anchor, type Drawing, type DrawingKind } from './state-schema';
+import { distance, distanceToSegment, drawingColor, makeShape, type PlotPoint } from './drawing-geometry';
+import { anchorCount, drawingNamespace, isDrawing, isDrawingStyle, type Anchor, type Drawing, type DrawingKind, type DrawingStyle } from './state-schema';
 import type { DeskState } from './state-store';
 import type { Candle, Interval } from './binance';
+import { bindDrawingPanel } from './drawing-panel';
 
 const names: Record<DrawingKind, string> = {
   trend: 'เส้นแนวโน้ม', horizontal: 'เส้นแนวนอน', vertical: 'เส้นแนวตั้ง',
@@ -10,7 +11,8 @@ const names: Record<DrawingKind, string> = {
   channel: 'ช่องแนวโน้ม', extension: 'Fibonacci Extension', measure: 'วัดราคาและเวลา',
 };
 type Mode = DrawingKind | 'cursor';
-type Edit = { before?: Drawing; after?: Drawing };
+type ShapeEdit = { before?: Drawing; after?: Drawing; key?: string };
+type Edit = ShapeEdit | { style: { before: DrawingStyle; after: DrawingStyle; key: string } };
 interface Drag { pointer: number; start: PlotPoint; original: Drawing; handle: number; draft: Drawing }
 const magnetKey = 'candle-desk.draw-magnet.v1';
 const magnetRadius = 14;
@@ -37,6 +39,9 @@ export function bindDrawingTools(chart: IChartApi, series: ISeriesApi<'Candlesti
   let tap: { pointer: number; start: PlotPoint } | undefined;
   let bars: readonly Candle[] = [];
   let drawings: Drawing[] = [];
+  let styles = new Map<string, DrawingStyle>();
+  let locations = new Map<string, string>();
+  let symbol = '';
   let scope = '';
   let step = 3_600;
   let yearly = false;
@@ -109,7 +114,7 @@ export function bindDrawingTools(chart: IChartApi, series: ISeriesApi<'Candlesti
       ? { time, price: anchoredPrice } : undefined;
   }
 
-  function shapeFor(kind: DrawingKind, anchors: Anchor[], points: PlotPoint[], size: { width: number; height: number }) {
+  function shapeFor(kind: DrawingKind, anchors: Anchor[], points: PlotPoint[], size: { width: number; height: number }, levels?: number[]) {
     const [a, b = a, c = b] = anchors;
     const marks = kind === 'fibonacci' || kind === 'extension'
       ? (ratio: number) => {
@@ -118,7 +123,7 @@ export function bindDrawingTools(chart: IChartApi, series: ISeriesApi<'Candlesti
       } : undefined;
     const measurement = kind === 'measure' ? `${((b.price / a.price - 1) * 100).toFixed(2)}% · ${Math.round(Math.abs(b.time - a.time) / step)} แท่ง`
       : undefined;
-    return makeShape(kind, points, size, marks, measurement);
+    return makeShape(kind, points, size, marks, measurement, levels);
   }
 
   const pane: IPrimitivePaneView = {
@@ -128,23 +133,24 @@ export function bindDrawingTools(chart: IChartApi, series: ISeriesApi<'Candlesti
         target.useMediaCoordinateSpace(({ context, mediaSize }) => {
           height = mediaSize.height;
           if (!bars.length) return;
-          const paint = (kind: DrawingKind, anchors: Anchor[], active: boolean, preview = false) => {
+          const paint = (kind: DrawingKind, anchors: Anchor[], active: boolean, preview = false, style?: DrawingStyle) => {
             const points = project(anchors);
             if (!points.length) return;
-            const shape = shapeFor(kind, anchors, points, mediaSize);
-            const color = kind === 'horizontal' ? '#e4bb67'
-              : kind === 'fibonacci' || kind === 'extension' ? '#cfabef' : '#79bdff';
+            const shape = shapeFor(kind, anchors, points, mediaSize, style?.levels);
+            const color = style?.color ?? drawingColor(kind);
             context.save();
             context.strokeStyle = color;
             context.fillStyle = color;
-            context.lineWidth = active ? 2 : 1.5;
+            context.lineWidth = (style?.width ?? 1.5) + (active ? 0.5 : 0);
             if (shape.fill) {
               const { x, y, width, height: boxHeight } = shape.fill;
               context.globalAlpha = 0.13;
               context.fillRect(x, y, width, boxHeight);
               context.globalAlpha = 1;
             }
-            if (preview || kind === 'horizontal' || kind === 'vertical') context.setLineDash([5, 4]);
+            const pattern = style?.pattern ?? (kind === 'horizontal' || kind === 'vertical' ? 'dash' : 'solid');
+            if (preview || pattern === 'dash') context.setLineDash([5, 4]);
+            else if (pattern === 'dot') context.setLineDash([2, 3]);
             context.beginPath();
             for (const [from, to] of shape.segments) {
               context.moveTo(from.x, from.y);
@@ -157,7 +163,7 @@ export function bindDrawingTools(chart: IChartApi, series: ISeriesApi<'Candlesti
             for (const { point, text } of shape.labels ?? []) {
               context.fillText(text, Math.min(point.x, mediaSize.width - 35), point.y - 2);
             }
-            if (active || preview) {
+            if ((active && !style?.locked) || preview) {
               for (const point of points) {
                 context.beginPath();
                 context.arc(point.x, point.y, 4.5, 0, Math.PI * 2);
@@ -169,8 +175,10 @@ export function bindDrawingTools(chart: IChartApi, series: ISeriesApi<'Candlesti
             context.restore();
           };
           for (const drawing of drawings) {
+            const style = styles.get(drawing.id);
+            if (style?.hidden) continue;
             const value = drag?.original.id === drawing.id ? drag.draft : drawing;
-            paint(value.kind, value.anchors, value.id === selected);
+            paint(value.kind, value.anchors, value.id === selected, false, style);
           }
           if (mode !== 'cursor' && (draft.length || hover)) {
             paint(mode, hover && draft.length < anchorCount(mode) ? [...draft, hover] : draft, false, true);
@@ -185,6 +193,23 @@ export function bindDrawingTools(chart: IChartApi, series: ISeriesApi<'Candlesti
   };
   series.attachPrimitive(primitive);
 
+  const panel = bindDrawingPanel({
+    name: (kind) => names[kind],
+    list: () => drawings.map((drawing) => ({ drawing, style: styles.get(drawing.id) })),
+    selected: () => selected,
+    select(id) { selected = id; redraw(); },
+    update(style) {
+      const location = locations.get(style.drawingId);
+      if (!location) return;
+      const before = styles.get(style.drawingId) ?? { drawingId: style.drawingId };
+      if (JSON.stringify(before) === JSON.stringify(style)) return;
+      const key = styleLocation(location);
+      undo.push({ style: { before, after: style, key } });
+      redo = [];
+      setStyle(key, style);
+    },
+  });
+
   function redraw() {
     magnetButton.setAttribute('aria-pressed', String(magnet));
     for (const button of buttons) {
@@ -196,19 +221,38 @@ export function bindDrawingTools(chart: IChartApi, series: ISeriesApi<'Candlesti
     deleteButton.disabled = !selected;
     cancelButton.hidden = mode === 'cursor';
     plot.classList.toggle('is-drawing', mode !== 'cursor');
-    plot.classList.toggle('is-editing', Boolean(selected) && mode === 'cursor');
-    help.textContent = selected && mode === 'cursor' ? 'ลากจุดหรือเส้นเพื่อแก้ไข'
+    const style = selected ? styles.get(selected) : undefined;
+    plot.classList.toggle('is-editing', Boolean(selected) && mode === 'cursor' && !style?.locked && !style?.hidden);
+    help.textContent = selected && mode === 'cursor' ? style?.hidden ? 'ซ่อนเส้นอยู่' : style?.locked ? 'ล็อกเส้นอยู่' : 'ลากจุดหรือเส้นเพื่อแก้ไข'
       : mode === 'cursor' ? '' : `${names[mode]} · ${anchorCount(mode) === 1 ? 'แตะกราฟเพื่อวางเส้น'
         : ['เลือกจุดแรก', 'เลือกจุดที่สอง', 'เลือกจุดที่สาม'][draft.length]}`;
+    panel.refresh();
     requestUpdate();
   }
 
   function refresh() {
-    drawings = Object.entries(state.items()).flatMap(([key, value]) => (
-      scope && isDrawing(value) && key.startsWith(`${drawingNamespace(value.kind)}:${scope}`)
-        && (cutoff === undefined || value.anchors.every(({ time }) => time <= cutoff!)) ? [value] : []
-    ));
+    const items = state.items();
+    drawings = [];
+    styles = new Map();
+    locations = new Map();
+    for (const [key, value] of Object.entries(items)) {
+      if (!symbol || !isDrawing(value)) continue;
+      const prefix = drawingNamespace(value.kind);
+      if (!key.startsWith(`${prefix}:${symbol}:`)
+        || (cutoff !== undefined && value.anchors.some(({ time }) => time > cutoff!))) continue;
+      const stored = items[styleLocation(key)];
+      const style = stored && isDrawingStyle(stored) ? stored : undefined;
+      if (!style?.shared && !key.startsWith(`${prefix}:${scope}`)) continue;
+      drawings.push(value);
+      locations.set(value.id, key);
+      if (style) styles.set(value.id, style);
+    }
     if (!drawings.some(({ id }) => id === selected)) selected = undefined;
+    if (drag) {
+      const style = styles.get(drag.original.id);
+      const record = drawings.find(({ id }) => id === drag?.original.id);
+      if (!record || style?.locked || style?.hidden || JSON.stringify(record) !== JSON.stringify(drag.original)) drag = undefined;
+    }
     redraw();
   }
 
@@ -220,16 +264,21 @@ export function bindDrawingTools(chart: IChartApi, series: ISeriesApi<'Candlesti
     redraw();
   }
 
-  function setDrawing(value: Drawing | undefined, item: Drawing) {
-    state.write(`${drawingNamespace(item.kind)}:${scope}${item.id}`, value ?? null);
+  function styleLocation(drawing: string) {
+    return `drawing-style:${drawing.slice(drawing.indexOf(':') + 1)}`;
   }
 
-  function commit(edit: Edit) {
+  function setStyle(key: string, style: DrawingStyle) {
+    state.write(key, Object.keys(style).length > 1 ? style : null);
+  }
+
+  function commit(edit: ShapeEdit) {
     const value = edit.after ?? edit.before!;
-    undo.push(edit);
+    const key = locations.get(value.id) ?? `${drawingNamespace(value.kind)}:${scope}${value.id}`;
+    undo.push({ ...edit, key });
     redo = [];
     selected = edit.after?.id;
-    setDrawing(edit.after, value);
+    state.write(key, edit.after ?? null);
   }
 
   function historyStep(from: Edit[], to: Edit[], backwards: boolean) {
@@ -237,9 +286,15 @@ export function bindDrawingTools(chart: IChartApi, series: ISeriesApi<'Candlesti
     if (!edit) return;
     switchMode('cursor');
     to.push(edit);
+    if ('style' in edit) {
+      const next = backwards ? edit.style.before : edit.style.after;
+      selected = next.drawingId;
+      setStyle(edit.style.key, next);
+      return;
+    }
     const next = backwards ? edit.before : edit.after;
     selected = next?.id;
-    setDrawing(next, edit.before ?? edit.after!);
+    state.write(edit.key!, next ?? null);
   }
 
   function remove() {
@@ -250,8 +305,10 @@ export function bindDrawingTools(chart: IChartApi, series: ISeriesApi<'Candlesti
   function hit(point: PlotPoint) {
     const size = { width: timeScale.width(), height };
     for (const drawing of [...drawings].reverse()) {
+      const style = styles.get(drawing.id);
+      if (style?.hidden) continue;
       const anchors = project(drawing.anchors);
-      if (anchors.length && shapeFor(drawing.kind, drawing.anchors, anchors, size).segments
+      if (anchors.length && shapeFor(drawing.kind, drawing.anchors, anchors, size, style?.levels).segments
         .some((segment) => distanceToSegment(point, segment) <= 10)) return drawing;
     }
   }
@@ -302,6 +359,8 @@ export function bindDrawingTools(chart: IChartApi, series: ISeriesApi<'Candlesti
       return;
     }
     if (event.button !== 0 || drag || !selected || !insidePlot(point)) return;
+    const style = styles.get(selected);
+    if (style?.locked || style?.hidden) return;
     const drawing = drawings.find(({ id }) => id === selected);
     if (!drawing) return;
     const handle = project(drawing.anchors).findIndex((anchor) => distance(anchor, point) <= 12);
@@ -395,8 +454,9 @@ export function bindDrawingTools(chart: IChartApi, series: ISeriesApi<'Candlesti
   redraw();
 
   return {
-    setContext(symbol: string, interval: Interval, seconds: number) {
-      scope = `${symbol}:${interval}:`;
+    setContext(pair: string, interval: Interval, seconds: number) {
+      symbol = pair;
+      scope = `${pair}:${interval}:`;
       step = seconds;
       yearly = interval === '1y';
       selected = undefined;

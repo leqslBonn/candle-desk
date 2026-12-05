@@ -1,5 +1,6 @@
-import { isInterval } from './timeframes';
+import { isInterval, type Interval } from './timeframes';
 import { forexMarket } from './fx-markets';
+import type { CdcSettings } from './market-studies';
 
 export const drawingKinds = ['trend', 'horizontal', 'vertical', 'ray', 'rectangle', 'fibonacci', 'channel', 'extension', 'measure'] as const;
 export type DrawingKind = typeof drawingKinds[number];
@@ -8,6 +9,17 @@ export function drawingNamespace(kind: DrawingKind) {
 }
 export interface Anchor { time: number; price: number }
 export interface Drawing { id: string; kind: DrawingKind; anchors: Anchor[] }
+export interface DrawingStyle {
+  drawingId: string;
+  name?: string;
+  color?: string;
+  width?: number;
+  pattern?: 'solid' | 'dash' | 'dot';
+  locked?: boolean;
+  hidden?: boolean;
+  shared?: boolean;
+  levels?: number[];
+}
 export interface PriceAlert {
   id: string;
   symbol: string;
@@ -15,7 +27,33 @@ export interface PriceAlert {
   price: number;
   firedAt?: number;
 }
-export type StateValue = Drawing | PriceAlert | true;
+export interface WatchlistOrder { bigcap: string[]; fast: string[] }
+export const advancedStudyKeys = ['sma', 'bands', 'vwap', 'macd', 'cdc'] as const;
+export type AdvancedStudyKey = typeof advancedStudyKeys[number];
+export interface StudySetup {
+  ema: boolean;
+  rsi: boolean;
+  enabled: AdvancedStudyKey[];
+  settings: CdcSettings;
+  markers: boolean;
+}
+export interface StudyPreset extends StudySetup { presetId: string; name: string }
+export interface ChartPreferences {
+  style: 'candles' | 'bars' | 'line' | 'area';
+  scale: 'normal' | 'log' | 'percent';
+  grid: boolean;
+  inverted: boolean;
+}
+export interface LayoutChart { symbol: string; interval: Interval }
+export interface SavedLayout extends LayoutChart {
+  layoutId: string;
+  name: string;
+  chart: ChartPreferences;
+  studies: StudySetup;
+  volume: boolean;
+  second?: LayoutChart;
+}
+export type StateValue = Drawing | DrawingStyle | PriceAlert | WatchlistOrder | StudyPreset | SavedLayout | true;
 export interface Operation { id: string; key: string; value: StateValue | null }
 export interface StateSnapshot { owner: string; items: Record<string, StateValue> }
 
@@ -35,11 +73,84 @@ export function isPriceAlert(value: StateValue): value is PriceAlert {
   return typeof value === 'object' && value !== null && 'direction' in value;
 }
 
+export function isDrawingStyle(value: StateValue): value is DrawingStyle {
+  return typeof value === 'object' && value !== null && 'drawingId' in value;
+}
+
+export function validFibLevels(value: unknown): value is number[] {
+  return Array.isArray(value) && value.length > 0 && value.length <= 16
+    && value.every((ratio) => Number.isFinite(ratio) && ratio >= -10 && ratio <= 10)
+    && new Set(value).size === value.length;
+}
+
+export function isWatchlistOrder(value: StateValue): value is WatchlistOrder {
+  return typeof value === 'object' && value !== null && 'bigcap' in value && 'fast' in value;
+}
+
+export function isStudyPreset(value: StateValue): value is StudyPreset {
+  return typeof value === 'object' && value !== null && 'presetId' in value;
+}
+
+export function isSavedLayout(value: StateValue): value is SavedLayout {
+  return typeof value === 'object' && value !== null && 'layoutId' in value;
+}
+
+export function validCdcSettings(value: unknown): value is CdcSettings {
+  if (!value || typeof value !== 'object') return false;
+  const { fast, slow, source } = value as CdcSettings;
+  return Number.isInteger(fast) && fast >= 1 && fast <= 100 && Number.isInteger(slow)
+    && slow > fast && slow <= 300 && ['close', 'hl2', 'ohlc4'].includes(source);
+}
+
+function validStudySetup(value: unknown): value is StudySetup {
+  if (!value || typeof value !== 'object') return false;
+  const { ema, rsi, enabled, settings, markers } = value as StudySetup;
+  return typeof ema === 'boolean' && typeof rsi === 'boolean' && typeof markers === 'boolean'
+    && Array.isArray(enabled) && enabled.length <= advancedStudyKeys.length && new Set(enabled).size === enabled.length
+    && enabled.every((study) => advancedStudyKeys.includes(study)) && validCdcSettings(settings);
+}
+
+export function validChartPreferences(value: unknown): value is ChartPreferences {
+  if (!value || typeof value !== 'object') return false;
+  const { style, scale, grid, inverted } = value as ChartPreferences;
+  return ['candles', 'bars', 'line', 'area'].includes(style) && ['normal', 'log', 'percent'].includes(scale)
+    && typeof grid === 'boolean' && typeof inverted === 'boolean';
+}
+
+function validLayoutChart(value: unknown, allowForex: boolean): value is LayoutChart {
+  if (!value || typeof value !== 'object') return false;
+  const { symbol: pair, interval } = value as LayoutChart;
+  if (typeof pair !== 'string' || !isInterval(interval)) return false;
+  return symbol.test(pair) || (allowForex && (interval === '1d' || interval === '1y') && Boolean(forexMarket(pair)));
+}
+
 export function validOperation(op: unknown): op is Operation {
   if (!op || typeof op !== 'object') return false;
   const { id, key, value } = op as Partial<Operation>;
   if (typeof id !== 'string' || !uuid.test(id) || typeof key !== 'string' || key.length > 112) return false;
+  if (key === 'watchlist:config') {
+    if (value === null) return true;
+    if (!value || !isWatchlistOrder(value) || !Array.isArray(value.bigcap) || !Array.isArray(value.fast)) return false;
+    const pairs = [...value.bigcap, ...value.fast];
+    return pairs.length <= 200 && new Set(pairs).size === pairs.length
+      && pairs.every((pair) => typeof pair === 'string' && symbol.test(pair));
+  }
   const [type, pair, period, drawingId, extra] = key.split(':');
+  if (type === 'layout') {
+    if (!pair || !uuid.test(pair) || period !== undefined) return false;
+    if (value === null) return true;
+    return Boolean(value && isSavedLayout(value) && value.layoutId === pair
+      && typeof value.name === 'string' && value.name.trim().length > 0 && value.name.length <= 64
+      && validLayoutChart(value, true) && (value.second === undefined || validLayoutChart(value.second, false))
+      && validChartPreferences(value.chart) && validStudySetup(value.studies) && typeof value.volume === 'boolean');
+  }
+  if (type === 'study-preset') {
+    if (!pair || !uuid.test(pair) || period !== undefined) return false;
+    if (value === null) return true;
+    return Boolean(value && isStudyPreset(value) && value.presetId === pair
+      && typeof value.name === 'string' && value.name.trim().length > 0 && value.name.length <= 64
+      && validStudySetup(value));
+  }
   if (!pair || (!symbol.test(pair) && !forexMarket(pair))) return false;
   if (type === 'favorite') return !period && key === `favorite:${pair}` && (value === true || value === null);
   if (type === 'alert') {
@@ -51,6 +162,20 @@ export function validOperation(op: unknown): op is Operation {
       && Number.isFinite(value.price) && value.price > 0 && value.price <= 1e12
       && (value.firedAt === undefined || (Number.isSafeInteger(value.firedAt)
         && value.firedAt > 0 && value.firedAt < 32_503_680_000_000)));
+  }
+  if (type === 'drawing-style') {
+    if (!isInterval(period) || !drawingId || !uuid.test(drawingId) || extra !== undefined) return false;
+    if (value === null) return true;
+    if (!value || !isDrawingStyle(value) || value.drawingId !== drawingId) return false;
+    const { name, color, width, pattern, locked, hidden, levels, shared } = value;
+    return (name === undefined || (typeof name === 'string' && name.length <= 64))
+      && (color === undefined || (typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color)))
+      && (width === undefined || (Number.isInteger(width) && width >= 1 && width <= 4))
+      && (pattern === undefined || pattern === 'solid' || pattern === 'dash' || pattern === 'dot')
+      && (locked === undefined || typeof locked === 'boolean')
+      && (hidden === undefined || typeof hidden === 'boolean')
+      && (shared === undefined || typeof shared === 'boolean')
+      && (levels === undefined || validFibLevels(levels));
   }
   if ((type !== 'drawing' && type !== 'drawing-v2') || !isInterval(period) || !drawingId || !uuid.test(drawingId)
       || extra !== undefined) return false;

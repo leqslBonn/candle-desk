@@ -94,6 +94,8 @@
 
         <div class="workspace-actions" aria-label="การวิเคราะห์กราฟ">
           <button id="chart-options" type="button" aria-haspopup="dialog">ตั้งค่ากราฟ</button>
+          <button id="layouts-open" type="button" aria-haspopup="dialog">Layout</button>
+          <button id="second-toggle" type="button" aria-pressed="false" aria-controls="second-panel">กราฟที่สอง</button>
           <button id="chart-menu-open" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="chart-menu">เมนูกราฟ</button>
           <button id="study-options" type="button" aria-haspopup="dialog">อินดิเคเตอร์</button>
           <button id="pine-open" type="button" aria-haspopup="dialog">สคริปต์กราฟ</button>
@@ -104,7 +106,9 @@
         <div class="replay-controls" id="replay-controls" hidden>
           <span id="replay-status" role="status"></span>
           <button id="replay-play" type="button" disabled>เล่น</button>
+          <button id="replay-previous" type="button" disabled>แท่งก่อนหน้า</button>
           <button id="replay-step" type="button" disabled>แท่งถัดไป</button>
+          <button id="replay-restart" type="button" disabled>เริ่มใหม่จากจุดเดิม</button>
           <label>ความเร็ว
             <select id="replay-speed" aria-label="ความเร็ว Replay">
               <option value="1000">1×</option><option value="500">2×</option><option value="250">4×</option>
@@ -128,6 +132,7 @@
             <button type="button" data-draw="measure" aria-label="วัดราคาและเวลา"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m3 13 10-10 4 4L7 17zm3-3 2 2m1-5 2 2m1-5 2 2"/></svg></button>
           </div>
           <div class="drawing-group drawing-edits">
+            <button type="button" id="drawing-panel-open" aria-label="จัดการเส้น" aria-haspopup="dialog" title="จัดการเส้น"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m3 7 7-4 7 4-7 4-7-4zm0 4 7 4 7-4M3 15l7 4 7-4"/></svg></button>
             <button type="button" id="draw-magnet" aria-label="Magnet จับ OHLC" aria-pressed="false" title="Magnet · จับราคาเปิด สูงสุด ต่ำสุด และปิดเมื่ออยู่ใกล้แท่ง"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 14V8a6 6 0 0 1 12 0v6h-4V8a2 2 0 0 0-4 0v6zm0-4h4m4 0h4"/></svg></button>
             <button type="button" id="draw-undo" aria-label="ย้อนกลับ" title="ย้อนกลับ (Ctrl+Z)"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 5 3 9l4 4M3 9h9a4 4 0 0 1 0 8"/></svg></button>
             <button type="button" id="draw-redo" aria-label="ทำซ้ำ" title="ทำซ้ำ (Ctrl+Shift+Z)"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m13 5 4 4-4 4m4-4H8a4 4 0 0 0 0 8"/></svg></button>
@@ -154,6 +159,7 @@
         <div id="advanced-legend" class="indicator-legend advanced-legend" hidden></div>
         <div id="pine-legend" class="indicator-legend advanced-legend" hidden></div>
         <div id="compare-status" class="compare-status" hidden role="status"></div>
+        <div id="chart-panes-grid" class="chart-panes-grid">
         <div class="chart-stage">
           <div class="chart-brand" aria-hidden="true">
             <svg viewBox="0 0 36 36"><use href="#candle-desk-mark"/></svg>
@@ -165,6 +171,16 @@
             <span id="older-status" role="status"></span>
             <button id="older-retry" type="button" hidden>ลองใหม่</button>
           </div>
+        </div>
+        <section id="second-panel" class="second-panel" aria-label="ตั้งค่ากราฟที่สอง" hidden>
+          <form id="second-chart-form" class="second-chart-controls">
+            <label>คู่ <input id="second-symbol" type="text" placeholder="BTCUSDT" autocomplete="off" required></label>
+            <label>ช่วงเวลา <select id="second-interval"></select></label>
+            <button type="submit">ใช้</button>
+          </form>
+          <p class="second-quote" id="second-quote" aria-live="off"></p>
+          <div class="second-chart" id="second-chart" role="region" aria-label="กราฟที่สอง"></div>
+        </section>
         </div>
         </div>
         </div>
@@ -215,7 +231,10 @@
             <span id="market-feedback" role="status">กำลังโหลดรายการจาก Binance…</span>
             <button class="retry" id="markets-retry" type="button" hidden>โหลดรายการใหม่</button>
           </div>
-          <div class="market-source-switch"><button id="markets-forex" type="button" aria-haspopup="dialog">ตลาด Forex</button></div>
+          <div class="market-source-switch">
+            <button id="watchlist-edit" type="button" aria-haspopup="dialog">จัดรายการ</button>
+            <button id="markets-forex" type="button" aria-haspopup="dialog">ตลาด Forex</button>
+          </div>
         </aside>
       </div>
     </main>
@@ -244,6 +263,58 @@
         <p id="interval-empty" class="desk-hint" role="status" hidden>ไม่พบช่วงเวลานี้สำหรับตลาดที่เลือก</p>
       </form>
     </dialog>
+    <dialog class="desk-dialog" id="layouts-dialog" aria-labelledby="layouts-title">
+      <header><h2 id="layouts-title">Layout</h2><form method="dialog"><button type="submit" aria-label="ปิด Layout">ปิด</button></form></header>
+      <div class="desk-form">
+        <label>Layout ที่บันทึก <select id="layout-select"></select></label>
+        <div class="drawing-panel-actions">
+          <button id="layout-apply" type="button">เปิด Layout</button>
+          <button id="layout-remove" type="button">ลบ Layout</button>
+        </div>
+        <form id="layout-form" class="study-preset-form">
+          <label>บันทึกกราฟปัจจุบัน <input id="layout-name" type="text" maxlength="64" placeholder="ชื่อ Layout" required></label>
+          <button type="submit">บันทึก Layout</button>
+        </form>
+        <span id="layout-status" class="desk-hint" role="status"></span>
+      </div>
+    </dialog>
+    <dialog class="desk-dialog" id="watchlist-editor" aria-labelledby="watchlist-editor-title">
+      <header><h2 id="watchlist-editor-title">จัดรายการเหรียญ</h2><form method="dialog"><button type="submit" aria-label="ปิดจัดรายการเหรียญ">ปิด</button></form></header>
+      <div class="desk-form">
+        <label>เลือกคู่ <select id="watchlist-editor-pair"></select></label>
+        <div class="drawing-panel-actions">
+          <button id="watchlist-up" type="button">เลื่อนขึ้น</button>
+          <button id="watchlist-down" type="button">เลื่อนลง</button>
+          <button id="watchlist-move" type="button">ย้ายกลุ่ม</button>
+        </div>
+        <span id="watchlist-editor-status" class="desk-hint" role="status"></span>
+      </div>
+    </dialog>
+    <dialog class="desk-dialog" id="drawing-panel" aria-labelledby="drawing-panel-title">
+      <header><h2 id="drawing-panel-title">จัดการเส้น</h2><form method="dialog"><button type="submit" aria-label="ปิดจัดการเส้น">ปิด</button></form></header>
+      <div class="desk-form">
+        <label>เส้นในคู่และช่วงเวลานี้ <select id="drawing-select"></select></label>
+        <span class="desk-hint" id="drawing-panel-empty" hidden>วาดเส้นบนกราฟก่อน แล้วเลือกเส้นจากรายการนี้</span>
+      </div>
+      <form class="desk-form drawing-style-form" id="drawing-style-form" hidden>
+        <label>ชื่อเส้น <input id="drawing-name" type="text" maxlength="64" autocomplete="off"></label>
+        <label>สี <input id="drawing-color" type="color"></label>
+        <label>ความหนา <select id="drawing-width"><option value="">ตามเครื่องมือ</option><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
+        <label>ลายเส้น <select id="drawing-pattern"><option value="">ตามเครื่องมือ</option><option value="solid">ทึบ</option><option value="dash">ประ</option><option value="dot">จุด</option></select></label>
+        <fieldset id="drawing-level-fields" hidden>
+          <legend>ระดับ Fibonacci</legend>
+          <label class="drawing-level-input">ระดับ <input id="drawing-levels" type="text" autocomplete="off" placeholder="0, 0.5, 61.8%, 1"></label>
+          <button id="drawing-level-default" type="button">ใช้ระดับมาตรฐาน</button>
+        </fieldset>
+        <div class="drawing-panel-actions">
+          <button id="drawing-lock" type="button" aria-pressed="false">ล็อกตำแหน่ง</button>
+          <button id="drawing-hide" type="button" aria-pressed="false">ซ่อนเส้น</button>
+          <button id="drawing-share" type="button" aria-pressed="false">แสดงข้าม Timeframe</button>
+          <button type="submit">บันทึกรูปแบบ</button>
+        </div>
+        <span class="desk-hint" id="drawing-form-status" role="status"></span>
+      </form>
+    </dialog>
     <dialog class="desk-dialog" id="chart-options-dialog" aria-labelledby="chart-options-title">
       <header><h2 id="chart-options-title">ตั้งค่ากราฟ</h2><form method="dialog"><button aria-label="ปิดการตั้งค่ากราฟ">ปิด</button></form></header>
       <div class="desk-form">
@@ -268,6 +339,8 @@
     <dialog class="desk-dialog" id="study-dialog" aria-labelledby="study-title">
       <header><h2 id="study-title">อินดิเคเตอร์</h2><form method="dialog"><button aria-label="ปิดอินดิเคเตอร์">ปิด</button></form></header>
       <div class="desk-form">
+        <label>ค้นหา <input id="study-search" type="search" placeholder="EMA, RSI, CDC…" autocomplete="off"></label>
+        <span id="study-search-empty" class="desk-hint" role="status" hidden>ไม่พบอินดิเคเตอร์ที่ค้นหา</span>
         <label class="desk-check"><input id="study-ema" type="checkbox"> EMA 20/50</label>
         <label class="desk-check"><input id="study-rsi" type="checkbox"> RSI 14</label>
         <label class="desk-check"><input id="study-sma" type="checkbox"> SMA 20/50/200</label>
@@ -284,6 +357,19 @@
           <span id="cdc-error" role="status"></span>
         </div>
       </div>
+      <section class="desk-form study-preset-panel" aria-labelledby="study-preset-title">
+        <h3 id="study-preset-title">ชุดอินดิเคเตอร์</h3>
+        <label>ชุดที่บันทึก <select id="study-preset-select"></select></label>
+        <div class="drawing-panel-actions">
+          <button id="study-preset-apply" type="button">ใช้ชุดนี้</button>
+          <button id="study-preset-delete" type="button">ลบชุด</button>
+        </div>
+        <form id="study-preset-form" class="study-preset-form">
+          <label>บันทึกค่าปัจจุบัน <input id="study-preset-name" type="text" maxlength="64" placeholder="ตั้งชื่อชุด" required></label>
+          <button type="submit">บันทึกชุด</button>
+        </form>
+        <span id="study-preset-status" class="desk-hint" role="status"></span>
+      </section>
     </dialog>
     <dialog class="desk-dialog" id="alerts-dialog" aria-labelledby="alerts-title">
       <header><h2 id="alerts-title">แจ้งเตือนราคา</h2><form method="dialog"><button aria-label="ปิดแจ้งเตือนราคา">ปิด</button></form></header>

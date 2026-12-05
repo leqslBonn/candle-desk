@@ -13,22 +13,25 @@ export function bindReplay(chart: IChartApi, live: () => readonly Candle[], call
   const status = document.getElementById('replay-status')!;
   const play = document.querySelector<HTMLButtonElement>('#replay-play')!;
   const step = document.querySelector<HTMLButtonElement>('#replay-step')!;
+  const previous = document.querySelector<HTMLButtonElement>('#replay-previous')!;
+  const restart = document.querySelector<HTMLButtonElement>('#replay-restart')!;
   const speed = document.querySelector<HTMLSelectElement>('#replay-speed')!;
   const stop = document.querySelector<HTMLButtonElement>('#replay-stop')!;
   let mode: 'live' | 'pick' | 'replay' = 'live';
-  let time: number | undefined;
+  let cursor = -1;
+  let start = -1;
   let saved: Candle[] = [];
   let timer: ReturnType<typeof setInterval> | undefined;
 
-  function nextIndex() { return saved.findIndex((row) => time !== undefined && row.time > time); }
   function paint() {
-    const complete = mode === 'replay' && nextIndex() < 0;
+    const complete = mode === 'replay' && cursor >= saved.length - 1;
     controls.hidden = mode === 'live';
     toggle.setAttribute('aria-pressed', String(mode !== 'live'));
     play.disabled = step.disabled = mode !== 'replay' || complete;
+    previous.disabled = restart.disabled = mode !== 'replay' || cursor <= start;
     play.textContent = timer === undefined ? 'เล่น' : 'หยุดชั่วคราว';
     status.textContent = mode === 'pick' ? 'เลือกแท่งที่จะเริ่มเล่น'
-      : complete ? 'ถึงแท่งสุดท้ายแล้ว' : 'กำลังดูข้อมูลย้อนหลัง';
+      : complete ? 'ถึงแท่งสุดท้ายแล้ว' : `เล่นย้อนหลัง · แท่งที่ ${cursor - start + 1}`;
   }
   function pause() {
     clearInterval(timer);
@@ -36,22 +39,28 @@ export function bindReplay(chart: IChartApi, live: () => readonly Candle[], call
     paint();
   }
   function advance() {
-    const next = saved[nextIndex()];
+    const next = saved[cursor + 1];
     if (!next) { pause(); return; }
-    time = next.time;
+    cursor++;
     callbacks.step(next);
-    if (nextIndex() < 0) pause();
+    if (cursor >= saved.length - 1) pause();
     else paint();
   }
   function startTimer() {
     timer = setInterval(advance, Number(speed.value));
     paint();
   }
+  function rewind(to: number) {
+    if (mode !== 'replay' || to < start || to >= cursor) return;
+    cursor = to;
+    pause();
+    callbacks.render(saved.slice(0, cursor + 1));
+  }
   function exit(restore = true) {
     const wasReplay = mode === 'replay';
     mode = 'live';
     saved = [];
-    time = undefined;
+    cursor = start = -1;
     callbacks.selection(false);
     pause();
     if (wasReplay && restore) callbacks.resume();
@@ -65,7 +74,7 @@ export function bindReplay(chart: IChartApi, live: () => readonly Candle[], call
       return;
     }
     saved = callbacks.lastIsOpen?.() === false ? [...rows] : rows.slice(0, -1);
-    time = selected;
+    cursor = start = index;
     mode = 'replay';
     callbacks.selection(false);
     callbacks.render(saved.slice(0, index + 1));
@@ -79,6 +88,8 @@ export function bindReplay(chart: IChartApi, live: () => readonly Candle[], call
     paint();
   });
   stop.addEventListener('click', () => exit());
+  previous.addEventListener('click', () => rewind(cursor - 1));
+  restart.addEventListener('click', () => rewind(start));
   step.addEventListener('click', () => { pause(); advance(); });
   play.addEventListener('click', () => { if (timer === undefined) startTimer(); else pause(); });
   speed.addEventListener('change', () => { if (timer !== undefined) { pause(); startTimer(); } });

@@ -32,15 +32,15 @@
       <div class="roadmap-overview">
         <section class="roadmap-summary" aria-labelledby="roadmap-progress-label">
           <h2 id="roadmap-progress-label">ความคืบหน้าตามแผน</h2>
-          <p class="roadmap-count"><strong id="roadmap-done">1</strong><span> / <span id="roadmap-total">7</span> ช่วงเสร็จ</span></p>
+          <p class="roadmap-count"><strong id="roadmap-done">2</strong><span> / <span id="roadmap-total">7</span> ช่วงเสร็จ</span></p>
           <div id="roadmap-meter" class="roadmap-meter" aria-hidden="true"></div>
           <p class="roadmap-muted">แต่ละช่วงใช้เวลาต่างกัน ตัวเลขนี้นับจำนวนช่วงที่ผ่านเกณฑ์</p>
         </section>
         <section class="roadmap-now" aria-labelledby="now-title">
-          <p class="roadmap-now-label"><span class="roadmap-dot"></span> กำลังทำ · ช่วง 2</p>
-          <h2 id="now-title">หน้ากราฟและการควบคุม</h2>
-          <p>ส่งปุ่มเปลี่ยนคู่ข้างชื่อเหรียญและคีย์ลัด <kbd>/</kbd> แล้ว</p>
-          <p class="roadmap-muted">ถัดไปคือคีย์ลัด Timeframe และเมนูคลิกขวาบนกราฟ</p>
+          <p class="roadmap-now-label"><span class="roadmap-dot"></span> กำลังทำ · ช่วง 3</p>
+          <h2 id="now-title">เครื่องมือตีกราฟ</h2>
+          <p>เปิด Magnet เพื่อจับราคาเปิด สูงสุด ต่ำสุด และปิดตอนวางหรือแก้จุดบนเส้นได้แล้ว</p>
+          <p class="roadmap-muted">ถัดไปคือเครื่องมือจัดการเส้น เช่น ล็อก ซ่อน และตั้งรูปแบบเส้น</p>
           <a href="/?symbol=BTCUSDT&amp;interval=1h">ลองบนกราฟ BTC/USDT</a>
         </section>
       </div>
@@ -59,19 +59,20 @@
               </div>
             </details>
           </li>
-          <li data-status="active">
-            <details open>
-              <summary><span class="phase-number" aria-hidden="true"></span><span class="phase-name">หน้ากราฟและการควบคุม<small>ประมาณ 3–5 วันทำงาน</small></span><span class="phase-status">กำลังทำ</span><span class="phase-caret" aria-hidden="true"></span></summary>
+          <li data-status="done">
+            <details>
+              <summary><span class="phase-number" aria-hidden="true"></span><span class="phase-name">หน้ากราฟและการควบคุม<small>คีย์ลัด เมนูกราฟ และการควบคุมมุมมอง</small></span><span class="phase-status">เสร็จ</span><span class="phase-caret" aria-hidden="true"></span></summary>
               <div class="phase-detail">
-                <p><strong>เสร็จแล้ว</strong> ปุ่มเปลี่ยนคู่ข้างชื่อเหรียญ กด <kbd>/</kbd> เพื่อค้นหา และ <kbd>Enter</kbd> เพื่อเปิดคู่ที่ตรงหรือผลเดียว ค้นหาได้ทั้งสองกลุ่ม</p>
-                <p><strong>เกณฑ์ผ่าน</strong> สลับคู่และ Timeframe จากกราฟได้ด้วยคีย์บอร์ด คลิกขวาเพื่อเข้าคำสั่งหลัก และซูมหรือคืนสเกลได้โดยรักษาจุดที่กำลังดู</p>
+                <p><strong>เสร็จแล้ว</strong> กด <kbd>/</kbd> เพื่อค้นหาคู่ และ <kbd>I</kbd> เพื่อเลือก Timeframe หรือพิมพ์ตัวเลขได้เลยเมื่อโฟกัสอยู่ที่กราฟ</p>
+                <p><strong>ทดสอบแล้ว</strong> คลิกขวาหรือกด <kbd>Shift+F10</kbd> บนกราฟเพื่อซูมตรงจุด คืนสเกลโดยคงช่วงเวลา และสลับเส้นตาราง มือถือใช้ปุ่มเมนูกราฟ</p>
               </div>
             </details>
           </li>
-          <li data-status="planned">
-            <details>
-              <summary><span class="phase-number" aria-hidden="true"></span><span class="phase-name">เครื่องมือตีกราฟ<small>ประมาณ 5–8 วันทำงาน</small></span><span class="phase-status">วางแผนแล้ว</span><span class="phase-caret" aria-hidden="true"></span></summary>
+          <li data-status="active">
+            <details open>
+              <summary><span class="phase-number" aria-hidden="true"></span><span class="phase-name">เครื่องมือตีกราฟ<small>ประมาณ 5–8 วันทำงานสำหรับช่วงนี้</small></span><span class="phase-status">กำลังทำ</span><span class="phase-caret" aria-hidden="true"></span></summary>
               <div class="phase-detail">
+                <p><strong>เสร็จรอบนี้</strong> Magnet จับจุดใกล้ราคา OHLC ตอนวางเส้นและลากจุดแก้ไข เปิด–ปิดจากแถบเครื่องมือได้</p>
                 <p><strong>มีแล้ว</strong> เส้นแนวนอน เส้นแนวโน้ม Fibonacci ช่องแนวโน้ม และเครื่องมือวัด พร้อมแก้จุด ลบ และ Undo/Redo</p>
                 <p><strong>เกณฑ์ผ่าน</strong> จับ OHLC ด้วย Magnet ตั้งสีและความหนา ปรับระดับ Fibonacci และล็อกหรือซ่อนเส้นจากแผงจัดการได้</p>
               </div>

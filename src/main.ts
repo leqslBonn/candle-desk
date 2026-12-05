@@ -23,6 +23,7 @@ import { ecbReferenceUrl, forexMarket, isForex, pairName } from './fx-markets';
 import { bindPineChart } from './pine-chart';
 import { chartAppearance, chartColors } from './chart-theme';
 import { bindTheme } from './theme-preference';
+import { bindChartMenu, bindIntervalPicker } from './chart-controls';
 import './style.css';
 
 function element<T extends HTMLElement = HTMLElement>(id: string) {
@@ -117,6 +118,8 @@ const olderStatus = element('older-status');
 const olderRetry = element<HTMLButtonElement>('older-retry');
 const intervalGroup = element('intervals');
 const rangeStatus = element('range-status');
+const allIntervals = Object.keys(intervals).filter(isInterval);
+const forexIntervals: readonly Interval[] = ['1d', '1y'];
 const initialParams = new URLSearchParams(location.search);
 const initialInterval = initialParams.get('interval');
 let desiredSymbol = initialParams.get('symbol')?.trim().toUpperCase();
@@ -226,13 +229,17 @@ function volumePoint(candle: Candle) {
   };
 }
 
+function resetPriceScale() {
+  chart.priceScale('right').applyOptions({ autoScale: true });
+}
+
 function showRecentRange() {
   rangeStatus.hidden = true;
   const end = history.size - 1;
   if (end < 1) return;
   const visibleBars = Math.min(90, Math.max(26, Math.floor(chartElement.clientWidth / 12)));
   chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, end - visibleBars + 1), to: end + 5 });
-  chart.priceScale('right').applyOptions({ autoScale: true });
+  resetPriceScale();
 }
 
 const statuses: Record<FeedStatus, string> = {
@@ -354,6 +361,16 @@ function updateChartLink() {
   window.history.replaceState(null, '', url);
 }
 
+function availableIntervals() {
+  return isForex(currentMarket) ? forexIntervals : allIntervals;
+}
+
+function changeInterval(interval: Interval) {
+  if (currentInterval === interval || !availableIntervals().includes(interval)) return;
+  desiredSymbol = undefined;
+  selectMarket(currentMarket, interval);
+}
+
 function selectMarket(market: Market, interval: Interval) {
   replay.exit(false);
   rangeRequest++;
@@ -392,7 +409,7 @@ function selectMarket(market: Market, interval: Interval) {
   updateVolumeView();
   for (const button of intervalGroup.querySelectorAll<HTMLButtonElement>('button')) {
     button.setAttribute('aria-pressed', String(button.dataset.interval === interval));
-    button.disabled = forex && button.dataset.interval !== '1d' && button.dataset.interval !== '1y';
+    button.disabled = forex && !forexIntervals.includes(button.dataset.interval as Interval);
   }
   extraInterval.disabled = forex;
   extraInterval.value = quickIntervals.includes(interval) ? '' : interval;
@@ -455,26 +472,23 @@ window.addEventListener('offline', () => activeFeed().reconnect());
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') activeFeed().resume();
 });
+bindChartMenu(chartElement, chart.timeScale(), { hasBars: () => visibleBars.length > 0, resetPriceScale });
+bindIntervalPicker(chartElement, () => ({ interval: currentInterval, available: availableIntervals() }), changeInterval);
 for (const interval of quickIntervals) {
   const button = document.createElement('button');
   button.type = 'button';
   button.dataset.interval = interval;
   button.textContent = interval;
   button.setAttribute('aria-label', intervals[interval].label);
-  button.addEventListener('click', () => {
-    if (interval === currentInterval) return;
-    desiredSymbol = undefined;
-    selectMarket(currentMarket, interval);
-  });
+  button.addEventListener('click', () => changeInterval(interval));
   intervalGroup.append(button);
 }
-for (const period of Object.keys(intervals).filter(isInterval)) {
+for (const period of allIntervals) {
   if (!quickIntervals.includes(period)) extraInterval.add(new Option(intervals[period].label, period));
 }
 extraInterval.addEventListener('change', () => {
   if (!isInterval(extraInterval.value) || extraInterval.value === currentInterval) return;
-  desiredSymbol = undefined;
-  selectMarket(currentMarket, extraInterval.value);
+  changeInterval(extraInterval.value);
   element<HTMLDialogElement>('chart-options-dialog').close();
 });
 element('range-tools').addEventListener('click', async (event) => {

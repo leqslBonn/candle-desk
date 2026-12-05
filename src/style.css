@@ -160,6 +160,9 @@ h2 { font-size: 1rem; font-weight: 650; margin: 0; }
 }
 .intervals button:hover { color: var(--text); background: var(--hover); }
 .intervals button[aria-pressed="true"] { color: var(--gold); background: var(--gold-bg); border-color: var(--gold-border); }
+.interval-open { min-height: 36px; padding: 0 8px; border: 1px solid var(--rule); border-radius: 6px; background: var(--control); color: var(--text); font-size: .875rem; }
+.interval-open:hover { background: var(--hover); border-color: var(--border-strong); }
+.interval-open kbd, .chart-menu kbd { margin-inline-start: 3px; border: 1px solid var(--rule); border-radius: 4px; padding: 0 4px; font: inherit; color: var(--muted); }
 .chart-actions { gap: 6px; flex-wrap: wrap; }
 .chart-actions button {
   display: inline-flex;
@@ -214,6 +217,14 @@ h2 { font-size: 1rem; font-weight: 650; margin: 0; }
 .legend dd { margin: 0; color: var(--text); }
 .chart-stage { height: clamp(340px, calc(100dvh - 355px), 770px); position: relative; }
 #chart { position: absolute; inset: 0; }
+#chart:focus-visible { outline-offset: -2px; }
+.chart-menu { position: fixed; z-index: 10; display: grid; gap: 2px; width: min(218px, calc(100vw - 16px)); max-height: calc(100dvh - 16px); overflow-y: auto; padding: 5px; border: 1px solid var(--border-strong); border-radius: 9px; background: var(--panel); box-shadow: 0 8px 28px var(--backdrop); color: var(--text); }
+.chart-menu button { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 36px; padding: 5px 8px; border: 0; border-radius: 5px; background: transparent; color: inherit; text-align: start; font-size: .875rem; }
+.chart-menu button:not(:disabled):hover, .chart-menu button:focus-visible { background: var(--selected); outline-offset: -1px; }
+.chart-menu button:disabled { color: var(--muted); opacity: .55; cursor: default; }
+.chart-menu [role="menuitemcheckbox"]::after { content: ''; width: 12px; height: 12px; border: 1px solid var(--border-strong); border-radius: 3px; }
+.chart-menu [aria-checked="true"]::after { background: var(--active); border-color: var(--active); }
+.chart-menu [role="separator"] { border-top: 1px solid var(--rule); margin: 3px 4px; }
 .chart-brand { position: absolute; z-index: 1; left: 10px; bottom: 34px; display: flex; align-items: center; gap: 5px; pointer-events: none; color: var(--muted); --mark-detail: var(--chart-bg); padding: 3px 5px; border-radius: 5px; background: var(--chart-bg); font-size: .8125rem; font-weight: 650; }
 .chart-brand svg { width: 18px; height: 18px; }
 .chart-empty { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; color: var(--muted); padding-inline: 15px; pointer-events: none; }
@@ -263,6 +274,13 @@ h2 { font-size: 1rem; font-weight: 650; margin: 0; }
 .desk-dialog header { border-bottom: 1px solid var(--rule); }
 .desk-dialog footer { border-top: 1px solid var(--rule); justify-content: flex-start; }
 .desk-dialog p { margin: 10px 15px; }
+.interval-search-form { display: grid; gap: 7px; padding: 12px 15px 15px; }
+.interval-search-form label { color: var(--muted); font-size: .875rem; }
+.interval-search-form input { width: 100%; font: inherit; min-height: 42px; padding: 6px 9px; color: var(--text); background: var(--input); border: 1px solid var(--border-strong); border-radius: 6px; }
+.interval-results { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+.interval-results button { text-align: start; }
+.interval-results [aria-current="true"] { background: var(--selected); border-color: var(--border-strong); }
+.interval-search-form .desk-hint { margin: 0; }
 .desk-hint { color: var(--muted); font-size: .875rem; }
 .desk-hint:empty { display: none; }
 .desk-form { display: grid; gap: 8px; padding: 12px 15px; }
@@ -427,6 +445,7 @@ body[data-market-source="ecb"] .legend #close { color: var(--gold); }
   .chart-stage { height: clamp(290px, calc(100dvh - 342px), 600px); }
   .chart-title { width: 100%; }
   .intervals button { min-height: 42px; }
+  .interval-open, .chart-menu button { min-height: 42px; }
   .chart-actions button { min-height: 42px; }
   .drawing-toolbar { padding-inline: 8px; }
   .drawing-toolbar button { height: 42px; min-width: 38px; }

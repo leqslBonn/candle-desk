@@ -12,6 +12,8 @@ const names: Record<DrawingKind, string> = {
 type Mode = DrawingKind | 'cursor';
 type Edit = { before?: Drawing; after?: Drawing };
 interface Drag { pointer: number; start: PlotPoint; original: Drawing; handle: number; draft: Drawing }
+const magnetKey = 'candle-desk.draw-magnet.v1';
+const magnetRadius = 14;
 
 export function bindDrawingTools(chart: IChartApi, series: ISeriesApi<'Candlestick'>, plot: HTMLElement, state: DeskState) {
   const timeScale = chart.timeScale();
@@ -22,6 +24,9 @@ export function bindDrawingTools(chart: IChartApi, series: ISeriesApi<'Candlesti
   const redoButton = document.querySelector<HTMLButtonElement>('#draw-redo')!;
   const deleteButton = document.querySelector<HTMLButtonElement>('#draw-delete')!;
   const cancelButton = document.querySelector<HTMLButtonElement>('#draw-cancel')!;
+  const magnetButton = document.querySelector<HTMLButtonElement>('#draw-magnet')!;
+  let magnet = false;
+  try { magnet = localStorage.getItem(magnetKey) === 'true'; } catch { /* Optional browser preference. */ }
   let mode: Mode = 'cursor';
   let draft: Anchor[] = [];
   let hover: Anchor | undefined;
@@ -75,19 +80,33 @@ export function bindDrawingTools(chart: IChartApi, series: ISeriesApi<'Candlesti
     return points;
   }
 
-  function anchorAt(point: PlotPoint): Anchor | undefined {
+  function snapPrice(point: PlotPoint, candle: Candle, price: number) {
+    let best = magnetRadius;
+    for (const value of [candle.open, candle.high, candle.low, candle.close]) {
+      const y = series.priceToCoordinate(value);
+      if (y === null) continue;
+      const distance = Math.abs(point.y - y);
+      if (distance <= best) { price = value; best = distance; }
+    }
+    return price;
+  }
+
+  function anchorAt(point: PlotPoint, snap = false): Anchor | undefined {
     const logical = timeScale.coordinateToLogical(point.x);
     const price = series.coordinateToPrice(point.y);
     const oldest = bars[0];
     const newest = bars.at(-1);
-    if (logical === null || price === null || price <= 0 || !oldest || !newest) return;
+    if (logical === null || price === null || !oldest || !newest) return;
     const index = Math.round(logical);
+    const candle = bars[index];
     const base = index < 0 ? oldest.time : newest.time;
     const offset = index < 0 ? index : index - bars.length + 1;
-    const time = bars[index]?.time ?? (yearly
+    const time = candle?.time ?? (yearly
       ? Date.UTC(new Date(base * 1_000).getUTCFullYear() + offset, 0, 1) / 1_000
       : base + offset * step);
-    return time > 0 && (cutoff === undefined || time <= cutoff) ? { time, price } : undefined;
+    const anchoredPrice = magnet && snap && candle ? snapPrice(point, candle, price) : price;
+    return time > 0 && anchoredPrice > 0 && (cutoff === undefined || time <= cutoff)
+      ? { time, price: anchoredPrice } : undefined;
   }
 
   function shapeFor(kind: DrawingKind, anchors: Anchor[], points: PlotPoint[], size: { width: number; height: number }) {
@@ -167,6 +186,7 @@ export function bindDrawingTools(chart: IChartApi, series: ISeriesApi<'Candlesti
   series.attachPrimitive(primitive);
 
   function redraw() {
+    magnetButton.setAttribute('aria-pressed', String(magnet));
     for (const button of buttons) {
       button.setAttribute('aria-pressed', String(button.dataset.draw === mode));
       button.disabled = button.dataset.draw !== 'cursor' && (!bars.length || selectionLocked);
@@ -238,7 +258,7 @@ export function bindDrawingTools(chart: IChartApi, series: ISeriesApi<'Candlesti
 
   function place(point: PlotPoint) {
     if (mode === 'cursor') return;
-    const anchor = anchorAt(point);
+    const anchor = anchorAt(point, true);
     if (!anchor) return;
     const prior = draft.at(-1);
     if (prior && prior.time === anchor.time && prior.price === anchor.price) return;
@@ -260,7 +280,7 @@ export function bindDrawingTools(chart: IChartApi, series: ISeriesApi<'Candlesti
   });
   chart.subscribeCrosshairMove(({ point, paneIndex }) => {
     if (mode === 'cursor') return;
-    hover = point && (paneIndex === undefined || paneIndex === 0) ? anchorAt(point) : undefined;
+    hover = point && (paneIndex === undefined || paneIndex === 0) ? anchorAt(point, true) : undefined;
     requestUpdate();
   });
 
@@ -298,7 +318,7 @@ export function bindDrawingTools(chart: IChartApi, series: ISeriesApi<'Candlesti
     event.stopImmediatePropagation();
     if (distance(drag.start, current) < 3) return;
     const from = anchorAt(drag.start);
-    const to = anchorAt(current);
+    const to = anchorAt(current, drag.handle >= 0);
     if (!from || !to) return;
     const { kind, anchors } = drag.original;
     const timeDelta = kind === 'horizontal' ? 0 : to.time - from.time;
@@ -348,8 +368,14 @@ export function bindDrawingTools(chart: IChartApi, series: ISeriesApi<'Candlesti
   redoButton.addEventListener('click', () => historyStep(redo, undo, false));
   deleteButton.addEventListener('click', remove);
   cancelButton.addEventListener('click', () => switchMode('cursor'));
+  magnetButton.addEventListener('click', () => {
+    magnet = !magnet;
+    try { localStorage.setItem(magnetKey, String(magnet)); } catch { /* Keep the setting for this session. */ }
+    redraw();
+  });
   window.addEventListener('keydown', (event) => {
-    if (event.target instanceof Element && event.target.closest('input, textarea, [contenteditable]')) return;
+    if (event.defaultPrevented || (event.target instanceof Element
+      && event.target.closest('dialog, input, textarea, select, [contenteditable], [role="menu"]'))) return;
     if (event.key === 'Escape') {
       selected = undefined;
       switchMode('cursor');

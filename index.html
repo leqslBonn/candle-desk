@@ -78,6 +78,7 @@
           <div class="chart-title">
             <h2 id="chart-title">กราฟแท่งเทียน</h2>
             <div class="intervals" id="intervals" role="group" aria-label="ช่วงเวลาแท่งเทียน"></div>
+            <button class="interval-open" id="interval-open" type="button" aria-haspopup="dialog" aria-keyshortcuts="I" title="เลือก Timeframe (I)">ช่วงเวลา <kbd aria-hidden="true">I</kbd></button>
           </div>
           <div class="chart-actions">
             <button id="volume" type="button" aria-pressed="true">
@@ -93,6 +94,7 @@
 
         <div class="workspace-actions" aria-label="การวิเคราะห์กราฟ">
           <button id="chart-options" type="button" aria-haspopup="dialog">ตั้งค่ากราฟ</button>
+          <button id="chart-menu-open" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="chart-menu">เมนูกราฟ</button>
           <button id="study-options" type="button" aria-haspopup="dialog">อินดิเคเตอร์</button>
           <button id="pine-open" type="button" aria-haspopup="dialog">สคริปต์กราฟ</button>
           <button id="replay-toggle" type="button" aria-pressed="false">Bar Replay</button>
@@ -126,6 +128,7 @@
             <button type="button" data-draw="measure" aria-label="วัดราคาและเวลา"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m3 13 10-10 4 4L7 17zm3-3 2 2m1-5 2 2m1-5 2 2"/></svg></button>
           </div>
           <div class="drawing-group drawing-edits">
+            <button type="button" id="draw-magnet" aria-label="Magnet จับ OHLC" aria-pressed="false" title="Magnet · จับราคาเปิด สูงสุด ต่ำสุด และปิดเมื่ออยู่ใกล้แท่ง"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 14V8a6 6 0 0 1 12 0v6h-4V8a2 2 0 0 0-4 0v6zm0-4h4m4 0h4"/></svg></button>
             <button type="button" id="draw-undo" aria-label="ย้อนกลับ" title="ย้อนกลับ (Ctrl+Z)"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 5 3 9l4 4M3 9h9a4 4 0 0 1 0 8"/></svg></button>
             <button type="button" id="draw-redo" aria-label="ทำซ้ำ" title="ทำซ้ำ (Ctrl+Shift+Z)"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m13 5 4 4-4 4m4-4H8a4 4 0 0 0 0 8"/></svg></button>
             <button type="button" id="draw-delete" aria-label="ลบเส้นที่เลือก" title="ลบเส้นที่เลือก"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 5h12M8 5V3h4v2M6 5l1 12h6l1-12m-5 3v6m2-6v6"/></svg></button>
@@ -156,7 +159,7 @@
             <svg viewBox="0 0 36 36"><use href="#candle-desk-mark"/></svg>
             <span>Candle Desk</span>
           </div>
-          <div id="chart" aria-label="กราฟราคา BTC/USDT รายชั่วโมงและปริมาณซื้อขาย"></div>
+          <div id="chart" tabindex="0" role="region" aria-keyshortcuts="Shift+F10" aria-label="กราฟราคา BTC/USDT รายชั่วโมงและปริมาณซื้อขาย"></div>
           <div class="chart-empty" id="empty">กำลังโหลดแท่งเทียนจาก Binance…</div>
           <div class="older-tools" id="older-tools" hidden>
             <span id="older-status" role="status"></span>
@@ -221,6 +224,25 @@
       <header><h2 id="forex-markets-title">ตลาด Forex</h2><form method="dialog"><button aria-label="ปิดตลาด Forex">ปิด</button></form></header>
       <p class="desk-hint">อัตราอ้างอิงรายวันและสิ้นปีจาก ECB</p>
       <div class="forex-pairs" id="forex-market-list"></div>
+    </dialog>
+    <div id="chart-menu" class="chart-menu" role="menu" aria-label="คำสั่งกราฟ" hidden>
+      <button type="button" role="menuitem" tabindex="-1" data-chart-command="zoom-in" data-needs-bars>ซูมเข้า</button>
+      <button type="button" role="menuitem" tabindex="-1" data-chart-command="zoom-out" data-needs-bars>ซูมออก</button>
+      <button type="button" role="menuitem" tabindex="-1" data-chart-command="autoscale" data-needs-bars>คืนสเกลราคา</button>
+      <button type="button" role="menuitem" tabindex="-1" data-chart-command="latest" data-needs-bars>ไปแท่งล่าสุด</button>
+      <div role="separator"></div>
+      <button type="button" role="menuitemcheckbox" tabindex="-1" aria-checked="true" data-chart-command="grid">แสดงเส้นตาราง</button>
+      <button type="button" role="menuitem" tabindex="-1" data-chart-command="interval">เลือก Timeframe <kbd aria-hidden="true">I</kbd></button>
+      <button type="button" role="menuitem" tabindex="-1" data-chart-command="settings">ตั้งค่ากราฟ</button>
+    </div>
+    <dialog class="desk-dialog interval-dialog" id="interval-dialog" aria-labelledby="interval-title">
+      <header><h2 id="interval-title">เลือก Timeframe</h2><form method="dialog"><button type="submit" aria-label="ปิดตัวเลือก Timeframe">ปิด</button></form></header>
+      <form class="interval-search-form" id="interval-search-form">
+        <label for="interval-search">ค้นหาช่วงเวลา</label>
+        <input id="interval-search" type="text" placeholder="เช่น 15m, 4h, 1D, 1W" autocomplete="off" autocapitalize="none" spellcheck="false">
+        <div class="interval-results" id="interval-results" role="group" aria-label="ช่วงเวลาที่เลือกได้"></div>
+        <p id="interval-empty" class="desk-hint" role="status" hidden>ไม่พบช่วงเวลานี้สำหรับตลาดที่เลือก</p>
+      </form>
     </dialog>
     <dialog class="desk-dialog" id="chart-options-dialog" aria-labelledby="chart-options-title">
       <header><h2 id="chart-options-title">ตั้งค่ากราฟ</h2><form method="dialog"><button aria-label="ปิดการตั้งค่ากราฟ">ปิด</button></form></header>

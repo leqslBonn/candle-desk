@@ -73,7 +73,9 @@ export default {
     if (request.method !== 'GET' && request.method !== 'HEAD') return new Response(null, { status: 405 });
     const asset = Object.hasOwn(assets, url.pathname) ? assets[url.pathname] : undefined;
     if (!asset) return new Response('Not found', { status: 404 });
-    return new Response(request.method === 'HEAD' ? null : asset.body, {
+    const body = request.method === 'HEAD' ? null
+      : asset.binary ? Uint8Array.from(atob(asset.body), (byte) => byte.charCodeAt(0)) : asset.body;
+    return new Response(body, {
       headers: {
         ...noStore,
         'Content-Type': asset.mime,

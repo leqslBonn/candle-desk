@@ -88,6 +88,9 @@ button { font: inherit; cursor: pointer; }
 .workspace.watchlist-collapsed { grid-template-columns: minmax(0, 1fr); }
 .topbar { background: var(--page); }
 .topbar-actions { display: flex; align-items: center; gap: 12px; }
+.app-install-link { display: inline-flex; align-items: center; gap: 5px; min-height: 38px; padding: 0 7px; border: 1px solid var(--rule); border-radius: 8px; color: var(--text); background: var(--control); font-size: .875rem; }
+.app-install-link:hover { border-color: var(--border-strong); background: var(--hover); }
+.app-install-link svg { flex: none; width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
 .theme-toggle { flex: none; display: grid; place-items: center; width: 42px; height: 42px; padding: 0; border: 1px solid var(--rule); border-radius: 8px; background: var(--control); color: var(--text); }
 .theme-toggle:hover { border-color: var(--border-strong); background: var(--hover); }
 .theme-toggle svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
@@ -479,6 +482,11 @@ body[data-market-source="ecb"] .legend #close { color: var(--gold); }
   .frame { width: calc(100% - 24px); }
   .topbar-inner { gap: 6px; }
   .topbar-actions, .wordmark { gap: 6px; }
+  .app-install-link span { display: none; }
   .connection { width: 100%; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; }
   .legend .legend-time { width: 100%; }
+}
+@media (max-width: 340px) {
+  .topbar .source { gap: 0; }
+  .topbar #source-name { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; white-space: nowrap; }
 }

@@ -8,6 +8,8 @@ const contentTypes = {
   '.css': 'text/css; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
   '.txt': 'text/plain; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
+  '.png': 'image/png',
 };
 
 async function collect(directory) {
@@ -18,8 +20,9 @@ async function collect(directory) {
     } else {
       const mime = contentTypes[path.extname(entry.name)];
       if (!mime) throw new Error(`Unsupported Worker asset: ${relative}`);
-      const body = await readFile(path.join('dist', relative), 'utf8');
-      staticFiles[relative === 'index.html' ? '/' : `/${relative}`] = { body, mime };
+      const binary = mime === 'image/png';
+      const body = (await readFile(path.join('dist', relative))).toString(binary ? 'base64' : 'utf8');
+      staticFiles[relative === 'index.html' ? '/' : `/${relative}`] = { body, mime, binary };
     }
   }
 }

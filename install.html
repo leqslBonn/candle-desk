@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#080808">
+    <meta name="description" content="เพิ่ม Candle Desk ลงหน้าจอหลักของ iPhone หรือ Android">
+    <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
+    <link rel="apple-touch-icon" href="/app-icon-180.png">
+    <title>ติดตั้ง Candle Desk</title>
+  </head>
+  <body class="install-page">
+    <header class="install-header">
+      <div class="install-frame">
+        <a class="install-brand" href="/"><img src="/app-icon-192.png" width="33" height="33" alt=""> Candle Desk</a>
+        <a href="/">กลับไปหน้ากราฟ</a>
+      </div>
+    </header>
+    <main class="install-frame">
+      <section class="install-hero" aria-labelledby="install-title">
+        <img class="install-icon" src="/app-icon-192.png" alt="" width="92" height="92">
+        <div>
+          <h1 id="install-title">ติดตั้ง Candle Desk</h1>
+          <p>เพิ่มไอคอนบนหน้าจอหลัก แล้วแตะเพื่อเปิดกราฟในหน้าต่างแบบแอป</p>
+          <button id="install-button" type="button" hidden>ติดตั้งแอป</button>
+          <p id="install-status" role="status" hidden></p>
+        </div>
+      </section>
+      <p class="install-browser-note">ถ้าเปิดลิงก์ในแชต ให้เปิดหน้านี้ใน Safari บน iPhone หรือ Chrome บน Android ก่อนติดตั้ง</p>
+      <div class="install-guides">
+        <section aria-labelledby="iphone-title">
+          <h2 id="iphone-title">iPhone · Safari</h2>
+          <ol>
+            <li>เปิดหน้านี้ใน <strong>Safari</strong></li>
+            <li>แตะ <strong>แชร์ (Share)</strong></li>
+            <li>เลือก <strong>เพิ่มไปยังหน้าจอโฮม (Add to Home Screen)</strong></li>
+            <li>เปิด <strong>เปิดเป็นเว็บแอป (Open as Web App)</strong> หากมีตัวเลือก แล้วแตะ <strong>เพิ่ม</strong></li>
+          </ol>
+        </section>
+        <section aria-labelledby="android-title">
+          <h2 id="android-title">Android · Chrome</h2>
+          <ol>
+            <li>เปิดหน้านี้ใน <strong>Chrome</strong></li>
+            <li>แตะ <strong>ติดตั้งแอป</strong> ถ้าปุ่มแสดงขึ้น หรือเปิดเมนู <strong>⋮</strong></li>
+            <li>เลือก <strong>ติดตั้งแอป</strong> หรือ <strong>เพิ่มลงในหน้าจอหลัก</strong> แล้วทำตามหน้าจอ</li>
+          </ol>
+        </section>
+      </div>
+      <p class="install-account">หากแอปขอให้ลงชื่อเข้าใช้ ให้ใช้บัญชี ChatGPT เดิมเพื่อเรียก Layout และเส้นที่ซิงก์ไว้</p>
+    </main>
+    <script type="module" src="/src/install.ts"></script>
+  </body>
+</html>

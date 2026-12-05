@@ -1,13 +1,14 @@
 import { AreaSeries, BarSeries, LineSeries, PriceScaleMode, type AutoscaleInfo, type IChartApi, type ISeriesApi } from 'lightweight-charts';
 import type { Candle } from './binance';
 import type { Market } from './markets';
+import { isForex, pairName } from './fx-markets';
+import { chartTheme } from './chart-theme';
 
 type Style = 'candles' | 'bars' | 'line' | 'area';
 const modes = { normal: PriceScaleMode.Normal, log: PriceScaleMode.Logarithmic, percent: PriceScaleMode.Percentage };
 type Scale = keyof typeof modes;
 const storageKey = 'candle-desk.chart-view.v1';
-const rise = '#61d1b0';
-const fall = '#f29993';
+const { up: rise, down: fall } = chartTheme;
 
 export function bindChartView(chart: IChartApi, primary: ISeriesApi<'Candlestick'>,
   color: (time: Candle['time']) => string | undefined,
@@ -18,10 +19,11 @@ export function bindChartView(chart: IChartApi, primary: ISeriesApi<'Candlestick
   const grid = document.querySelector<HTMLInputElement>('#chart-grid')!;
   const inverted = document.querySelector<HTMLInputElement>('#chart-invert')!;
   let style: Style = 'candles';
+  let cryptoStyle: Style = 'candles';
   let alternate: ISeriesApi<'Bar'> | ISeriesApi<'Line'> | ISeriesApi<'Area'> | undefined;
 
   function applyScale() {
-    chart.priceScale('right').applyOptions({
+    chart.priceScale('right', 0).applyOptions({
       mode: modes[scaleMenu.value as Scale] ?? PriceScaleMode.Normal, invertScale: inverted.checked,
     });
     chart.applyOptions({ grid: { vertLines: { visible: grid.checked }, horzLines: { visible: grid.checked } } });
@@ -30,7 +32,7 @@ export function bindChartView(chart: IChartApi, primary: ISeriesApi<'Candlestick
   function save() {
     try {
       localStorage.setItem(storageKey, JSON.stringify({
-        style, scale: scaleMenu.value, grid: grid.checked, inverted: inverted.checked,
+        style: cryptoStyle, scale: scaleMenu.value, grid: grid.checked, inverted: inverted.checked,
       }));
     } catch { /* Device-local preferences may be unavailable. */ }
   }
@@ -50,7 +52,7 @@ export function bindChartView(chart: IChartApi, primary: ISeriesApi<'Candlestick
     if (alternate?.seriesType() === 'Bar') (alternate as ISeriesApi<'Bar'>).setData(candles.map(barPoint));
     else (alternate as ISeriesApi<'Line' | 'Area'> | undefined)?.setData(candles.map(linePoint));
   }
-  function setMarket(market: Market) {
+  function setPriceFormat(market: Market) {
     const priceFormat = { type: 'price' as const, precision: market.digits, minMove: market.tick };
     primary.applyOptions({ priceFormat });
     alternate?.applyOptions({ priceFormat });
@@ -78,9 +80,16 @@ export function bindChartView(chart: IChartApi, primary: ISeriesApi<'Candlestick
       lineColor: '#79bdff', topColor: '#79bdff66', bottomColor: '#79bdff00', lineWidth: 2,
     });
     const state = current();
-    setMarket(state.market);
+    setPriceFormat(state.market);
     setData(state.candles);
-    save();
+  }
+  function setMarket(market: Market) {
+    const forex = isForex(market);
+    typeMenu.disabled = forex;
+    typeMenu.value = forex ? 'line' : cryptoStyle;
+    if (typeMenu.value !== style) setStyle(typeMenu.value as Style);
+    else setPriceFormat(market);
+    document.getElementById('export-csv')!.textContent = forex ? 'ดาวน์โหลดอัตราอ้างอิง CSV' : 'ดาวน์โหลด OHLCV CSV';
   }
   function download(blob: Blob, suffix: string) {
     const state = current();
@@ -91,28 +100,55 @@ export function bindChartView(chart: IChartApi, primary: ISeriesApi<'Candlestick
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 2_000);
   }
-  typeMenu.addEventListener('change', () => setStyle(typeMenu.value as Style));
+  typeMenu.addEventListener('change', () => {
+    cryptoStyle = typeMenu.value as Style;
+    setStyle(cryptoStyle);
+    save();
+  });
   for (const input of [scaleMenu, grid, inverted]) input.addEventListener('change', () => { applyScale(); save(); });
   document.getElementById('chart-options')!.addEventListener('click', () => dialog.showModal());
   document.getElementById('export-image')!.addEventListener('click', () => {
-    chart.takeScreenshot(true).toBlob((blob) => { if (blob) download(blob, 'png'); }, 'image/png');
+    const { market } = current();
+    const screenshot = chart.takeScreenshot(true);
+    if (!isForex(market)) {
+      screenshot.toBlob((blob) => { if (blob) download(blob, 'png'); }, 'image/png');
+      return;
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = screenshot.width;
+    canvas.height = screenshot.height + 28;
+    const context = canvas.getContext('2d');
+    if (!context) return;
+    context.fillStyle = chartTheme.background;
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(screenshot, 0, 0);
+    context.font = '12px system-ui';
+    context.fillStyle = chartTheme.accent;
+    const frequency = current().interval === '1y' ? 'annual year-end' : 'daily';
+    context.fillText(`${pairName(market)} · ECB ${frequency} reference rates${scaleMenu.value === 'percent' ? ' · % scale' : ''}`, 8, screenshot.height + 18);
+    canvas.toBlob((blob) => { if (blob) download(blob, 'png'); }, 'image/png');
   });
   document.getElementById('export-csv')!.addEventListener('click', () => {
-    const data = current().candles.map(({ time, open, high, low, close, volume }) =>
-      [new Date(time * 1_000).toISOString(), open, high, low, close, volume].join(','));
-    download(new Blob(['time_utc,open,high,low,close,volume\n', data.join('\n')], { type: 'text/csv;charset=utf-8' }), 'csv');
+    const { candles, market, interval } = current();
+    const forex = isForex(market);
+    const data = candles.map(({ time, open, high, low, close, volume }) => forex
+      ? [new Date(time * 1_000).toISOString().slice(0, interval === '1y' ? 4 : 10), pairName(market), close, 'ECB'].join(',')
+      : [new Date(time * 1_000).toISOString(), open, high, low, close, volume].join(','));
+    const header = forex ? `${interval === '1y' ? 'year' : 'date'},pair,reference_rate,source\n`
+      : 'time_utc,open,high,low,close,volume\n';
+    download(new Blob([header, data.join('\n')], { type: 'text/csv;charset=utf-8' }), 'csv');
   });
   return {
     restore() {
       try {
         const saved = JSON.parse(localStorage.getItem(storageKey) ?? 'null');
-        if (saved && ['candles', 'bars', 'line', 'area'].includes(saved.style)) typeMenu.value = saved.style;
+        if (saved && ['candles', 'bars', 'line', 'area'].includes(saved.style)) cryptoStyle = saved.style;
         if (saved && Object.hasOwn(modes, saved.scale)) scaleMenu.value = saved.scale;
         if (typeof saved?.grid === 'boolean') grid.checked = saved.grid;
         if (typeof saved?.inverted === 'boolean') inverted.checked = saved.inverted;
       } catch { /* Use the defaults. */ }
       applyScale();
-      setStyle(typeMenu.value as Style);
+      setMarket(current().market);
     },
     setData, setMarket, update,
   };

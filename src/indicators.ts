@@ -1,5 +1,6 @@
 import { LineSeries, LineStyle, type IChartApi, type ISeriesApi, type Time } from 'lightweight-charts';
 import type { Candle } from './binance';
+import { balanceStudyPanes } from './study-panes';
 
 interface IndicatorRow {
   time: Candle['time'];
@@ -39,7 +40,7 @@ function nextRow(candle: Candle, previous?: IndicatorRow): IndicatorRow {
   };
 }
 
-export function bindIndicators(chart: IChartApi, chartElement: HTMLElement, format: (value: number) => string) {
+export function bindIndicators(chart: IChartApi, format: (value: number) => string) {
   const emaButton = document.querySelector<HTMLButtonElement>('#ema')!;
   const rsiButton = document.querySelector<HTMLButtonElement>('#rsi')!;
   const legend = document.getElementById('indicator-legend')!;
@@ -89,6 +90,7 @@ export function bindIndicators(chart: IChartApi, chartElement: HTMLElement, form
     if (rsi) {
       chart.removeSeries(rsi);
       rsi = undefined;
+      balanceStudyPanes(chart);
     } else {
       const pane = chart.panes().length;
       rsi = chart.addSeries(LineSeries, {
@@ -101,7 +103,7 @@ export function bindIndicators(chart: IChartApi, chartElement: HTMLElement, form
       for (const price of [30, 70]) {
         rsi.createPriceLine({ price, color: '#7d6d8d', lineStyle: LineStyle.Dashed, lineWidth: 1 });
       }
-      chart.panes()[pane]?.setHeight(Math.max(92, Math.round(chartElement.clientHeight * 0.26)));
+      balanceStudyPanes(chart, pane);
     }
     rsiButton.setAttribute('aria-pressed', String(Boolean(rsi)));
     updateLegend();

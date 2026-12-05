@@ -7,7 +7,7 @@ import {
   createChart,
   type Time,
 } from 'lightweight-charts';
-import { BinanceFeed, intervals, type Candle, type FeedStatus, type Interval } from './binance';
+import { BinanceFeed, intervals, type Candle, type FeedStatus, type FeedView, type Interval } from './binance';
 import { bindMarketPicker, direction, formatPrice, percent } from './market-picker';
 import { bitcoin, type Market } from './markets';
 import { DeskState } from './state-store';
@@ -19,6 +19,10 @@ import { bindComparison } from './comparison';
 import { bindPriceAlerts } from './price-alerts';
 import { bindReplay } from './replay';
 import { isInterval, quickIntervals } from './timeframes';
+import { ForexFeed } from './forex-feed';
+import { ecbReferenceUrl, forexMarket, isForex, pairName } from './fx-markets';
+import { bindPineChart } from './pine-chart';
+import { chartTheme } from './chart-theme';
 import './style.css';
 
 function element<T extends HTMLElement = HTMLElement>(id: string) {
@@ -27,6 +31,7 @@ function element<T extends HTMLElement = HTMLElement>(id: string) {
 
 const zone = { timeZone: 'Asia/Bangkok', hourCycle: 'h23' } as const;
 const fullDate = new Intl.DateTimeFormat('en-GB', { ...zone, month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+const dateOnly = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', year: 'numeric', month: 'short', day: 'numeric' });
 const clock = new Intl.DateTimeFormat('en-GB', { ...zone, hour: '2-digit', minute: '2-digit' });
 const clockSeconds = new Intl.DateTimeFormat('en-GB', { ...zone, hour: '2-digit', minute: '2-digit', second: '2-digit' });
 const month = new Intl.DateTimeFormat('en-GB', { ...zone, month: 'short' });
@@ -37,14 +42,15 @@ const chartElement = element('chart');
 const chart = createChart(chartElement, {
   autoSize: true,
   layout: {
-    background: { type: ColorType.Solid, color: '#142229' },
-    textColor: '#a7b8bd',
+    background: { type: ColorType.Solid, color: chartTheme.background },
+    textColor: chartTheme.text,
     fontFamily: 'Segoe UI, system-ui, sans-serif',
     attributionLogo: false,
+    panes: { separatorColor: '#294063', separatorHoverColor: '#4c719f' },
   },
-  grid: { vertLines: { color: '#23363e' }, horzLines: { color: '#23363e' } },
+  grid: { vertLines: { color: chartTheme.grid }, horzLines: { color: chartTheme.grid } },
   rightPriceScale: {
-    borderColor: '#344952',
+    borderColor: chartTheme.axis,
     scaleMargins: { top: 0.09, bottom: 0.25 },
     minimumWidth: 75,
   },
@@ -54,23 +60,26 @@ const chart = createChart(chartElement, {
     horzLine: { color: '#789095', labelBackgroundColor: '#465f64' },
   },
   timeScale: {
-    borderColor: '#344952',
+    borderColor: chartTheme.axis,
     timeVisible: true,
     secondsVisible: false,
     rightOffset: 5,
     tickMarkFormatter,
   },
-  localization: { timeFormatter: (time: Time) => fullDate.format(asDate(time)) },
+  localization: { timeFormatter: (time: Time) => (
+    document.body.dataset.marketPeriod === '1y' ? year
+      : document.body.dataset.marketSource === 'ecb' ? dateOnly : fullDate
+  ).format(asDate(time)) },
 });
 
-const colors = { up: '#61d1b0', down: '#f29993' };
+const colors = { up: chartTheme.up, down: chartTheme.down };
 const priceSeries = chart.addSeries(CandlestickSeries, {
   upColor: colors.up,
   downColor: colors.down,
   wickUpColor: colors.up,
   wickDownColor: colors.down,
   borderVisible: false,
-  priceLineColor: '#e5bf70',
+  priceLineColor: chartTheme.accent,
   priceFormat: { type: 'price', precision: 2, minMove: 0.01 },
 });
 const volumeSeries = chart.addSeries(HistogramSeries, {
@@ -116,9 +125,12 @@ const initialInterval = initialParams.get('interval');
 let desiredSymbol = initialParams.get('symbol')?.trim().toUpperCase();
 let currentMarket = bitcoin;
 let currentInterval: Interval = isInterval(initialInterval) ? initialInterval : '1h';
+let lastCryptoInterval: Interval = forexMarket(desiredSymbol) ? '1h' : currentInterval;
+let lastForexInterval: Interval = initialInterval === '1y' && forexMarket(desiredSymbol) ? '1y' : '1d';
 const desk = new DeskState();
 const drawings = bindDrawingTools(chart, priceSeries, chartElement, desk);
-const indicators = bindIndicators(chart, chartElement, (value) => formatPrice(value, currentMarket.digits));
+const indicators = bindIndicators(chart, (value) => formatPrice(value, currentMarket.digits));
+const pine = bindPineChart(chart, (value) => formatPrice(value, currentMarket.digits));
 const favoriteButton = element<HTMLButtonElement>('favorite-toggle');
 const syncButton = element<HTMLButtonElement>('sync-status');
 const syncLabels = {
@@ -160,13 +172,14 @@ let rangeRequest = 0;
 let last: Candle | undefined;
 let selectedTime: Time | undefined;
 const extraInterval = element<HTMLSelectElement>('extra-interval');
-const advanced = bindAdvancedStudies(chart, chartElement, () => chartView.setData(visibleBars),
+const advanced = bindAdvancedStudies(chart, () => chartView.setData(visibleBars),
   (value) => formatPrice(value, currentMarket.digits));
 const chartView = bindChartView(chart, priceSeries, (time) => advanced.barColor(time),
   () => ({ market: currentMarket, interval: currentInterval, candles: visibleBars }));
 const alerts = bindPriceAlerts(desk, () => currentMarket);
 const replay = bindReplay(chart, () => liveBars, {
   selection: drawings.setReplaySelection,
+  lastIsOpen: () => !isForex(currentMarket),
   render(candles) {
     rangeRequest++;
     selectedTime = undefined;
@@ -187,7 +200,7 @@ const replay = bindReplay(chart, () => liveBars, {
 });
 
 function showCandle(candle: Candle) {
-  legend.time.textContent = fullDate.format(asDate(candle.time));
+  legend.time.textContent = (currentInterval === '1y' ? year : isForex(currentMarket) ? dateOnly : fullDate).format(asDate(candle.time));
   legend.open.textContent = formatPrice(candle.open, currentMarket.digits);
   legend.high.textContent = formatPrice(candle.high, currentMarket.digits);
   legend.low.textContent = formatPrice(candle.low, currentMarket.digits);
@@ -198,11 +211,13 @@ function showCandle(candle: Candle) {
 function showQuote(candle: Candle, receivedAt?: number) {
   last = candle;
   price.textContent = formatPrice(candle.close, currentMarket.digits);
-  const relativeChange = (candle.close - candle.open) / candle.open;
-  change.textContent = percent.format(relativeChange);
-  change.dataset.direction = direction(relativeChange);
-  updated.textContent = receivedAt === undefined ? 'ข้อมูล ณ แท่งที่เล่นถึง'
-    : `อัปเดต ${clockSeconds.format(receivedAt)}`;
+  const forex = isForex(currentMarket);
+  const previous = forex ? visibleBars.at(-2)?.close : candle.open;
+  const relativeChange = previous ? (candle.close - previous) / previous : undefined;
+  change.textContent = relativeChange === undefined ? '—' : percent.format(relativeChange);
+  change.dataset.direction = relativeChange === undefined ? 'flat' : direction(relativeChange);
+  updated.textContent = forex ? (currentInterval === '1y' ? year : dateOnly).format(asDate(candle.time))
+    : receivedAt === undefined ? 'ข้อมูล ณ แท่งที่เล่นถึง' : `อัปเดต ${clockSeconds.format(receivedAt)}`;
   showCandle((selectedTime && history.get(selectedTime)) || candle);
 }
 
@@ -210,7 +225,7 @@ function volumePoint(candle: Candle) {
   return {
     time: candle.time,
     value: candle.volume,
-    color: candle.close >= candle.open ? '#2b625a' : '#69474a',
+    color: candle.close >= candle.open ? chartTheme.upVolume : chartTheme.downVolume,
   };
 }
 
@@ -227,9 +242,10 @@ const statuses: Record<FeedStatus, string> = {
   loading: 'กำลังโหลดข้อมูล',
   polling: 'อัปเดตเป็นช่วง',
   live: 'ราคาสด',
+  reference: 'ECB · รายวัน',
   reconnecting: 'กำลังเชื่อมต่อใหม่',
   offline: 'ออฟไลน์',
-  error: 'เชื่อม Binance ไม่ได้',
+  error: 'โหลดข้อมูลตลาดไม่ได้',
 };
 
 function paintConnection() {
@@ -237,7 +253,8 @@ function paintConnection() {
   const label = playing ? 'replay' : liveStatus;
   if (connection.dataset.status !== label) {
     connection.dataset.status = label;
-    statusLabel.textContent = playing ? 'เล่นย้อนหลัง' : statuses[liveStatus];
+    statusLabel.textContent = playing ? 'เล่นย้อนหลัง'
+      : liveStatus === 'reference' && currentInterval === '1y' ? 'ECB · สิ้นปี' : statuses[liveStatus];
   }
   retry.hidden = playing || !['offline', 'error', 'reconnecting'].includes(liveStatus);
 }
@@ -250,10 +267,11 @@ function paintHistory(candles: readonly Candle[], resetView = false) {
   history = new Map(candles.map((candle) => [candle.time, candle]));
   advanced.setData(visibleBars);
   chartView.setData(visibleBars);
-  volumeSeries.setData(candles.map(volumePoint));
+  volumeSeries.setData(isForex(currentMarket) ? [] : candles.map(volumePoint));
   drawings.setBars(visibleBars);
   drawings.setCutoff(replay.active() ? visibleBars.at(-1)?.time : undefined);
   indicators.setData(visibleBars);
+  pine.setData(visibleBars, isForex(currentMarket));
   comparison.update();
   if (resetView || offset === -1) showRecentRange();
   else if (offset > 0 && viewport) {
@@ -269,27 +287,28 @@ function appendVisible(candle: Candle) {
   else visibleBars.push(candle);
   advanced.update(candle);
   chartView.update(candle);
-  volumeSeries.update(volumePoint(candle));
+  if (!isForex(currentMarket)) volumeSeries.update(volumePoint(candle));
   indicators.update(candle);
+  pine.setData(visibleBars, isForex(currentMarket));
   if (replay.active()) drawings.setCutoff(candle.time);
   else comparison.update();
 }
 
-const feed = new BinanceFeed({
+const feedView: FeedView = {
   status(status) {
     liveStatus = status;
     paintConnection();
     if (!last) {
       empty.textContent = status === 'error' || status === 'offline'
-        ? 'ยังโหลดแท่งเทียนไม่ได้ ลองตรวจการเชื่อมต่อแล้วกดเชื่อมต่อใหม่'
-        : 'กำลังโหลดแท่งเทียนจาก Binance…';
+        ? 'ยังโหลดกราฟไม่ได้ ลองตรวจการเชื่อมต่อแล้วกดเชื่อมต่อใหม่'
+        : isForex(currentMarket) ? 'กำลังโหลดอัตราอ้างอิงจาก ECB…' : 'กำลังโหลดแท่งเทียนจาก Binance…';
     }
   },
   history(candles, receivedAt) {
     liveBars = candles;
     if (receivedAt !== undefined) {
       liveReceivedAt = receivedAt;
-      alerts.update(currentMarket.symbol, candles.at(-1)!.close);
+      if (!isForex(currentMarket)) alerts.update(currentMarket.symbol, candles.at(-1)!.close);
     }
     if (replay.active()) return;
     paintHistory(candles);
@@ -310,11 +329,16 @@ const feed = new BinanceFeed({
     appendVisible(candle);
     showQuote(candle, receivedAt);
   },
-});
+};
+const cryptoFeed = new BinanceFeed(feedView);
+const forexFeed = new ForexFeed(feedView);
+const activeFeed = () => isForex(currentMarket) ? forexFeed : cryptoFeed;
 
 const picker = bindMarketPicker(desk, (market) => {
   desiredSymbol = undefined;
-  if (market.symbol !== currentMarket.symbol) selectMarket(market, currentInterval);
+  if (market.symbol !== currentMarket.symbol) {
+    selectMarket(market, isForex(market) ? lastForexInterval : isForex(currentMarket) ? lastCryptoInterval : currentInterval);
+  }
 }, (directory) => {
   if (!desiredSymbol) return;
   const market = directory.get(desiredSymbol) ?? bitcoin;
@@ -322,7 +346,7 @@ const picker = bindMarketPicker(desk, (market) => {
   if (market.symbol !== currentMarket.symbol) selectMarket(market, currentInterval);
   else updateChartLink();
 });
-const comparison = bindComparison(chart, chartElement, picker, () => ({
+const comparison = bindComparison(chart, picker, () => ({
   market: currentMarket, interval: currentInterval, visible: visibleBars, replay: replay.active(),
 }));
 
@@ -337,19 +361,43 @@ function selectMarket(market: Market, interval: Interval) {
   replay.exit(false);
   rangeRequest++;
   rangeStatus.hidden = true;
+  const forex = isForex(market);
   currentMarket = market;
   currentInterval = interval;
+  if (!forex) lastCryptoInterval = interval;
+  else lastForexInterval = interval;
   const label = intervals[interval].label;
-  document.title = `Candle Desk · ${market.base}/USDT`;
+  const pair = pairName(market);
+  document.body.dataset.marketSource = forex ? 'ecb' : 'binance';
+  document.body.dataset.marketPeriod = interval;
+  document.title = `Candle Desk · ${pair}`;
   element('market-base').textContent = market.base;
+  element('market-quote').textContent = market.quote ?? 'USDT';
+  element('market-currency').textContent = market.quote ?? 'USDT';
   element('market-name').textContent = market.name === market.base ? 'Binance Spot' : market.name;
-  element('coin').textContent = market.base === 'BTC' ? '₿' : market.base.slice(0, 1);
-  element<HTMLAnchorElement>('source').href = `https://www.binance.com/en/trade/${encodeURIComponent(market.base)}_USDT`;
+  element('coin').textContent = forex ? '€' : market.base === 'BTC' ? '₿' : market.base.slice(0, 1);
+  element<HTMLAnchorElement>('source').href = forex ? ecbReferenceUrl : `https://www.binance.com/en/trade/${encodeURIComponent(market.base)}_USDT`;
+  element('source-name').textContent = forex ? 'ECB' : 'Binance Spot';
+  element('quote-caption').textContent = forex ? (interval === '1y' ? 'อัตราอ้างอิงสิ้นปี ECB' : 'อัตราอ้างอิง ECB') : 'ราคาล่าสุด';
+  element('change-caption').textContent = forex ? (interval === '1y' ? 'เทียบสิ้นปีก่อน (%)' : 'เทียบวันทำการก่อนหน้า (%)') : 'การเปลี่ยนแปลงในแท่ง';
   element('interval-label').textContent = label;
-  chartElement.setAttribute('aria-label', `กราฟราคา ${market.base}/USDT ช่วง ${label} และปริมาณซื้อขาย`);
+  element('interval-label').hidden = forex;
+  element('chart-clock').textContent = forex ? (interval === '1y' ? 'ข้อมูลสิ้นปี ECB' : 'วันที่อ้างอิง ECB') : 'เวลาไทย UTC+7';
+  element('legend-date-label').textContent = interval === '1y' ? 'ปี' : forex ? 'วันที่' : 'เวลา';
+  element('legend-close-label').textContent = forex ? 'อัตราอ้างอิง' : 'C';
+  chartElement.setAttribute('aria-label', forex ? `กราฟอัตราอ้างอิง ${pair} ของ ECB ช่วง ${label}`
+    : `กราฟราคา ${pair} ช่วง ${label} และปริมาณซื้อขาย`);
+  change.setAttribute('aria-label', forex ? 'เปลี่ยนแปลงจากอัตราอ้างอิงวันทำการก่อน' : 'เปลี่ยนแปลงจากราคาเปิดของแท่งล่าสุด');
+  for (const field of document.querySelectorAll<HTMLElement>('[data-ohlcv]')) field.hidden = forex;
+  element<HTMLButtonElement>('alerts-open').disabled = forex;
+  element<HTMLButtonElement>('compare-open').disabled = forex;
+  volumeToggle.hidden = forex;
+  updateVolumeView();
   for (const button of intervalGroup.querySelectorAll<HTMLButtonElement>('button')) {
     button.setAttribute('aria-pressed', String(button.dataset.interval === interval));
+    button.disabled = forex && button.dataset.interval !== '1d' && button.dataset.interval !== '1y';
   }
+  extraInterval.disabled = forex;
   extraInterval.value = quickIntervals.includes(interval) ? '' : interval;
   picker.select(market.symbol);
   drawings.setContext(market.symbol, interval, intervals[interval].seconds);
@@ -373,12 +421,14 @@ function selectMarket(market: Market, interval: Interval) {
   chartView.setData([]);
   volumeSeries.setData([]);
   indicators.setData([]);
-  advanced.setInterval(intervals[interval].seconds);
+  pine.setData([], forex);
+  advanced.setInterval(intervals[interval].seconds, forex);
   advanced.setData([]);
   comparison.reset();
   chart.timeScale().applyOptions({ timeVisible: intervals[interval].seconds < 86_400 });
   chartView.setMarket(market);
-  feed.select(market.symbol, interval);
+  if (forex) { cryptoFeed.stop(); forexFeed.select(market.symbol, interval); }
+  else { forexFeed.stop(); cryptoFeed.select(market.symbol, interval); }
 }
 
 chart.subscribeCrosshairMove(({ time }) => {
@@ -387,22 +437,26 @@ chart.subscribeCrosshairMove(({ time }) => {
   if (candle) showCandle(candle);
 });
 chart.timeScale().subscribeVisibleLogicalRangeChange((range) => {
-  if (range && range.from < 35 && history.size && !replay.active()) void feed.loadOlder();
+  if (range && range.from < 35 && history.size && !replay.active()) void activeFeed().loadOlder();
 });
+function updateVolumeView() {
+  const visible = !isForex(currentMarket) && volumeToggle.getAttribute('aria-pressed') === 'true';
+  volumeSeries.applyOptions({ visible });
+  priceSeries.priceScale().applyOptions({ scaleMargins: { top: 0.09, bottom: visible ? 0.25 : 0.09 } });
+}
 volumeToggle.addEventListener('click', () => {
   const visible = volumeToggle.getAttribute('aria-pressed') !== 'true';
   volumeToggle.setAttribute('aria-pressed', String(visible));
-  volumeSeries.applyOptions({ visible });
-  priceSeries.priceScale().applyOptions({ scaleMargins: { top: 0.09, bottom: visible ? 0.25 : 0.09 } });
+  updateVolumeView();
 });
 reset.addEventListener('click', showRecentRange);
 latestButton.addEventListener('click', () => chart.timeScale().scrollToRealTime());
-retry.addEventListener('click', () => feed.reconnect());
-olderRetry.addEventListener('click', () => void feed.loadOlder(true));
-window.addEventListener('online', () => feed.reconnect());
-window.addEventListener('offline', () => feed.reconnect());
+retry.addEventListener('click', () => activeFeed().reconnect());
+olderRetry.addEventListener('click', () => void activeFeed().loadOlder(true));
+window.addEventListener('online', () => activeFeed().reconnect());
+window.addEventListener('offline', () => activeFeed().reconnect());
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible') feed.resume();
+  if (document.visibilityState === 'visible') activeFeed().resume();
 });
 for (const interval of quickIntervals) {
   const button = document.createElement('button');
@@ -436,7 +490,7 @@ element('range-tools').addEventListener('click', async (event) => {
   if (seconds && !replay.active()) {
     for (let page = 0; page < 4 && visibleBars[0].time > start; page++) {
       const before = visibleBars.length;
-      await feed.loadOlder();
+      await activeFeed().loadOlder();
       if (request !== rangeRequest || visibleBars.length <= before) break;
     }
   }
@@ -447,9 +501,10 @@ element('range-tools').addEventListener('click', async (event) => {
   rangeStatus.hidden = !seconds || visibleBars[0].time <= start;
   if (!rangeStatus.hidden) rangeStatus.textContent = 'แสดงเท่าที่มีข้อมูลโหลดไว้';
 });
-if (desiredSymbol === bitcoin.symbol) desiredSymbol = undefined;
+const initialForex = forexMarket(desiredSymbol);
+if (desiredSymbol === bitcoin.symbol || initialForex) desiredSymbol = undefined;
 chartView.restore();
 advanced.restore();
-selectMarket(bitcoin, currentInterval);
+selectMarket(initialForex ?? bitcoin, initialForex ? lastForexInterval : currentInterval);
 void picker.refresh();
 void desk.sync();

@@ -1,6 +1,8 @@
 import { LineSeries, type IChartApi, type ISeriesApi } from 'lightweight-charts';
 import { BinanceFeed, type Candle, type Interval } from './binance';
 import type { Market, MarketTicker } from './markets';
+import { isForex } from './fx-markets';
+import { balanceStudyPanes } from './study-panes';
 
 export function relativeCloses(first: readonly Candle[], second: readonly Candle[]) {
   const byTime = new Map(second.map((row) => [row.time, row.close]));
@@ -14,7 +16,7 @@ export function relativeCloses(first: readonly Candle[], second: readonly Candle
   };
 }
 
-export function bindComparison(chart: IChartApi, plot: HTMLElement, picker: {
+export function bindComparison(chart: IChartApi, picker: {
   find(query: string): Market | undefined;
   ranked(): MarketTicker[];
 }, current: () => { market: Market; interval: Interval; visible: readonly Candle[]; replay: boolean }) {
@@ -35,12 +37,13 @@ export function bindComparison(chart: IChartApi, plot: HTMLElement, picker: {
   function clearPane() {
     if (first) chart.removeSeries(first);
     if (second) chart.removeSeries(second);
+    if (first || second) balanceStudyPanes(chart);
     first = second = undefined;
   }
   function draw() {
     const now = current();
-    status.hidden = !selected;
-    if (!selected || now.replay) {
+    status.hidden = !selected || isForex(now.market);
+    if (!selected || now.replay || isForex(now.market)) {
       clearPane();
       status.textContent = selected ? 'พักกราฟเปรียบเทียบระหว่างเล่นย้อนหลัง' : '';
       return;
@@ -56,7 +59,7 @@ export function bindComparison(chart: IChartApi, plot: HTMLElement, picker: {
       const priceFormat = { type: 'custom' as const, minMove: 0.01, formatter: (value: number) => `${number.format(value)}%` };
       first = chart.addSeries(LineSeries, { color: '#79bdff', priceFormat, priceLineVisible: false }, index);
       second = chart.addSeries(LineSeries, { color: '#e5bf70', priceFormat, priceLineVisible: false }, index);
-      chart.panes()[index]?.setHeight(Math.max(92, Math.round(plot.clientHeight * 0.24)));
+      balanceStudyPanes(chart, index);
     }
     first.setData(data.primary);
     second.setData(data.other);
@@ -75,7 +78,7 @@ export function bindComparison(chart: IChartApi, plot: HTMLElement, picker: {
       selected = undefined;
       clear.disabled = true;
     }
-    if (selected) feed.select(selected.symbol, current().interval);
+    if (selected && !isForex(current().market)) feed.select(selected.symbol, current().interval);
     else feed.stop();
     draw();
   }
@@ -103,7 +106,7 @@ export function bindComparison(chart: IChartApi, plot: HTMLElement, picker: {
     reset();
     dialog.close();
   });
-  window.addEventListener('online', () => { if (selected) feed.reconnect(); });
-  window.addEventListener('offline', () => { if (selected) feed.reconnect(); });
+  window.addEventListener('online', () => { if (selected && !isForex(current().market)) feed.reconnect(); });
+  window.addEventListener('offline', () => { if (selected && !isForex(current().market)) feed.reconnect(); });
   return { update: draw, reset };
 }

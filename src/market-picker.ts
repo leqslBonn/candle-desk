@@ -1,7 +1,13 @@
 import { loadDirectory, loadRankedMarkets, type Market, type MarketTicker } from './markets';
+import { forexMarkets, pairName } from './fx-markets';
 import type { DeskState } from './state-store';
 
 const priceFormats = new Map<number, Intl.NumberFormat>();
+const bigCap = new Set([
+  'BTC', 'ETH', 'BNB', 'SOL', 'XRP', 'DOGE', 'ADA', 'TRX', 'LINK', 'BCH',
+  'XLM', 'HBAR', 'SUI', 'AVAX', 'TON', 'DOT', 'LTC', 'UNI', 'ZEC', 'NEAR',
+]);
+const watchlistKey = 'candle-desk.watchlist-open.v1';
 export const percent = new Intl.NumberFormat('en-US', {
   style: 'percent', minimumFractionDigits: 2, maximumFractionDigits: 2, signDisplay: 'exceptZero',
 });
@@ -34,8 +40,14 @@ export function bindMarketPicker(
   const summary = document.getElementById('market-summary')!;
   const note = document.getElementById('market-feedback')!;
   const retry = document.getElementById('markets-retry')!;
-  const allButton = document.getElementById('markets-all')!;
+  const bigCapButton = document.getElementById('markets-bigcap')!;
+  const fastButton = document.getElementById('markets-fast')!;
   const favoritesButton = document.getElementById('markets-favorites')!;
+  const forexButton = document.getElementById('markets-forex')!;
+  const forexDialog = document.querySelector<HTMLDialogElement>('#forex-markets-dialog')!;
+  const forexList = document.getElementById('forex-market-list')!;
+  const watchlistToggle = document.getElementById('watchlist-toggle')!;
+  const workspace = document.querySelector<HTMLElement>('main.workspace')!;
   const mobile = matchMedia('(max-width: 980px)');
 
   let directory: Map<string, Market> | undefined;
@@ -44,17 +56,21 @@ export function bindMarketPicker(
   let activeSymbol = 'BTCUSDT';
   let loading = false;
   let failed = false;
-  let showFavorites = false;
+  let group: 'bigcap' | 'fast' = 'bigcap';
+  let favoritesOnly = false;
+  let watchlistOpen = true;
+  try { watchlistOpen = localStorage.getItem(watchlistKey) !== 'false'; } catch { /* Default to open. */ }
   let favorites = '';
 
   function render() {
     const query = search.value.trim().toUpperCase().replace(/[\s/_-]/g, '');
-    const saved = showFavorites ? state.items() : {};
-    const visible = showFavorites
-      ? markets.filter((market) => saved[`favorite:${market.symbol}`] === true)
-      : markets.slice(0, 100);
+    const saved = favoritesOnly ? state.items() : {};
+    const visible = (favoritesOnly ? markets : markets.slice(0, 100)).filter((market) =>
+      bigCap.has(market.base) === (group === 'bigcap') && (!favoritesOnly || saved[`favorite:${market.symbol}`] === true));
+    if (group === 'fast') visible.sort((a, b) => Math.abs(b.change) - Math.abs(a.change));
     const rows = visible.filter((market) =>
-      market.symbol.includes(query) || market.name.toUpperCase().replace(/\s/g, '').includes(query));
+      market.symbol.includes(query) || pairName(market).replace('/', '').includes(query)
+      || market.name.toUpperCase().replace(/\s/g, '').includes(query));
     const focused = list.contains(document.activeElement)
       ? (document.activeElement as HTMLButtonElement).dataset.symbol
       : undefined;
@@ -65,29 +81,39 @@ export function bindMarketPicker(
       button.className = 'market-row';
       button.type = 'button';
       button.dataset.symbol = row.symbol;
-      button.setAttribute('aria-label', `${row.base}/USDT`);
+      button.setAttribute('aria-label', pairName(row));
       button.setAttribute('aria-current', String(row.symbol === activeSymbol));
       const base = document.createElement('span');
+      const badge = document.createElement('span');
       const value = document.createElement('span');
+      const difference = document.createElement('span');
       const change = document.createElement('span');
       base.className = 'market-ticker';
-      base.textContent = row.base;
+      badge.className = 'ticker-monogram';
+      badge.style.setProperty('--ticker-hue', String((row.base.charCodeAt(0) * 29) % 360));
+      badge.textContent = row.base === 'BTC' ? '₿' : row.base.slice(0, 1);
+      badge.setAttribute('aria-hidden', 'true');
+      const text = document.createElement('span');
+      text.textContent = row.base;
+      base.append(badge, text);
       base.title = row.name;
       value.textContent = formatPrice(row.price, row.digits);
+      difference.textContent = (row.priceChange > 0 ? '+' : '') + formatPrice(row.priceChange, row.digits);
+      difference.dataset.direction = direction(row.priceChange);
       change.textContent = percent.format(row.change);
       change.dataset.direction = direction(row.change);
-      button.append(base, value, change);
+      button.append(base, value, difference, change);
       fragment.append(button);
       if (row.symbol === focused) nextFocus = button;
     }
     list.replaceChildren(fragment);
     nextFocus?.focus({ preventScroll: true });
-    summary.textContent = markets.length
-      ? `${visible.length} คู่ · เรียงตามมูลค่าซื้อขาย 24 ชม.`
-      : 'เรียงตามมูลค่าซื้อขาย 24 ชม.';
+    summary.textContent = favoritesOnly ? `${visible.length} คู่โปรดในกลุ่ม`
+      : markets.length ? `${visible.length} คู่ · ${group === 'fast' ? 'เรียงตามขนาดการเปลี่ยนแปลง 24 ชม.' : 'เรียงตามมูลค่าซื้อขาย 24 ชม.'}`
+        : 'กำลังจัดรายการคู่';
     note.textContent = failed ? 'อัปเดตรายการจาก Binance ไม่ได้'
       : !markets.length ? 'กำลังโหลดรายการจาก Binance…'
-        : showFavorites && !visible.length ? 'กดดาวที่หัวกราฟเพื่อบันทึกคู่โปรด'
+        : favoritesOnly && !visible.length ? 'กดดาวที่หัวกราฟเพื่อบันทึกคู่โปรด'
           : !rows.length ? 'ไม่พบคู่ที่ค้นหา' : '';
     note.hidden = !note.textContent;
     retry.hidden = !failed;
@@ -124,20 +150,45 @@ export function bindMarketPicker(
     list.scrollTop = 0;
     render();
   });
-  function setFilter(favorite: boolean) {
-    showFavorites = favorite;
-    allButton.setAttribute('aria-pressed', String(!favorite));
-    favoritesButton.setAttribute('aria-pressed', String(favorite));
+  function setGroup(next: typeof group) {
+    group = next;
+    bigCapButton.setAttribute('aria-pressed', String(next === 'bigcap'));
+    fastButton.setAttribute('aria-pressed', String(next === 'fast'));
+    search.value = '';
     list.scrollTop = 0;
     render();
   }
-  allButton.addEventListener('click', () => setFilter(false));
-  favoritesButton.addEventListener('click', () => setFilter(true));
+  bigCapButton.addEventListener('click', () => setGroup('bigcap'));
+  fastButton.addEventListener('click', () => setGroup('fast'));
+  favoritesButton.addEventListener('click', () => {
+    favoritesOnly = !favoritesOnly;
+    favoritesButton.setAttribute('aria-pressed', String(favoritesOnly));
+    render();
+  });
+  forexButton.addEventListener('click', () => {
+    const saved = state.items();
+    forexList.replaceChildren(...forexMarkets.map((market) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = pairName(market);
+      if (saved[`favorite:${market.symbol}`] === true) {
+        const star = document.createElement('span');
+        star.textContent = ' ★';
+        star.setAttribute('aria-hidden', 'true');
+        button.append(star);
+      }
+      button.setAttribute('aria-current', String(market.symbol === activeSymbol));
+      button.addEventListener('click', () => { onSelect(market); forexDialog.close(); });
+      return button;
+    }));
+    if (dialog.open) dialog.close();
+    forexDialog.showModal();
+  });
   state.subscribe(() => {
     const next = Object.keys(state.items()).filter((key) => key.startsWith('favorite:')).sort().join(',');
     if (favorites !== next) {
       favorites = next;
-      if (showFavorites) render();
+      if (favoritesOnly) render();
     }
   });
   list.addEventListener('click', (event) => {
@@ -153,13 +204,29 @@ export function bindMarketPicker(
     dialog.showModal();
     close.focus();
   });
-  close.addEventListener('click', () => dialog.close());
+  function updateVisibility() {
+    workspace.classList.toggle('watchlist-collapsed', !mobile.matches && !watchlistOpen);
+    slot.hidden = !mobile.matches && !watchlistOpen;
+    watchlistToggle.setAttribute('aria-expanded', String(watchlistOpen));
+  }
+  function showWatchlist(next: boolean) {
+    watchlistOpen = next;
+    try { localStorage.setItem(watchlistKey, String(next)); } catch { /* Keep the setting for this session. */ }
+    updateVisibility();
+  }
+  watchlistToggle.addEventListener('click', () => showWatchlist(!watchlistOpen));
+  close.addEventListener('click', () => {
+    if (dialog.open) dialog.close();
+    else { showWatchlist(false); watchlistToggle.focus(); }
+  });
   mobile.addEventListener('change', () => {
     if (!mobile.matches) {
       if (dialog.open) dialog.close();
       slot.append(panel);
     }
+    updateVisibility();
   });
+  updateVisibility();
   retry.addEventListener('click', () => void refresh());
   window.addEventListener('online', () => void refresh());
   setInterval(() => {

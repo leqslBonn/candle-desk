@@ -7,11 +7,14 @@ export interface Market {
   name: string;
   tick: number;
   digits: number;
+  quote?: string;
+  source?: 'ecb';
 }
 
 export interface MarketTicker extends Market {
   price: number;
   change: number;
+  priceChange: number;
   turnover: number;
 }
 
@@ -74,6 +77,7 @@ interface TickerRow {
   symbol: string;
   lastPrice: string;
   priceChangePercent: string;
+  priceChange: string;
   quoteVolume: string;
 }
 
@@ -87,8 +91,9 @@ export async function loadRankedMarkets(directory: Map<string, Market>): Promise
     const price = Number(row.lastPrice);
     const turnover = Number(row.quoteVolume);
     const change = Number(row.priceChangePercent) / 100;
-    if (price > 0 && turnover > 0 && [price, turnover, change].every(Number.isFinite)) {
-      markets.push({ ...market, price, change, turnover });
+    const priceChange = Number(row.priceChange);
+    if (price > 0 && turnover > 0 && [price, turnover, change, priceChange].every(Number.isFinite)) {
+      markets.push({ ...market, price, change, priceChange, turnover });
     }
   }
   if (!markets.length) throw new Error('Missing Binance USDT tickers');

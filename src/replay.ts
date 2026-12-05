@@ -6,6 +6,7 @@ export function bindReplay(chart: IChartApi, live: () => readonly Candle[], call
   step(candle: Candle): void;
   resume(): void;
   selection(active: boolean): void;
+  lastIsOpen?(): boolean;
 }) {
   const controls = document.getElementById('replay-controls')!;
   const toggle = document.querySelector<HTMLButtonElement>('#replay-toggle')!;
@@ -63,7 +64,7 @@ export function bindReplay(chart: IChartApi, live: () => readonly Candle[], call
       status.textContent = 'เลือกแท่งก่อนแท่งล่าสุด';
       return;
     }
-    saved = rows.slice(0, -1);
+    saved = callbacks.lastIsOpen?.() === false ? [...rows] : rows.slice(0, -1);
     time = selected;
     mode = 'replay';
     callbacks.selection(false);

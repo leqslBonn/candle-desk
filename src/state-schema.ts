@@ -1,4 +1,5 @@
 import { isInterval } from './timeframes';
+import { forexMarket } from './fx-markets';
 
 export const drawingKinds = ['trend', 'horizontal', 'vertical', 'ray', 'rectangle', 'fibonacci', 'channel', 'extension', 'measure'] as const;
 export type DrawingKind = typeof drawingKinds[number];
@@ -39,9 +40,10 @@ export function validOperation(op: unknown): op is Operation {
   const { id, key, value } = op as Partial<Operation>;
   if (typeof id !== 'string' || !uuid.test(id) || typeof key !== 'string' || key.length > 112) return false;
   const [type, pair, period, drawingId, extra] = key.split(':');
-  if (!pair || !symbol.test(pair)) return false;
+  if (!pair || (!symbol.test(pair) && !forexMarket(pair))) return false;
   if (type === 'favorite') return !period && key === `favorite:${pair}` && (value === true || value === null);
   if (type === 'alert') {
+    if (!symbol.test(pair)) return false;
     if (!period || !uuid.test(period) || drawingId !== undefined) return false;
     if (value === null) return true;
     return Boolean(value && isPriceAlert(value) && value.id === period && value.symbol === pair

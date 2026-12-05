@@ -1,6 +1,7 @@
 import type { UTCTimestamp } from 'lightweight-charts';
 import { fetchMarketData } from './markets';
 import { intervals, type Interval } from './timeframes';
+import { annualCandles } from './annual-candles';
 
 export { intervals, type Interval } from './timeframes';
 const historySize = 500;
@@ -16,10 +17,10 @@ export interface Candle {
   volume: number;
 }
 
-export type FeedStatus = 'loading' | 'polling' | 'live' | 'reconnecting' | 'offline' | 'error';
+export type FeedStatus = 'loading' | 'polling' | 'live' | 'reference' | 'reconnecting' | 'offline' | 'error';
 export type HistoryStatus = 'idle' | 'loading' | 'end' | 'error';
 
-interface FeedView {
+export interface FeedView {
   status: (status: FeedStatus) => void;
   history: (candles: Candle[], receivedAt?: number) => void;
   historyStatus: (status: HistoryStatus) => void;
@@ -200,7 +201,7 @@ export class BinanceFeed {
         this.view.history(this.candles, Date.now());
       }
       this.view.status(this.lastStreamAt ? 'live' : 'polling');
-      if (!this.socket) this.connectSocket(generation);
+      if (!this.socket && this.interval !== '1y') this.connectSocket(generation);
     } catch {
       if (generation === this.generation && !this.lastStreamAt) {
         this.view.status(this.candles.length ? 'reconnecting' : 'error');
@@ -212,7 +213,7 @@ export class BinanceFeed {
 
   private async getCandles(signal: AbortSignal, endTime?: number): Promise<Candle[]> {
     const query = new URLSearchParams({
-      symbol: this.symbol, interval: this.interval, limit: String(historySize),
+      symbol: this.symbol, interval: this.interval === '1y' ? '1M' : this.interval, limit: String(historySize),
     });
     if (endTime !== undefined) query.set('endTime', String(endTime));
     const rows: unknown = await fetchMarketData('klines', query,
@@ -223,7 +224,7 @@ export class BinanceFeed {
     if (candles.some((row, index) => index && row.time <= candles[index - 1].time)) {
       throw new Error('Unordered Binance candles');
     }
-    return candles;
+    return this.interval === '1y' ? annualCandles(candles) : candles;
   }
 
   private connectSocket(generation: number) {

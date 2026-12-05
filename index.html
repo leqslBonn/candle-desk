@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#101a20">
+    <meta name="theme-color" content="#080f1f">
     <meta name="description" content="ดูกราฟแท่งเทียนและปริมาณซื้อขายของ 100 คู่ USDT จาก Binance Spot">
     <title>Candle Desk · BTC/USDT</title>
   </head>
@@ -18,9 +18,15 @@
           </svg>
           <span>Candle<span class="wordmark-accent">Desk</span></span>
         </div>
-        <a class="source" id="source" href="https://www.binance.com/en/trade/BTC_USDT" target="_blank" rel="noopener">
-          <span class="source-icon" aria-hidden="true">◇</span> Binance Spot
-        </a>
+        <div class="topbar-actions">
+          <a class="source" id="source" href="https://www.binance.com/en/trade/BTC_USDT" target="_blank" rel="noopener">
+            <span class="source-icon" aria-hidden="true">◇</span><span id="source-name">Binance Spot</span>
+          </a>
+          <button class="watchlist-toggle" id="watchlist-toggle" type="button" aria-expanded="true" aria-controls="markets">
+            <svg viewBox="0 0 18 18" aria-hidden="true"><rect x="2.5" y="3" width="13" height="12" rx="2"/><path d="M10.5 3v12m2-8h1m-1 3h1"/></svg>
+            รายการเหรียญ
+          </button>
+        </div>
       </div>
     </header>
 
@@ -32,7 +38,7 @@
             <span class="coin" id="coin" aria-hidden="true">₿</span>
             <div>
               <p class="market-name" id="market-name">Bitcoin</p>
-              <h1 id="market-title"><span id="market-base">BTC</span><span class="pair-slash">/</span>USDT</h1>
+              <h1 id="market-title"><span id="market-base">BTC</span><span class="pair-slash">/</span><span id="market-quote">USDT</span></h1>
             </div>
             <button class="markets-trigger" id="markets-trigger" type="button" aria-haspopup="dialog">
               <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4"/><path d="m10 10 3 3"/></svg>
@@ -41,13 +47,13 @@
           </div>
           <div class="quote-row">
             <span class="market-price" id="price">—</span>
-            <span class="currency">USDT</span>
+            <span class="currency" id="market-currency">USDT</span>
             <span class="change" id="change" aria-label="เปลี่ยนแปลงจากราคาเปิดของแท่งล่าสุด">—</span>
             <button class="favorite-toggle" id="favorite-toggle" type="button" aria-label="เพิ่มรายการโปรด" aria-pressed="false">
               <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m10 2 2.2 4.5 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5-3.6-3.5 5-.7z"/></svg>
             </button>
           </div>
-          <div class="market-caption">ราคาล่าสุด <span aria-hidden="true">·</span> การเปลี่ยนแปลงในแท่ง <span id="interval-label">1 ชม.</span></div>
+          <div class="market-caption"><span id="quote-caption">ราคาล่าสุด</span> <span aria-hidden="true">·</span> <span id="change-caption">การเปลี่ยนแปลงในแท่ง</span> <span id="interval-label">1 ชม.</span></div>
         </div>
         <div class="connection">
           <div class="connection-label" id="connection" data-status="loading" role="status">
@@ -79,6 +85,7 @@
         <div class="workspace-actions" aria-label="การวิเคราะห์กราฟ">
           <button id="chart-options" type="button" aria-haspopup="dialog">ตั้งค่ากราฟ</button>
           <button id="study-options" type="button" aria-haspopup="dialog">อินดิเคเตอร์</button>
+          <button id="pine-open" type="button" aria-haspopup="dialog">สคริปต์กราฟ</button>
           <button id="replay-toggle" type="button" aria-pressed="false">Bar Replay</button>
           <button id="alerts-open" type="button" aria-haspopup="dialog">แจ้งเตือนราคา</button>
           <button id="compare-open" type="button" aria-haspopup="dialog">เปรียบเทียบ</button>
@@ -95,6 +102,7 @@
           <button id="replay-stop" type="button">กลับราคาสด</button>
         </div>
         <div class="alert-notice" id="alert-notice" role="status" hidden></div>
+        <div class="chart-workspace">
         <div class="drawing-toolbar" id="drawing-tools" role="group" aria-label="เครื่องมือตีกราฟ">
           <div class="drawing-group">
             <button type="button" data-draw="cursor" aria-label="โหมดเลื่อนกราฟ" title="เลือกหรือเลื่อนกราฟ"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 3v13l4-4 3 5 2-1-3-5h5z"/></svg></button>
@@ -117,13 +125,14 @@
           <span id="drawing-help" class="drawing-help" role="status"></span>
         </div>
 
+        <div class="chart-content">
         <dl class="legend" aria-label="ข้อมูลแท่งเทียนที่เลือก">
-          <div class="legend-time"><dt>เวลา</dt><dd id="candle-time">—</dd></div>
-          <div><dt>O</dt><dd id="open">—</dd></div>
-          <div><dt>H</dt><dd id="high">—</dd></div>
-          <div><dt>L</dt><dd id="low">—</dd></div>
-          <div><dt>C</dt><dd id="close">—</dd></div>
-          <div><dt>Vol</dt><dd id="candle-volume">—</dd></div>
+          <div class="legend-time"><dt id="legend-date-label">เวลา</dt><dd id="candle-time">—</dd></div>
+          <div data-ohlcv><dt>O</dt><dd id="open">—</dd></div>
+          <div data-ohlcv><dt>H</dt><dd id="high">—</dd></div>
+          <div data-ohlcv><dt>L</dt><dd id="low">—</dd></div>
+          <div><dt id="legend-close-label">C</dt><dd id="close">—</dd></div>
+          <div data-ohlcv><dt>Vol</dt><dd id="candle-volume">—</dd></div>
         </dl>
 
         <div id="indicator-legend" class="indicator-legend" hidden>
@@ -131,6 +140,7 @@
           <span id="rsi-values" hidden>RSI 14 <strong id="rsi14">—</strong></span>
         </div>
         <div id="advanced-legend" class="indicator-legend advanced-legend" hidden></div>
+        <div id="pine-legend" class="indicator-legend advanced-legend" hidden></div>
         <div id="compare-status" class="compare-status" hidden role="status"></div>
         <div class="chart-stage">
           <div id="chart" aria-label="กราฟราคา BTC/USDT รายชั่วโมงและปริมาณซื้อขาย"></div>
@@ -140,6 +150,8 @@
             <button id="older-retry" type="button" hidden>ลองใหม่</button>
           </div>
         </div>
+        </div>
+        </div>
 
         <div class="panel-footer">
           <div class="range-tools" id="range-tools" role="group" aria-label="ระยะเวลาที่แสดง">
@@ -147,10 +159,11 @@
             <button type="button" data-range="604800">1W</button>
             <button type="button" data-range="2592000">1M</button>
             <button type="button" data-range="7776000">3M</button>
+            <button type="button" data-range="31536000" title="ดูข้อมูลย้อนหลัง 1 ปี">1Y</button>
             <button type="button" data-range="0" title="แท่งทั้งหมดที่โหลดแล้ว">ทั้งหมด</button>
           </div>
           <span id="range-status" role="status" hidden></span>
-          <span>เวลาไทย UTC+7</span>
+          <span id="chart-clock">เวลาไทย UTC+7</span>
           <button class="sync-status" id="sync-status" type="button">บันทึกบนเครื่องนี้</button>
           <a href="https://www.tradingview.com/" target="_blank" rel="noopener">Lightweight Charts™ · © 2025 TradingView, Inc.</a>
         </div>
@@ -173,21 +186,28 @@
               <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4"/><path d="m10 10 3 3"/></svg>
               <input id="market-search" type="search" placeholder="ค้นหา เช่น ETH, SOL" aria-label="ค้นหาคู่คริปโต" autocomplete="off" spellcheck="false">
             </label>
-            <div class="market-filters" role="group" aria-label="กรองรายการคู่">
-              <button id="markets-all" type="button" aria-pressed="true">ทั้งหมด</button>
-              <button id="markets-favorites" type="button" aria-pressed="false">รายการโปรด</button>
+            <div class="market-filters" role="group" aria-label="กลุ่มเหรียญ">
+              <button id="markets-bigcap" type="button" aria-pressed="true">Big Cap</button>
+              <button id="markets-fast" type="button" aria-pressed="false">ซิ่ง</button>
+              <button id="markets-favorites" type="button" aria-pressed="false" aria-label="รายการโปรด" title="เฉพาะคู่โปรดในกลุ่ม">★</button>
             </div>
           </header>
-          <div class="market-columns" aria-hidden="true"><span>คู่ USDT</span><span>ราคา</span><span>24 ชม.</span></div>
+          <div class="market-columns" aria-hidden="true" id="market-columns"><span>คู่ USDT</span><span>ราคา</span><span>Δ 24 ชม.</span><span>%</span></div>
           <div class="market-list" id="market-list" aria-label="รายการคู่คริปโต"></div>
           <div class="market-feedback">
             <span id="market-feedback" role="status">กำลังโหลดรายการจาก Binance…</span>
             <button class="retry" id="markets-retry" type="button" hidden>โหลดรายการใหม่</button>
           </div>
+          <div class="market-source-switch"><button id="markets-forex" type="button" aria-haspopup="dialog">ตลาด Forex</button></div>
         </aside>
       </div>
     </main>
     <dialog class="markets-dialog" id="markets-dialog" aria-labelledby="markets-title"></dialog>
+    <dialog class="desk-dialog" id="forex-markets-dialog" aria-labelledby="forex-markets-title">
+      <header><h2 id="forex-markets-title">ตลาด Forex</h2><form method="dialog"><button aria-label="ปิดตลาด Forex">ปิด</button></form></header>
+      <p class="desk-hint">อัตราอ้างอิงรายวันและสิ้นปีจาก ECB</p>
+      <div class="forex-pairs" id="forex-market-list"></div>
+    </dialog>
     <dialog class="desk-dialog" id="chart-options-dialog" aria-labelledby="chart-options-title">
       <header><h2 id="chart-options-title">ตั้งค่ากราฟ</h2><form method="dialog"><button aria-label="ปิดการตั้งค่ากราฟ">ปิด</button></form></header>
       <div class="desk-form">
@@ -198,6 +218,16 @@
         <label class="desk-check"><input id="chart-invert" type="checkbox"> กลับด้านแกนราคา</label>
       </div>
       <footer><button id="export-image" type="button">ดาวน์โหลด PNG</button><button id="export-csv" type="button">ดาวน์โหลด OHLCV CSV</button></footer>
+    </dialog>
+    <dialog class="desk-dialog pine-dialog" id="pine-dialog" aria-labelledby="pine-title">
+      <header><h2 id="pine-title">สคริปต์กราฟ</h2><form method="dialog"><button aria-label="ปิดสคริปต์กราฟ">ปิด</button></form></header>
+      <div class="desk-form">
+        <p class="desk-hint">รองรับคำสั่ง Pine พื้นฐาน เช่น <code>indicator</code>, <code>plot</code>, <code>hline</code>, <code>input</code>, EMA, SMA และ RSI</p>
+        <label>ตัวอย่าง <select id="pine-example"><option value="">เลือกตัวอย่าง</option><option value="ema">EMA สองเส้น</option><option value="rsi">RSI และเส้น 30/70</option><option value="change">ผลตอบแทนรายแท่ง</option></select></label>
+        <textarea id="pine-source" aria-label="โค้ด Pine" rows="11" spellcheck="false" maxlength="8000" autocapitalize="off"></textarea>
+        <div class="pine-actions"><button type="button" id="pine-run">รันบนกราฟ</button><button type="button" id="pine-clear">เอาออกจากกราฟ</button></div>
+        <p id="pine-feedback" role="status"></p>
+      </div>
     </dialog>
     <dialog class="desk-dialog" id="study-dialog" aria-labelledby="study-title">
       <header><h2 id="study-title">อินดิเคเตอร์</h2><form method="dialog"><button aria-label="ปิดอินดิเคเตอร์">ปิด</button></form></header>

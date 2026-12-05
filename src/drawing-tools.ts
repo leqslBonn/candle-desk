@@ -34,6 +34,7 @@ export function bindDrawingTools(chart: IChartApi, series: ISeriesApi<'Candlesti
   let drawings: Drawing[] = [];
   let scope = '';
   let step = 3_600;
+  let yearly = false;
   let height = 0;
   let undo: Edit[] = [];
   let redo: Edit[] = [];
@@ -45,9 +46,12 @@ export function bindDrawingTools(chart: IChartApi, series: ISeriesApi<'Candlesti
     const oldest = bars[0];
     const newest = bars.at(-1);
     if (!oldest || !newest) return null;
-    if (time < oldest.time) return timeScale.logicalToCoordinate(((time - oldest.time) / step) as Logical);
+    const difference = (base: number) => yearly
+      ? new Date(time * 1_000).getUTCFullYear() - new Date(base * 1_000).getUTCFullYear()
+      : (time - base) / step;
+    if (time < oldest.time) return timeScale.logicalToCoordinate(difference(oldest.time) as Logical);
     if (time > newest.time) {
-      return timeScale.logicalToCoordinate((bars.length - 1 + (time - newest.time) / step) as Logical);
+      return timeScale.logicalToCoordinate((bars.length - 1 + difference(newest.time)) as Logical);
     }
     let left = 0;
     let right = bars.length - 1;
@@ -78,9 +82,11 @@ export function bindDrawingTools(chart: IChartApi, series: ISeriesApi<'Candlesti
     const newest = bars.at(-1);
     if (logical === null || price === null || price <= 0 || !oldest || !newest) return;
     const index = Math.round(logical);
-    const time = bars[index]?.time ?? (index < 0
-      ? oldest.time + index * step
-      : newest.time + (index - bars.length + 1) * step);
+    const base = index < 0 ? oldest.time : newest.time;
+    const offset = index < 0 ? index : index - bars.length + 1;
+    const time = bars[index]?.time ?? (yearly
+      ? Date.UTC(new Date(base * 1_000).getUTCFullYear() + offset, 0, 1) / 1_000
+      : base + offset * step);
     return time > 0 && (cutoff === undefined || time <= cutoff) ? { time, price } : undefined;
   }
 
@@ -366,6 +372,7 @@ export function bindDrawingTools(chart: IChartApi, series: ISeriesApi<'Candlesti
     setContext(symbol: string, interval: Interval, seconds: number) {
       scope = `${symbol}:${interval}:`;
       step = seconds;
+      yearly = interval === '1y';
       selected = undefined;
       drag = undefined;
       bars = [];

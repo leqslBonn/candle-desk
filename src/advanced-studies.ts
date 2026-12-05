@@ -1,6 +1,7 @@
 import { HistogramSeries, LineSeries, type IChartApi, type ISeriesApi, type Time } from 'lightweight-charts';
 import { studyRow, zones, type CdcSettings, type StudyRow } from './market-studies';
 import type { Candle } from './binance';
+import { balanceStudyPanes } from './study-panes';
 
 type Study = 'sma' | 'bands' | 'vwap' | 'macd' | 'cdc';
 type Field = 'sma20' | 'sma50' | 'sma200' | 'upper' | 'lower' | 'vwap' | 'macd' | 'signal' | 'cdcFast' | 'cdcSlow';
@@ -20,7 +21,7 @@ const validSettings = ({ fast, slow, source }: CdcSettings) => (
   && slow > fast && slow <= 300 && ['close', 'hl2', 'ohlc4'].includes(source)
 );
 
-export function bindAdvancedStudies(chart: IChartApi, plot: HTMLElement, redrawPrice: () => void, format: (price: number) => string) {
+export function bindAdvancedStudies(chart: IChartApi, redrawPrice: () => void, format: (price: number) => string) {
   const dialog = document.querySelector<HTMLDialogElement>('#study-dialog')!;
   const legend = document.getElementById('advanced-legend')!;
   const cdcSettings = document.getElementById('cdc-settings')!;
@@ -41,6 +42,7 @@ export function bindAdvancedStudies(chart: IChartApi, plot: HTMLElement, redrawP
   let histogram: ISeriesApi<'Histogram'> | undefined;
   let selected: Time | undefined;
   let intraday = true;
+  let referenceOnly = false;
   let saved: Study[] = [];
   try {
     const value = JSON.parse(localStorage.getItem(settingsKey) ?? 'null');
@@ -76,7 +78,7 @@ export function bindAdvancedStudies(chart: IChartApi, plot: HTMLElement, redrawP
       if (enabled.has('bands') && row.upper !== undefined && row.lower !== undefined) {
         item(`BB ${format(row.lower)} – ${format(row.upper)}`, '#78a9f4');
       }
-      if (enabled.has('vwap')) item(!intraday ? 'VWAP ใช้ช่วงเวลาต่ำกว่า 1 วัน'
+      if (enabled.has('vwap')) item(referenceOnly ? 'VWAP ต้องใช้ข้อมูล Volume' : !intraday ? 'VWAP ใช้ช่วงเวลาต่ำกว่า 1 วัน'
         : row.vwap === undefined ? 'VWAP รอแท่งตั้งแต่ 00:00 UTC' : `VWAP ${format(row.vwap)}`, '#6de3d2');
       if (enabled.has('macd')) item(`MACD ${format(row.macd)} · Signal ${format(row.signal)}`, '#a4d5ff');
       if (enabled.has('cdc')) item(
@@ -102,7 +104,8 @@ export function bindAdvancedStudies(chart: IChartApi, plot: HTMLElement, redrawP
     history = [...candles];
     rows = [];
     if (!candles.length) selected = undefined;
-    candles.forEach((candle, index) => rows.push(studyRow(candle, rows, index, settings)));
+    const source: CdcSettings = referenceOnly ? { ...settings, source: 'close' } : settings;
+    candles.forEach((candle, index) => rows.push(studyRow(candle, rows, index, source)));
     byTime = new Map(rows.map((row) => [row.time, row]));
     for (const lines of enabled.values()) lines.forEach(assign);
     histogram?.setData(rows.map(hist));
@@ -118,6 +121,7 @@ export function bindAdvancedStudies(chart: IChartApi, plot: HTMLElement, redrawP
       }
       enabled.get(study)?.forEach(({ series }) => chart.removeSeries(series));
       enabled.delete(study);
+      if (study === 'macd') balanceStudyPanes(chart);
     } else {
       const pane = study === 'macd' ? chart.panes().length : 0;
       if (study === 'macd') {
@@ -129,7 +133,7 @@ export function bindAdvancedStudies(chart: IChartApi, plot: HTMLElement, redrawP
       }));
       enabled.set(study, lines);
       lines.forEach(assign);
-      if (study === 'macd') chart.panes()[pane]?.setHeight(Math.max(82, Math.round(plot.clientHeight * 0.22)));
+      if (study === 'macd') balanceStudyPanes(chart, pane);
     }
     cdcSettings.hidden = !enabled.has('cdc');
     paintLegend();
@@ -169,13 +173,16 @@ export function bindAdvancedStudies(chart: IChartApi, plot: HTMLElement, redrawP
   });
   return {
     restore() { for (const study of saved) setEnabled(study, true); },
-    setInterval(seconds: number) { intraday = seconds < 86_400; },
+    setInterval(seconds: number, referenceRates = false) {
+      intraday = seconds < 86_400;
+      referenceOnly = referenceRates;
+    },
     setData: loadRows,
     update(candle: Candle) {
       const same = history.at(-1)?.time === candle.time;
       const index = same ? history.length - 1 : history.length;
       history[index] = candle;
-      const row = studyRow(candle, rows, index, settings);
+      const row = studyRow(candle, rows, index, referenceOnly ? { ...settings, source: 'close' } : settings);
       rows[index] = row;
       byTime.set(row.time, row);
       for (const lines of enabled.values()) for (const { field, series } of lines) {

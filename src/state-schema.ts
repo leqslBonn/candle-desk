@@ -26,6 +26,9 @@ export interface PriceAlert {
   direction: 'up' | 'down';
   price: number;
   firedAt?: number;
+  background?: boolean;
+  createdAt?: number;
+  source?: 'live' | 'history';
 }
 export interface WatchlistOrder { bigcap: string[]; fast: string[] }
 export const advancedStudyKeys = ['sma', 'bands', 'vwap', 'macd', 'cdc'] as const;
@@ -160,6 +163,11 @@ export function validOperation(op: unknown): op is Operation {
     return Boolean(value && isPriceAlert(value) && value.id === period && value.symbol === pair
       && (value.direction === 'up' || value.direction === 'down')
       && Number.isFinite(value.price) && value.price > 0 && value.price <= 1e12
+      && (value.background === undefined || (typeof value.background === 'boolean'
+        && (!value.background || typeof value.createdAt === 'number')))
+      && (value.createdAt === undefined || (Number.isSafeInteger(value.createdAt)
+        && value.createdAt > 0 && value.createdAt < 32_503_680_000_000))
+      && (value.source === undefined || (value.firedAt !== undefined && (value.source === 'live' || value.source === 'history')))
       && (value.firedAt === undefined || (Number.isSafeInteger(value.firedAt)
         && value.firedAt > 0 && value.firedAt < 32_503_680_000_000)));
   }

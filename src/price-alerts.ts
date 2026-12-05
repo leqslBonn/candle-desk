@@ -13,6 +13,8 @@ export function bindPriceAlerts(desk: DeskState, market: () => Market) {
   const form = document.querySelector<HTMLFormElement>('#alert-form')!;
   const price = document.querySelector<HTMLInputElement>('#alert-price')!;
   const direction = document.querySelector<HTMLSelectElement>('#alert-direction')!;
+  const background = document.querySelector<HTMLInputElement>('#alert-background')!;
+  const check = document.querySelector<HTMLButtonElement>('#alert-check')!;
   const notice = document.getElementById('alert-notice')!;
   const list = document.getElementById('alert-list')!;
   const feedback = document.getElementById('alert-feedback')!;
@@ -28,7 +30,9 @@ export function bindPriceAlerts(desk: DeskState, market: () => Market) {
     list.replaceChildren(...rows.map(([key, rule]) => {
       const row = document.createElement('li');
       const label = document.createElement('span');
-      label.textContent = `${rule.symbol} · ${rule.direction === 'up' ? 'ข้ามขึ้น' : 'ข้ามลง'} ${rule.price.toLocaleString('en-US', { maximumFractionDigits: 15 })} USDT${rule.firedAt ? ' · แจ้งแล้ว' : ''}`;
+      const status = rule.source === 'history' ? ' · พบจากการตรวจย้อนหลัง' : rule.firedAt ? ' · แจ้งแล้ว'
+        : rule.background ? ' · ตรวจย้อนหลังได้' : '';
+      label.textContent = `${rule.symbol} · ${rule.direction === 'up' ? 'ข้ามขึ้น' : 'ข้ามลง'} ${rule.price.toLocaleString('en-US', { maximumFractionDigits: 15 })} USDT${status}`;
       const remove = document.createElement('button');
       remove.type = 'button';
       remove.textContent = 'ลบ';
@@ -51,7 +55,7 @@ export function bindPriceAlerts(desk: DeskState, market: () => Market) {
     if (!matched.length) return;
     for (const [key, rule] of matched) {
       announced.add(rule.id);
-      desk.write(key, { ...rule, firedAt: Date.now() });
+      desk.write(key, { ...rule, firedAt: Date.now(), source: 'live' });
     }
     const thresholds = matched.map(([, rule]) => rule.price).join(', ');
     notice.textContent = `${symbol} ข้ามระดับราคา ${thresholds} USDT`;
@@ -91,10 +95,37 @@ export function bindPriceAlerts(desk: DeskState, market: () => Market) {
     }
     const symbol = market().symbol;
     const id = crypto.randomUUID();
-    desk.write(`alert:${symbol}:${id}`, { id, symbol, direction: direction.value === 'down' ? 'down' : 'up', price: value });
+    desk.write(`alert:${symbol}:${id}`, {
+      id, symbol, direction: direction.value === 'down' ? 'down' : 'up',
+      price: value, background: background.checked, createdAt: Date.now(),
+    });
     price.value = '';
     feedback.textContent = 'เพิ่มแจ้งเตือนแล้ว';
     void poll();
+  });
+  check.addEventListener('click', async () => {
+    check.disabled = true;
+    feedback.textContent = 'กำลังตรวจจากแท่งที่ปิดแล้ว';
+    try {
+      await desk.sync();
+      const response = await fetch('/api/alerts/check', { method: 'POST', signal: AbortSignal.timeout(35_000) });
+      if (response.status === 401) { feedback.textContent = 'ลงชื่อเข้าใช้ด้วยบัญชี ChatGPT ก่อนตรวจย้อนหลัง'; return; }
+      if (!response.ok) throw new Error('Alert scan failed');
+      const result: { found: { symbol: string; price: number }[]; checked: number; pending: number; unavailable: string[] } = await response.json();
+      const details = result.found.length ? `พบการข้ามราคา ${result.found.length} รายการ` : 'ไม่พบการข้ามราคาใหม่';
+      feedback.textContent = result.checked ? details : 'ยังไม่มีแท่งใหม่สำหรับกฎที่ตรวจย้อนหลัง';
+      if (result.unavailable.length) feedback.textContent += ` · โหลดข้อมูลไม่ได้ ${result.unavailable.length} คู่`;
+      if (result.pending) feedback.textContent += ` · กดตรวจอีกครั้งสำหรับ ${result.pending} คู่ที่เหลือ`;
+      if (result.found.length) {
+        notice.textContent = 'พบย้อนหลัง ' + result.found.map(({ symbol, price }) => `${symbol} ${price.toLocaleString('en-US', { maximumFractionDigits: 15 })}`).join(' · ');
+        notice.hidden = false;
+      }
+      await desk.sync();
+    } catch {
+      feedback.textContent = 'ตรวจย้อนหลังไม่ได้ในตอนนี้ ลองอีกครั้ง';
+    } finally {
+      check.disabled = false;
+    }
   });
   desk.subscribe(draw);
   setInterval(() => void poll(), 15_000);

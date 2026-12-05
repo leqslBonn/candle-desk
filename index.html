@@ -378,12 +378,16 @@
     </dialog>
     <dialog class="desk-dialog" id="alerts-dialog" aria-labelledby="alerts-title">
       <header><h2 id="alerts-title">แจ้งเตือนราคา</h2><form method="dialog"><button aria-label="ปิดแจ้งเตือนราคา">ปิด</button></form></header>
-      <p class="desk-hint">ตรวจราคาทุก 15 วินาทีระหว่างเปิดแอป</p>
+      <p class="desk-hint">ตรวจราคาขณะเปิดแอป กฎที่เลือกตรวจย้อนหลังใช้แท่ง 1 นาทีที่ปิดแล้ว ย้อนหลังได้สูงสุด 24 ชั่วโมงต่อรอบ</p>
       <form class="desk-form" id="alert-form">
         <span id="alert-pair"></span>
         <label>เงื่อนไข <select id="alert-direction"><option value="up">ข้ามขึ้น</option><option value="down">ข้ามลง</option></select></label>
         <label>ราคา (USDT) <input id="alert-price" type="number" min="0.000000000000001" max="1000000000000" step="any" required></label>
-        <button type="submit">เพิ่มแจ้งเตือน</button>
+        <label class="desk-check"><input id="alert-background" type="checkbox" checked> เก็บกฎนี้ไว้ตรวจย้อนหลัง</label>
+        <div class="drawing-panel-actions">
+          <button type="submit">เพิ่มแจ้งเตือน</button>
+          <button id="alert-check" type="button">ตรวจย้อนหลังตอนนี้</button>
+        </div>
       </form>
       <p class="desk-hint" id="alert-feedback" role="status"></p>
       <ul id="alert-list" class="alert-list"></ul>

@@ -49,9 +49,9 @@
               <p class="market-name" id="market-name">Bitcoin</p>
               <h1 id="market-title"><span id="market-base">BTC</span><span class="pair-slash">/</span><span id="market-quote">USDT</span></h1>
             </div>
-            <button class="markets-trigger" id="markets-trigger" type="button" aria-haspopup="dialog">
+            <button class="markets-trigger" id="markets-trigger" type="button" aria-controls="markets" aria-keyshortcuts="/" title="ค้นหาคู่ด้วยปุ่ม /">
               <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4"/><path d="m10 10 3 3"/></svg>
-              เปลี่ยนคู่
+              เปลี่ยนคู่ <kbd aria-hidden="true">/</kbd>
             </button>
           </div>
           <div class="quote-row">
@@ -167,6 +167,7 @@
         </div>
 
         <div class="panel-footer">
+          <a class="roadmap-link" href="/roadmap.html">สถานะการพัฒนา</a>
           <div class="range-tools" id="range-tools" role="group" aria-label="ระยะเวลาที่แสดง">
             <button type="button" data-range="86400">1D</button>
             <button type="button" data-range="604800">1W</button>

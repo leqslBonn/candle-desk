@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#080808">
+    <meta name="description" content="ติดตามสถานะการพัฒนา Candle Desk ทั้ง 7 ช่วง">
+    <title>สถานะการพัฒนา · Candle Desk</title>
+  </head>
+  <body class="roadmap">
+    <header class="roadmap-header">
+      <div class="roadmap-frame roadmap-header-inner">
+        <a class="wordmark roadmap-home" href="/">
+          <svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="currentColor"/><path d="M11 11v14m7-17v17m7-13v15" class="roadmap-logo-wicks" stroke-width="1.5" stroke-linecap="round"/><path d="M11 17v5m7-10v6m7 1v5" class="roadmap-logo-wicks" stroke-width="4" stroke-linecap="round"/></svg>
+          <span>Candle<span class="wordmark-accent">Desk</span></span>
+        </a>
+        <div class="roadmap-header-actions">
+          <button class="theme-toggle" id="theme-toggle" type="button" aria-label="ธีมขาว" aria-pressed="false" title="สลับธีมดำและขาว">
+            <svg class="theme-sun" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="3.5"/><path d="M10 2v2m0 12v2M2 10h2m12 0h2M4.3 4.3l1.4 1.4m8.6 8.6 1.4 1.4M15.7 4.3l-1.4 1.4m-8.6 8.6-1.4 1.4"/></svg>
+            <svg class="theme-moon" viewBox="0 0 20 20" aria-hidden="true" hidden><path d="M16.8 12.1A7 7 0 0 1 8 3.2a7 7 0 1 0 8.8 8.9Z"/></svg>
+          </button>
+          <a class="roadmap-chart-link" href="/">เปิดกราฟ</a>
+        </div>
+      </div>
+    </header>
+    <main class="roadmap-frame">
+      <div class="roadmap-intro">
+        <p class="roadmap-updated">อัปเดต <time datetime="2026-12-05">5 ธ.ค. 2026</time></p>
+        <h1>สถานะการพัฒนา</h1>
+        <p>เป้าหมายคือใช้ Candle Desk วิเคราะห์กราฟคริปโตประจำวันได้คล่อง ตั้งแต่ค้นหาเหรียญและตีเส้น ไปจนถึงเปิด Layout เดิมข้ามอุปกรณ์</p>
+      </div>
+      <div class="roadmap-overview">
+        <section class="roadmap-summary" aria-labelledby="roadmap-progress-label">
+          <h2 id="roadmap-progress-label">ความคืบหน้าตามแผน</h2>
+          <p class="roadmap-count"><strong id="roadmap-done">1</strong><span> / <span id="roadmap-total">7</span> ช่วงเสร็จ</span></p>
+          <div id="roadmap-meter" class="roadmap-meter" aria-hidden="true"></div>
+          <p class="roadmap-muted">แต่ละช่วงใช้เวลาต่างกัน ตัวเลขนี้นับจำนวนช่วงที่ผ่านเกณฑ์</p>
+        </section>
+        <section class="roadmap-now" aria-labelledby="now-title">
+          <p class="roadmap-now-label"><span class="roadmap-dot"></span> กำลังทำ · ช่วง 2</p>
+          <h2 id="now-title">หน้ากราฟและการควบคุม</h2>
+          <p>ส่งปุ่มเปลี่ยนคู่ข้างชื่อเหรียญและคีย์ลัด <kbd>/</kbd> แล้ว</p>
+          <p class="roadmap-muted">ถัดไปคือคีย์ลัด Timeframe และเมนูคลิกขวาบนกราฟ</p>
+          <a href="/?symbol=BTCUSDT&amp;interval=1h">ลองบนกราฟ BTC/USDT</a>
+        </section>
+      </div>
+      <section class="roadmap-phases" aria-labelledby="phase-heading">
+        <div class="roadmap-section-heading">
+          <h2 id="phase-heading">แผนงานทั้ง 7 ช่วง</h2>
+          <span>เลือกแต่ละช่วงเพื่อดูรายละเอียด</span>
+        </div>
+        <ol class="phase-list">
+          <li data-status="done">
+            <details>
+              <summary><span class="phase-number" aria-hidden="true"></span><span class="phase-name">วัดจากงานจริง<small>Baseline บนคู่ Binance BTC/USDT และ ETH/USDT</small></span><span class="phase-status">เสร็จ</span><span class="phase-caret" aria-hidden="true"></span></summary>
+              <div class="phase-detail">
+                <p>บันทึกเส้นทางสลับคู่และ Timeframe บนสองแอป ตรวจเครื่องมือวาดและแก้เส้นของ Candle Desk และระบุช่องว่างของการจัดการเส้น อินดิเคเตอร์ และ Layout</p>
+                <a href="#benchmark">ดูผลเทียบรอบแรก</a>
+              </div>
+            </details>
+          </li>
+          <li data-status="active">
+            <details open>
+              <summary><span class="phase-number" aria-hidden="true"></span><span class="phase-name">หน้ากราฟและการควบคุม<small>ประมาณ 3–5 วันทำงาน</small></span><span class="phase-status">กำลังทำ</span><span class="phase-caret" aria-hidden="true"></span></summary>
+              <div class="phase-detail">
+                <p><strong>เสร็จแล้ว</strong> ปุ่มเปลี่ยนคู่ข้างชื่อเหรียญ กด <kbd>/</kbd> เพื่อค้นหา และ <kbd>Enter</kbd> เพื่อเปิดคู่ที่ตรงหรือผลเดียว ค้นหาได้ทั้งสองกลุ่ม</p>
+                <p><strong>เกณฑ์ผ่าน</strong> สลับคู่และ Timeframe จากกราฟได้ด้วยคีย์บอร์ด คลิกขวาเพื่อเข้าคำสั่งหลัก และซูมหรือคืนสเกลได้โดยรักษาจุดที่กำลังดู</p>
+              </div>
+            </details>
+          </li>
+          <li data-status="planned">
+            <details>
+              <summary><span class="phase-number" aria-hidden="true"></span><span class="phase-name">เครื่องมือตีกราฟ<small>ประมาณ 5–8 วันทำงาน</small></span><span class="phase-status">วางแผนแล้ว</span><span class="phase-caret" aria-hidden="true"></span></summary>
+              <div class="phase-detail">
+                <p><strong>มีแล้ว</strong> เส้นแนวนอน เส้นแนวโน้ม Fibonacci ช่องแนวโน้ม และเครื่องมือวัด พร้อมแก้จุด ลบ และ Undo/Redo</p>
+                <p><strong>เกณฑ์ผ่าน</strong> จับ OHLC ด้วย Magnet ตั้งสีและความหนา ปรับระดับ Fibonacci และล็อกหรือซ่อนเส้นจากแผงจัดการได้</p>
+              </div>
+            </details>
+          </li>
+          <li data-status="planned">
+            <details>
+              <summary><span class="phase-number" aria-hidden="true"></span><span class="phase-name">Watchlist และอินดิเคเตอร์<small>ประมาณ 3–5 วันทำงาน</small></span><span class="phase-status">วางแผนแล้ว</span><span class="phase-caret" aria-hidden="true"></span></summary>
+              <div class="phase-detail">
+                <p><strong>มีแล้ว</strong> Big Cap และซิ่ง รายการโปรด CDC ActionZone พร้อมจุดซื้อขาย EMA และ RSI</p>
+                <p><strong>เกณฑ์ผ่าน</strong> แก้สมาชิกและลำดับในแต่ละกลุ่ม ค้นหาอินดิเคเตอร์ และเรียกชุด CDC + EMA ที่บันทึกไว้ได้</p>
+              </div>
+            </details>
+          </li>
+          <li data-status="planned">
+            <details>
+              <summary><span class="phase-number" aria-hidden="true"></span><span class="phase-name">Layout และซิงก์<small>ประมาณ 4–6 วันทำงาน</small></span><span class="phase-status">วางแผนแล้ว</span><span class="phase-caret" aria-hidden="true"></span></summary>
+              <div class="phase-detail">
+                <p><strong>มีแล้ว</strong> ซิงก์รายการโปรดและเส้นตามคู่และ Timeframe ผ่านบัญชีเดียวกัน</p>
+                <p><strong>เกณฑ์ผ่าน</strong> ตั้งชื่อ Layout เปิด BTC แบบ 1H คู่กับ 1D และกลับมาเปิด Layout เดิมบนอุปกรณ์อื่นได้พร้อมเส้นที่เลือกซิงก์</p>
+              </div>
+            </details>
+          </li>
+          <li data-status="planned">
+            <details>
+              <summary><span class="phase-number" aria-hidden="true"></span><span class="phase-name">Replay และ Alerts<small>ประมาณ 4–7 วันทำงาน</small></span><span class="phase-status">วางแผนแล้ว</span><span class="phase-caret" aria-hidden="true"></span></summary>
+              <div class="phase-detail">
+                <p><strong>มีแล้ว</strong> Bar Replay เดินทีละแท่ง และแจ้งเตือนราคาเมื่อเปิดหน้าเว็บ</p>
+                <p><strong>เกณฑ์ผ่าน</strong> Replay และการส่งออกแสดงเฉพาะแท่งที่เล่นถึง พร้อมส่งแจ้งเตือนราคาได้เมื่อปิดหน้าเว็บ</p>
+              </div>
+            </details>
+          </li>
+          <li data-status="planned">
+            <details>
+              <summary><span class="phase-number" aria-hidden="true"></span><span class="phase-name">ทดสอบเทียบการใช้งาน<small>ประมาณ 2–3 วันทำงาน</small></span><span class="phase-status">วางแผนแล้ว</span><span class="phase-caret" aria-hidden="true"></span></summary>
+              <div class="phase-detail">
+                <p><strong>เกณฑ์ผ่าน</strong> รันชุดทดสอบเดิมบนเดสก์ท็อปและมือถือ วัดจำนวนคลิกและเวลาที่ใช้ รวมถึงตรวจว่าการลากเส้น ซิงก์ และเรียก Layout ทำงานครบ</p>
+              </div>
+            </details>
+          </li>
+        </ol>
+      </section>
+      <section class="roadmap-benchmark" id="benchmark" aria-labelledby="benchmark-title">
+        <div class="roadmap-section-heading"><h2 id="benchmark-title">ผลเทียบรอบแรก</h2></div>
+        <p class="benchmark-method">ทดสอบเส้นทางบนกราฟ Binance คู่ BTC/USDT และ ETH/USDT การจับเวลาผู้ใช้และการลองบันทึก Layout บนบัญชี TradingView อยู่ในรอบทดสอบถัดไป</p>
+        <table class="benchmark-table">
+          <thead><tr><th scope="col">งานที่ทดสอบ</th><th scope="col">Candle Desk</th><th scope="col">TradingView</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">เปลี่ยนคู่ BTC → ETH</th><td>ทดสอบผ่านด้วย Watchlist และทางลัด <kbd>/</kbd> → <kbd>Enter</kbd></td><td>ทดสอบผ่านจากชื่อคู่บนแถบบน แล้วเลือก Binance Spot</td></tr>
+            <tr><th scope="row">เปลี่ยน 1H → 1D → 1W</th><td>ทดสอบผ่านจากปุ่มบนกราฟ กดหนึ่งครั้งต่อช่วง</td><td>ทดสอบผ่านจากเมนู Timeframe ใช้สองคลิกต่อช่วงในหน้าที่ทดสอบ</td></tr>
+            <tr><th scope="row">ตีเส้นและกลับมาแก้</th><td>ทดสอบสร้าง ลาก และโหลดเส้นเดิมกลับมา แผงจัดการเส้นอยู่ในช่วง 3</td><td>ตรวจพบ Magnet, Lock, Hide และเปิด Object Tree ได้จากแถบขวา</td></tr>
+            <tr><th scope="row">เพิ่มและเก็บอินดิเคเตอร์</th><td>เปิด EMA, RSI และ CDC ได้ งานค้นหาและเซฟชุดอยู่ในช่วง 4</td><td>เปิดหน้าค้นหาได้ คู่มือระบุว่าบันทึกชุดอินดิเคเตอร์ได้</td></tr>
+            <tr><th scope="row">บันทึก Layout และเปิดกราฟคู่</th><td>มีการซิงก์เส้นตามคู่และ Timeframe งานบันทึก Layout อยู่ในช่วง 5</td><td>อ้างอิงคู่มือ Layout เรื่องการบันทึก workspace และการซิงก์หลายกราฟ</td></tr>
+          </tbody>
+        </table>
+        <nav class="benchmark-sources" aria-label="แหล่งอ้างอิง TradingView">
+          <a href="https://www.tradingview.com/support/solutions/43000746464-getting-started-with-supercharts/">คู่มือ Supercharts</a>
+          <a href="https://www.tradingview.com/support/solutions/43000703396-drawing-tools-available-on-tradingview/">เครื่องมือตีกราฟ</a>
+          <a href="https://www.tradingview.com/support/solutions/43000746975-tradingview-layouts-a-quick-guide/">Layout และซิงก์</a>
+        </nav>
+      </section>
+    </main>
+    <script type="module" src="/src/roadmap.ts"></script>
+  </body>
+</html>

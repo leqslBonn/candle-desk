@@ -21,7 +21,8 @@ import { isInterval, quickIntervals } from './timeframes';
 import { ForexFeed } from './forex-feed';
 import { ecbReferenceUrl, forexMarket, isForex, pairName } from './fx-markets';
 import { bindPineChart } from './pine-chart';
-import { bindTheme, chartAppearance, chartColors } from './chart-theme';
+import { chartAppearance, chartColors } from './chart-theme';
+import { bindTheme } from './theme-preference';
 import './style.css';
 
 function element<T extends HTMLElement = HTMLElement>(id: string) {

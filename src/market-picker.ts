@@ -66,8 +66,8 @@ export function bindMarketPicker(
     const query = search.value.trim().toUpperCase().replace(/[\s/_-]/g, '');
     const saved = favoritesOnly ? state.items() : {};
     const visible = (favoritesOnly ? markets : markets.slice(0, 100)).filter((market) =>
-      bigCap.has(market.base) === (group === 'bigcap') && (!favoritesOnly || saved[`favorite:${market.symbol}`] === true));
-    if (group === 'fast') visible.sort((a, b) => Math.abs(b.change) - Math.abs(a.change));
+      (query || bigCap.has(market.base) === (group === 'bigcap')) && (!favoritesOnly || saved[`favorite:${market.symbol}`] === true));
+    if (group === 'fast' && !query) visible.sort((a, b) => Math.abs(b.change) - Math.abs(a.change));
     const rows = visible.filter((market) =>
       market.symbol.includes(query) || pairName(market).replace('/', '').includes(query)
       || market.name.toUpperCase().replace(/\s/g, '').includes(query));
@@ -108,7 +108,8 @@ export function bindMarketPicker(
     }
     list.replaceChildren(fragment);
     nextFocus?.focus({ preventScroll: true });
-    summary.textContent = favoritesOnly ? `${visible.length} คู่โปรดในกลุ่ม`
+    summary.textContent = query ? `${rows.length} ผลการค้นหาใน${favoritesOnly ? 'รายการโปรด' : 'ทั้งสองกลุ่ม'}`
+      : favoritesOnly ? `${visible.length} คู่โปรดในกลุ่ม`
       : markets.length ? `${visible.length} คู่ · ${group === 'fast' ? 'เรียงตามขนาดการเปลี่ยนแปลง 24 ชม.' : 'เรียงตามมูลค่าซื้อขาย 24 ชม.'}`
         : 'กำลังจัดรายการคู่';
     note.textContent = failed ? 'อัปเดตรายการจาก Binance ไม่ได้'
@@ -149,6 +150,21 @@ export function bindMarketPicker(
   search.addEventListener('input', () => {
     list.scrollTop = 0;
     render();
+  });
+  search.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !dialog.open && !event.isComposing) {
+      trigger.focus();
+      return;
+    }
+    if (event.key !== 'Enter' || event.isComposing || !search.value.trim()) return;
+    const query = search.value.trim().toUpperCase().replace(/[\s/_-]/g, '');
+    const results = Array.from(list.querySelectorAll<HTMLButtonElement>('[data-symbol]'));
+    const match = results.find(({ dataset }) => dataset.symbol === query || dataset.symbol === `${query}USDT`);
+    const target = match ?? (results.length === 1 ? results[0] : undefined);
+    if (!target) return;
+    event.preventDefault();
+    target.click();
+    if (!mobile.matches) trigger.focus();
   });
   function setGroup(next: typeof group) {
     group = next;
@@ -199,15 +215,30 @@ export function bindMarketPicker(
     onSelect(market);
     if (dialog.open) dialog.close();
   });
-  trigger.addEventListener('click', () => {
-    dialog.append(panel);
-    dialog.showModal();
-    close.focus();
+  function focusSearch() {
+    if (mobile.matches && !dialog.open) {
+      dialog.append(panel);
+      dialog.showModal();
+    }
+    if (!mobile.matches && !watchlistOpen) showWatchlist(true);
+    search.focus();
+    search.select();
+  }
+  trigger.addEventListener('click', focusSearch);
+  window.addEventListener('keydown', (event) => {
+    if (event.key !== '/' || event.defaultPrevented || event.repeat || event.isComposing
+      || event.ctrlKey || event.metaKey || event.altKey
+      || document.querySelector('dialog[open]')
+      || (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable]'))) return;
+    event.preventDefault();
+    focusSearch();
   });
   function updateVisibility() {
     workspace.classList.toggle('watchlist-collapsed', !mobile.matches && !watchlistOpen);
     slot.hidden = !mobile.matches && !watchlistOpen;
     watchlistToggle.setAttribute('aria-expanded', String(watchlistOpen));
+    if (mobile.matches) trigger.setAttribute('aria-haspopup', 'dialog');
+    else trigger.removeAttribute('aria-haspopup');
   }
   function showWatchlist(next: boolean) {
     watchlistOpen = next;

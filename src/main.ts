@@ -15,6 +15,7 @@ import { bindDrawingTools } from './drawing-tools';
 import { bindIndicators } from './indicators';
 import { bindAdvancedStudies } from './advanced-studies';
 import { bindMvrvStudy } from './mvrv-study';
+import { bindVolumeProfile } from './volume-profile-study';
 import type { StudySetup } from './state-schema';
 import { bindChartView } from './chart-view';
 import { bindComparison } from './comparison';
@@ -186,11 +187,15 @@ const extraInterval = element<HTMLSelectElement>('extra-interval');
 const advanced = bindAdvancedStudies(chart, () => chartView.setData(visibleBars),
   (markers) => chartView.setMarkers(markers), (value) => formatPrice(value, currentMarket.digits));
 const mvrv = bindMvrvStudy(chart);
+const volumeProfile = bindVolumeProfile(chart, priceSeries,
+  () => ({ market: currentMarket, interval: currentInterval, bars: visibleBars, replay: replay.active() }),
+  (value) => formatPrice(value, currentMarket.digits));
 const studySetup = {
-  setup: (): StudySetup => ({ ...advanced.setup(), mvrv: mvrv.enabled() }),
+  setup: (): StudySetup => ({ ...advanced.setup(), mvrv: mvrv.enabled(), volumeProfile: volumeProfile.setup() }),
   applySetup(value: StudySetup) {
     advanced.applySetup(value);
     mvrv.setEnabled(value.mvrv === true);
+    volumeProfile.apply(value.volumeProfile);
   },
 };
 const chartView = bindChartView(chart, priceSeries, (time) => advanced.barColor(time),
@@ -304,6 +309,7 @@ function paintHistory(candles: readonly Candle[], resetView = false) {
   }
   empty.hidden = candles.length > 0;
   reset.disabled = latestButton.disabled = !candles.length;
+  volumeProfile.refresh();
 }
 
 function appendVisible(candle: Candle) {
@@ -313,6 +319,7 @@ function appendVisible(candle: Candle) {
   advanced.update(candle, replay.active());
   chartView.update(candle);
   mvrv.update(candle, visibleBars);
+  volumeProfile.refresh();
   if (!isForex(currentMarket)) volumeSeries.update(volumePoint(candle));
   indicators.update(candle);
   pine.setData(visibleBars, isForex(currentMarket));
@@ -483,6 +490,7 @@ function selectMarket(market: Market, interval: Interval) {
   advanced.setInterval(intervals[interval].seconds, forex);
   advanced.setData([]);
   mvrv.setMarket(market.symbol, interval);
+  volumeProfile.setMarket(market);
   comparison.reset();
   chart.timeScale().applyOptions({ timeVisible: intervals[interval].seconds < 86_400 });
   chartView.setMarket(market);

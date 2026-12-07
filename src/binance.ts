@@ -28,7 +28,7 @@ export interface FeedView {
   candle: (candle: Candle, receivedAt: number) => void;
 }
 
-function parseCandle(values: unknown[]): Candle | undefined {
+export function parseCandle(values: unknown[]): Candle | undefined {
   const numbers = values.slice(0, 6).map((value) =>
     typeof value === 'number' || (typeof value === 'string' && value.trim()) ? Number(value) : NaN);
   if (numbers.length !== 6 || !numbers.every(Number.isFinite)) return;

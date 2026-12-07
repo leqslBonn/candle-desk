@@ -172,6 +172,12 @@
           <a href="https://github.com/coinmetrics/data" target="_blank" rel="noopener">Coin Metrics</a>
           <button id="mvrv-retry" type="button" hidden>ลองใหม่</button>
         </div>
+        <div id="volume-profile-legend" class="indicator-legend volume-profile-legend" hidden>
+          <span><strong>Volume Profile</strong> <span class="vp-up">ขึ้น</span> <span class="vp-down">ลง</span></span>
+          <span id="vp-levels"></span>
+          <span id="vp-source"></span>
+          <span id="vp-hover"></span>
+        </div>
         <div id="pine-legend" class="indicator-legend advanced-legend" hidden></div>
         <div id="compare-status" class="compare-status" hidden role="status"></div>
         <div id="chart-panes-grid" class="chart-panes-grid">
@@ -397,7 +403,14 @@
         <label class="desk-check"><input id="study-vwap" type="checkbox"> VWAP รายวัน (UTC)</label>
         <label class="desk-check"><input id="study-macd" type="checkbox"> MACD 12/26/9</label>
         <label class="desk-check"><input id="study-mvrv" type="checkbox" disabled> MVRV Z-Score · BTC รายวัน</label>
-        <label class="desk-check"><input id="study-cdc" type="checkbox"> CDC ActionZone V3</label>
+        <label class="desk-check"><input id="study-vp" type="checkbox" aria-controls="volume-profile-settings" disabled> Visible Range Volume Profile (VRVP)</label>
+        <div class="cdc-settings" id="volume-profile-settings" hidden>
+          <label>จำนวนแถว <input id="vp-rows" type="number" min="8" max="100" value="36"></label>
+          <label>Value Area (%) <input id="vp-value-area" type="number" min="50" max="99" value="70"></label>
+          <label>ความกว้าง (%) <input id="vp-width" type="number" min="10" max="45" value="26"></label>
+          <label class="desk-check"><input id="vp-lines" type="checkbox" checked> แสดงเส้น POC, VAH และ VAL</label>
+        </div>
+        <label class="desk-check"><input id="study-cdc" type="checkbox" aria-controls="cdc-settings"> CDC ActionZone V3</label>
         <div class="cdc-settings" id="cdc-settings" hidden>
           <label>EMA เร็ว <input id="cdc-fast" type="number" min="1" max="100" value="12"></label>
           <label>EMA ช้า <input id="cdc-slow" type="number" min="2" max="300" value="26"></label>

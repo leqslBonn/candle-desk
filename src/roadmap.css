@@ -34,6 +34,7 @@
 .roadmap-muted { color: var(--muted); font-size: .875rem; }
 .roadmap-now { display: grid; justify-items: start; gap: 5px; }
 .roadmap-now-label { display: flex; align-items: center; gap: 7px; color: var(--roadmap-active); font-size: .875rem; font-weight: 650; }
+.roadmap-now-label[data-status="done"] { color: var(--roadmap-done); }
 .roadmap-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 .roadmap-now a, .phase-detail a, .benchmark-sources a { color: var(--gold); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 .roadmap-now a { margin-block-start: 3px; }

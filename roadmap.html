@@ -32,15 +32,15 @@
       <div class="roadmap-overview">
         <section class="roadmap-summary" aria-labelledby="roadmap-progress-label">
           <h2 id="roadmap-progress-label">ความคืบหน้าตามแผน</h2>
-          <p class="roadmap-count"><strong id="roadmap-done">6</strong><span> / <span id="roadmap-total">7</span> ช่วงเสร็จ</span></p>
+          <p class="roadmap-count"><strong id="roadmap-done">7</strong><span> / <span id="roadmap-total">7</span> ช่วงเสร็จ</span></p>
           <div id="roadmap-meter" class="roadmap-meter" aria-hidden="true"></div>
           <p class="roadmap-muted">แต่ละช่วงใช้เวลาต่างกัน ตัวเลขนี้นับจำนวนช่วงที่ผ่านเกณฑ์</p>
         </section>
         <section class="roadmap-now" aria-labelledby="now-title">
-          <p class="roadmap-now-label"><span class="roadmap-dot"></span> รอตรวจการส่งจริง · ช่วง 6</p>
-          <h2 id="now-title">เปิดตรวจราคาอัตโนมัติทุกชั่วโมง</h2>
+          <p class="roadmap-now-label" data-status="done"><span class="roadmap-dot"></span> ทดสอบครบ 7 ช่วง</p>
+          <h2 id="now-title">ยืนยันการแจ้งเตือนทดสอบใน ChatGPT</h2>
           <p>กฎที่เปิดตรวจย้อนหลังในบัญชีเจ้าของจะถูกเช็กจากแท่ง Binance ที่ปิดแล้ว และแจ้งผ่าน ChatGPT เมื่อพบรายการใหม่</p>
-          <p class="roadmap-muted">ทดสอบทางเดินข้อมูลบนไซต์จริงแล้ว ยังรอการส่งแจ้งเตือนเมื่อมีกฎเข้าเงื่อนไข</p>
+          <p class="roadmap-muted">งานเบื้องหลังอ่านแท่งจริงและส่งข้อความทดสอบสำเร็จ การแจ้งเตือนบนมือถือขึ้นอยู่กับการตั้งค่าของ ChatGPT บนเครื่องนั้น</p>
           <a href="/?symbol=BTCUSDT&amp;interval=1h">ลองบนกราฟ BTC/USDT</a>
           <a href="/install.html">ติดตั้ง Candle Desk บนมือถือ</a>
         </section>
@@ -99,14 +99,14 @@
               </div>
             </details>
           </li>
-          <li data-status="active">
+          <li data-status="done">
             <details open>
-              <summary><span class="phase-number" aria-hidden="true"></span><span class="phase-name">Replay และ Alerts<small>ตั้งให้ตรวจทุกชั่วโมงแล้ว · รอแจ้งเตือนจริง</small></span><span class="phase-status">รอตรวจการส่ง</span><span class="phase-caret" aria-hidden="true"></span></summary>
+              <summary><span class="phase-number" aria-hidden="true"></span><span class="phase-name">Replay และ Alerts<small>ตรวจทุกชั่วโมง · ยืนยันข้อความทดสอบใน ChatGPT</small></span><span class="phase-status">เสร็จ</span><span class="phase-caret" aria-hidden="true"></span></summary>
               <div class="phase-detail">
                 <p><strong>เสร็จรอบนี้</strong> Replay เดินหน้า ย้อนแท่ง และเริ่มใหม่จากจุดเดิมได้ ข้อมูลที่แสดงและส่งออกจำกัดตามแท่งที่เล่นถึง</p>
                 <p><strong>ตรวจย้อนหลังได้</strong> กดตรวจในหน้าแจ้งเตือนเพื่อค้นหาการข้ามราคาที่แท่ง 1 นาทียืนยันได้ ภายใน 24 ชั่วโมงที่ผ่านมา</p>
                 <p><strong>ตั้งงานแล้ว</strong> ChatGPT ตรวจทุกชั่วโมงเฉพาะกฎที่เปิดตรวจย้อนหลังในบัญชีเจ้าของ ทดสอบอ่านและตรวจแท่งจริงบนไซต์แล้ว</p>
-                <p><strong>รอตรวจ</strong> การแจ้งเตือนถึงอุปกรณ์เมื่อเกิดสัญญาณจริง ความถี่ขณะปิดแอปเป็นรายชั่วโมง</p>
+                <p><strong>ทดสอบแล้ว</strong> ทดสอบสัญญาณข้ามราคาขึ้นและลงด้วยข้อมูลจำลอง แล้วใช้แท่งจริงจาก Binance ทดสอบงานเบื้องหลังและพบข้อความผลใน ChatGPT โดยแยกจากกฎราคาในบัญชี</p>
               </div>
             </details>
           </li>

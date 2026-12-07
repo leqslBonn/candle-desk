@@ -2,6 +2,7 @@ import { isInterval, type Interval } from './timeframes';
 import { forexMarket } from './fx-markets';
 import type { CdcSettings } from './market-studies';
 import { validVolumeProfile, type VolumeProfileSettings } from './volume-profile';
+import { btcCostKeys, type BtcCostKey } from './btc-costs';
 
 export const drawingKinds = ['trend', 'horizontal', 'vertical', 'ray', 'rectangle', 'fibonacci', 'channel', 'extension', 'measure'] as const;
 export type DrawingKind = typeof drawingKinds[number];
@@ -38,6 +39,7 @@ export interface StudySetup {
   ema: boolean;
   rsi: boolean;
   mvrv?: boolean;
+  btcCosts?: BtcCostKey[];
   volumeProfile?: VolumeProfileSettings;
   enabled: AdvancedStudyKey[];
   settings: CdcSettings;
@@ -110,9 +112,11 @@ export function validCdcSettings(value: unknown): value is CdcSettings {
 
 function validStudySetup(value: unknown): value is StudySetup {
   if (!value || typeof value !== 'object') return false;
-  const { ema, rsi, mvrv, volumeProfile, enabled, settings, markers } = value as StudySetup;
+  const { ema, rsi, mvrv, volumeProfile, btcCosts, enabled, settings, markers } = value as StudySetup;
   return typeof ema === 'boolean' && typeof rsi === 'boolean' && typeof markers === 'boolean'
     && (mvrv === undefined || typeof mvrv === 'boolean')
+    && (btcCosts === undefined || (Array.isArray(btcCosts) && btcCosts.length <= btcCostKeys.length
+      && new Set(btcCosts).size === btcCosts.length && btcCosts.every((metric) => btcCostKeys.includes(metric))))
     && (volumeProfile === undefined || validVolumeProfile(volumeProfile))
     && Array.isArray(enabled) && enabled.length <= advancedStudyKeys.length && new Set(enabled).size === enabled.length
     && enabled.every((study) => advancedStudyKeys.includes(study)) && validCdcSettings(settings);

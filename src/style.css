@@ -286,8 +286,14 @@ h2 { font-size: 1rem; font-weight: 650; margin: 0; }
 .advanced-legend { color: var(--text); }
 .advanced-legend span { white-space: nowrap; }
 .mvrv-legend :is(#mvrv-as-of, a) { color: var(--muted); }
-.mvrv-legend a { text-decoration: underline; text-underline-offset: 3px; }
-.mvrv-legend button { padding: 2px 7px; border: 1px solid var(--rule); border-radius: 5px; background: var(--control); color: var(--text); }
+.mvrv-legend a, .btc-cost-legend a { text-decoration: underline; text-underline-offset: 3px; }
+.mvrv-legend button, .btc-cost-legend button { padding: 2px 7px; border: 1px solid var(--rule); border-radius: 5px; background: var(--control); color: var(--text); }
+.btc-cost-legend, .btc-cost-legend small { color: var(--muted); }
+.btc-cost-legend small { white-space: nowrap; }
+.btc-cost-legend > span:empty { display: none; }
+#btc-cost-mean-value { color: var(--gold); }
+#btc-cost-sth-value { color: var(--down); }
+#btc-cost-lth-value { color: var(--legend-blue); }
 .volume-profile-legend { color: var(--muted); }
 .volume-profile-legend .vp-up { color: var(--up); }
 .volume-profile-legend .vp-down { color: var(--legend-violet); }
@@ -345,6 +351,8 @@ h2 { font-size: 1rem; font-weight: 650; margin: 0; }
 .desk-check input { accent-color: var(--gold); width: 16px; height: 16px; margin: 0; }
 .cdc-settings { display: grid; gap: 5px; border: 1px solid var(--rule); border-radius: 7px; padding: 8px; }
 .cdc-settings a { color: var(--legend-blue); font-size: .875rem; }
+.btc-onchain-studies { display: grid; gap: 5px; min-width: 0; padding: 6px 8px 8px; margin: 3px 0 0; border: 1px solid var(--rule); border-radius: 7px; }
+.btc-onchain-studies legend { color: var(--gold); padding-inline: 4px; font-weight: 650; }
 #cdc-error { color: var(--gold); font-size: .875rem; }
 #cdc-error:empty { display: none; }
 .alert-list { display: grid; list-style: none; padding: 0 15px 12px; margin: 0; }

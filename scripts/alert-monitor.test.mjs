@@ -158,3 +158,24 @@ test('externally fetched bars are validated and still limited to the signed-in o
   const copy = await (await desk.request('/api/state', 'owner-b')).json();
   assert.equal(copy.items[privateRule.key].firedAt, undefined);
 });
+
+test('different accounts can save the same layout key with independent BTC studies', async (t) => {
+  const desk = await createDesk();
+  t.after(() => desk.sql.close());
+  const layoutId = crypto.randomUUID();
+  const key = 'layout:' + layoutId;
+  const layout = {
+    layoutId, name: 'BTC chart', symbol: 'BTCUSDT', interval: '1d', volume: true,
+    chart: { style: 'candles', scale: 'normal', grid: true, inverted: false },
+    studies: { ema: false, rsi: false, enabled: [], settings: { fast: 12, slow: 26, source: 'close' }, markers: true },
+  };
+  await desk.save(key, layout, 'owner-a');
+  const studies = { ...layout.studies, mvrv: true, btcCosts: ['mean', 'lth'] };
+  await desk.save(key, { ...layout, studies }, 'owner-b');
+  const a = await (await desk.request('/api/state', 'owner-a')).json();
+  const b = await (await desk.request('/api/state', 'owner-b')).json();
+  assert.deepEqual(a.items[key].studies, layout.studies);
+  assert.deepEqual(b.items[key].studies, studies);
+  const spoofed = await desk.request('/api/state', 'owner-a', 'POST', { owner: 'owner-b', operations: [] });
+  assert.equal(spoofed.status, 409);
+});

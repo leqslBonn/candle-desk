@@ -1,6 +1,6 @@
 import { LineSeries, LineStyle, LineType, type IChartApi, type ISeriesApi, type Time } from 'lightweight-charts';
 import type { Candle } from './binance';
-import { loadMvrv, mvrvAtCandle, type MvrvPoint } from './mvrv';
+import { dailyPointAtCandle, loadMvrv, type DailyPoint } from './mvrv';
 import { balanceStudyPanes } from './study-panes';
 import { intervals, type Interval } from './timeframes';
 
@@ -20,20 +20,20 @@ export function bindMvrvStudy(chart: IChartApi) {
   let supported = false;
   let interval: Interval = '1d';
   let bars: readonly Candle[] = [];
-  let points: MvrvPoint[] = [];
+  let points: DailyPoint[] = [];
   let fetchedAt = 0;
   let attemptedAt = 0;
   let loading = false;
   let failed = false;
   let series: ISeriesApi<'Line'> | undefined;
   let cursor: Time | undefined;
-  const mapped = new Map<Time, MvrvPoint>();
+  const mapped = new Map<Time, DailyPoint>();
 
   try {
     enabled = localStorage.getItem(preferenceKey) === 'true';
     const saved = JSON.parse(localStorage.getItem(cacheKey) ?? 'null');
     if (Number.isFinite(saved?.fetchedAt) && saved.fetchedAt <= Date.now() && Array.isArray(saved?.points)) {
-      const cached: MvrvPoint[] = saved.points;
+      const cached: DailyPoint[] = saved.points;
       if (cached.length && cached.every((point, index) =>
         Number.isSafeInteger(point?.day) && Number.isFinite(point?.value) && (!index || cached[index - 1].day < point.day))) {
         points = cached;
@@ -58,7 +58,7 @@ export function bindMvrvStudy(chart: IChartApi) {
   }
 
   function project(candle: Candle, now: number) {
-    return mvrvAtCandle(points, candle.time, intervals[interval].seconds, interval === '1y', now);
+    return dailyPointAtCandle(points, candle.time, intervals[interval].seconds, interval === '1y', now);
   }
 
   function render() {

@@ -9,9 +9,9 @@ interface MetricRow {
   CapMVRVCur?: unknown;
 }
 
-export interface MvrvPoint { day: number; value: number }
+export interface DailyPoint { day: number; value: number }
 
-export function calculateMvrv(rows: readonly MetricRow[]): MvrvPoint[] {
+export function calculateMvrv(rows: readonly MetricRow[]): DailyPoint[] {
   const observations = new Map<number, { market: number; ratio: number }>();
   for (const row of rows) {
     if (row?.asset !== 'btc' || typeof row.time !== 'string' || !dailyTimestamp.test(row.time)) continue;
@@ -24,7 +24,7 @@ export function calculateMvrv(rows: readonly MetricRow[]): MvrvPoint[] {
   let count = 0;
   let mean = 0;
   let squared = 0;
-  const scores: MvrvPoint[] = [];
+  const scores: DailyPoint[] = [];
   for (const [day, { market, ratio }] of [...observations].sort(([a], [b]) => a - b)) {
     // Expanding population standard deviation through this date, using Welford's algorithm.
     count++;
@@ -39,7 +39,7 @@ export function calculateMvrv(rows: readonly MetricRow[]): MvrvPoint[] {
   return scores;
 }
 
-export async function loadMvrv(): Promise<MvrvPoint[]> {
+export async function loadMvrv(): Promise<DailyPoint[]> {
   const base = new URL(endpoint);
   base.search = new URLSearchParams({
     assets: 'btc', metrics: 'CapMrktCurUSD,CapMVRVCur', frequency: '1d', page_size: '10000',
@@ -67,8 +67,8 @@ export async function loadMvrv(): Promise<MvrvPoint[]> {
   return points;
 }
 
-export function mvrvAtCandle(points: readonly MvrvPoint[], open: number, seconds: number,
-  calendarYear: boolean, now: number): MvrvPoint | undefined {
+export function dailyPointAtCandle(points: readonly DailyPoint[], open: number, seconds: number,
+  calendarYear: boolean, now: number): DailyPoint | undefined {
   const close = calendarYear
     ? Date.UTC(new Date(open * 1_000).getUTCFullYear() + 1, 0, 1) / 1_000
     : open + seconds;

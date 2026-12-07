@@ -172,6 +172,16 @@
           <a href="https://github.com/coinmetrics/data" target="_blank" rel="noopener">Coin Metrics</a>
           <button id="mvrv-retry" type="button" hidden>ลองใหม่</button>
         </div>
+        <div id="btc-cost-legend" class="indicator-legend btc-cost-legend" hidden>
+          <span id="btc-cost-mean" hidden>True Market Mean <strong id="btc-cost-mean-value">—</strong> <small id="btc-cost-mean-date"></small></span>
+          <span id="btc-cost-sth" hidden>STH Realized Price <strong id="btc-cost-sth-value">—</strong> <small id="btc-cost-sth-date"></small></span>
+          <span id="btc-cost-lth" hidden>LTH Realized Price <strong id="btc-cost-lth-value">—</strong> <small id="btc-cost-lth-date"></small></span>
+          <span id="btc-cost-status" role="status"></span>
+          <a href="https://bitview.space/" target="_blank" rel="noopener">Bitview (bitview.space)</a>
+          <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>
+          <small>ข้อมูล USD รายวัน · จัดตามช่วงกราฟ</small>
+          <button id="btc-cost-retry" type="button" hidden>ลองใหม่</button>
+        </div>
         <div id="volume-profile-legend" class="indicator-legend volume-profile-legend" hidden>
           <span><strong>Volume Profile</strong> <span class="vp-up">ขึ้น</span> <span class="vp-down">ลง</span></span>
           <span id="vp-levels"></span>
@@ -402,7 +412,6 @@
         <label class="desk-check"><input id="study-bands" type="checkbox"> Bollinger Bands 20, 2σ</label>
         <label class="desk-check"><input id="study-vwap" type="checkbox"> VWAP รายวัน (UTC)</label>
         <label class="desk-check"><input id="study-macd" type="checkbox"> MACD 12/26/9</label>
-        <label class="desk-check"><input id="study-mvrv" type="checkbox" disabled> MVRV Z-Score · BTC รายวัน</label>
         <label class="desk-check"><input id="study-vp" type="checkbox" aria-controls="volume-profile-settings" disabled> Visible Range Volume Profile (VRVP)</label>
         <div class="cdc-settings" id="volume-profile-settings" hidden>
           <label>จำนวนแถว <input id="vp-rows" type="number" min="8" max="100" value="36"></label>
@@ -419,6 +428,13 @@
           <a href="https://www.tradingview.com/script/rGpAOoLi-CDC-ActionZone-V3-2020/" target="_blank" rel="noopener">CDC ActionZone V3 2020 โดย piriya33</a>
           <span id="cdc-error" role="status"></span>
         </div>
+        <fieldset class="btc-onchain-studies" id="btc-onchain-studies" hidden>
+          <legend>BTC On-chain</legend>
+          <label class="desk-check"><input id="study-mvrv" type="checkbox" disabled> MVRV Z-Score · BTC รายวัน</label>
+          <label class="desk-check"><input id="study-btc-mean" type="checkbox"> True Market Mean</label>
+          <label class="desk-check"><input id="study-btc-sth" type="checkbox"> Short-Term Holder Realized Price</label>
+          <label class="desk-check"><input id="study-btc-lth" type="checkbox"> Long-Term Holder Realized Price</label>
+        </fieldset>
       </div>
       <section class="desk-form study-preset-panel" aria-labelledby="study-preset-title">
         <h3 id="study-preset-title">ชุดอินดิเคเตอร์</h3>

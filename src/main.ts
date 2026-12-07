@@ -15,6 +15,7 @@ import { bindDrawingTools } from './drawing-tools';
 import { bindIndicators } from './indicators';
 import { bindAdvancedStudies } from './advanced-studies';
 import { bindMvrvStudy } from './mvrv-study';
+import { bindBtcCosts } from './btc-cost-study';
 import { bindVolumeProfile } from './volume-profile-study';
 import type { StudySetup } from './state-schema';
 import { bindChartView } from './chart-view';
@@ -187,14 +188,18 @@ const extraInterval = element<HTMLSelectElement>('extra-interval');
 const advanced = bindAdvancedStudies(chart, () => chartView.setData(visibleBars),
   (markers) => chartView.setMarkers(markers), (value) => formatPrice(value, currentMarket.digits));
 const mvrv = bindMvrvStudy(chart);
+const btcCosts = bindBtcCosts(chart);
 const volumeProfile = bindVolumeProfile(chart, priceSeries,
   () => ({ market: currentMarket, interval: currentInterval, bars: visibleBars, replay: replay.active() }),
   (value) => formatPrice(value, currentMarket.digits));
 const studySetup = {
-  setup: (): StudySetup => ({ ...advanced.setup(), mvrv: mvrv.enabled(), volumeProfile: volumeProfile.setup() }),
+  setup: (): StudySetup => ({
+    ...advanced.setup(), mvrv: mvrv.enabled(), btcCosts: btcCosts.setup(), volumeProfile: volumeProfile.setup(),
+  }),
   applySetup(value: StudySetup) {
     advanced.applySetup(value);
     mvrv.setEnabled(value.mvrv === true);
+    btcCosts.apply(value.btcCosts);
     volumeProfile.apply(value.volumeProfile);
   },
 };
@@ -297,6 +302,7 @@ function paintHistory(candles: readonly Candle[], resetView = false) {
   advanced.setData(visibleBars, replay.active());
   chartView.setData(visibleBars);
   mvrv.setData(visibleBars);
+  btcCosts.setData(visibleBars);
   volumeSeries.setData(isForex(currentMarket) ? [] : candles.map(volumePoint));
   drawings.setBars(visibleBars);
   drawings.setCutoff(replay.active() ? visibleBars.at(-1)?.time : undefined);
@@ -319,6 +325,7 @@ function appendVisible(candle: Candle) {
   advanced.update(candle, replay.active());
   chartView.update(candle);
   mvrv.update(candle, visibleBars);
+  btcCosts.update(candle, visibleBars);
   volumeProfile.refresh();
   if (!isForex(currentMarket)) volumeSeries.update(volumePoint(candle));
   indicators.update(candle);
@@ -490,6 +497,7 @@ function selectMarket(market: Market, interval: Interval) {
   advanced.setInterval(intervals[interval].seconds, forex);
   advanced.setData([]);
   mvrv.setMarket(market.symbol, interval);
+  btcCosts.setMarket(market.symbol, interval);
   volumeProfile.setMarket(market);
   comparison.reset();
   chart.timeScale().applyOptions({ timeVisible: intervals[interval].seconds < 86_400 });

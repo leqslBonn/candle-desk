@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { calculateMvrv, mvrvAtCandle } from '../src/mvrv.ts';
+import { calculateMvrv, dailyPointAtCandle } from '../src/mvrv.ts';
 
 const day = 86_400;
 const january1 = Date.UTC(2024, 0, 1) / 1_000;
@@ -26,10 +26,10 @@ test('the chart and Replay only see observations whose UTC days have ended', () 
   const early = { day: january1, value: 2.2 };
   const later = { day: january1 + day, value: 4.1 };
   const points = [early, later];
-  assert.equal(mvrvAtCandle(points, january1, 3_600, false, january1 + 2 * day), undefined);
-  assert.equal(mvrvAtCandle(points, january1, day, false, january1 + day - 60), undefined);
-  assert.equal(mvrvAtCandle(points, january1, day, false, january1 + 2 * day), early);
-  assert.equal(mvrvAtCandle(points, january1 + day, day, false, january1 + 2 * day), later);
+  assert.equal(dailyPointAtCandle(points, january1, 3_600, false, january1 + 2 * day), undefined);
+  assert.equal(dailyPointAtCandle(points, january1, day, false, january1 + day - 60), undefined);
+  assert.equal(dailyPointAtCandle(points, january1, day, false, january1 + 2 * day), early);
+  assert.equal(dailyPointAtCandle(points, january1 + day, day, false, january1 + 2 * day), later);
   const yearEnd = { day: Date.UTC(2024, 11, 31) / 1_000, value: 1.3 };
-  assert.equal(mvrvAtCandle([yearEnd], january1, 365 * day, true, Date.UTC(2025, 0, 1) / 1_000), yearEnd);
+  assert.equal(dailyPointAtCandle([yearEnd], january1, 365 * day, true, Date.UTC(2025, 0, 1) / 1_000), yearEnd);
 });

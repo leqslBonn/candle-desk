@@ -10,6 +10,7 @@ export function bindStudyPresets(desk: DeskState, actions: {
   const dialog = document.querySelector<HTMLDialogElement>('#study-dialog')!;
   const search = document.querySelector<HTMLInputElement>('#study-search')!;
   const filters = dialog.querySelectorAll<HTMLLabelElement>('label:has(> input[id^="study-"][type="checkbox"])');
+  const btcStudies = document.getElementById('btc-onchain-studies')!;
   const empty = document.getElementById('study-search-empty')!;
   const name = document.querySelector<HTMLInputElement>('#study-preset-name')!;
   const select = document.querySelector<HTMLSelectElement>('#study-preset-select')!;
@@ -25,9 +26,10 @@ export function bindStudyPresets(desk: DeskState, actions: {
       const panelId = row.querySelector('input[aria-controls]')?.getAttribute('aria-controls');
       const match = row.textContent.toLowerCase().includes(query);
       row.hidden = !match;
-      if (match) count++;
+      if (match && !row.closest('[hidden]')) count++;
       if (panelId) document.getElementById(panelId)?.classList.toggle('study-filter-hidden', !match);
     }
+    btcStudies.classList.toggle('study-filter-hidden', !btcStudies.querySelector('label:not([hidden])'));
     empty.hidden = count > 0;
   }
 

@@ -14,6 +14,8 @@ import { DeskState } from './state-store';
 import { bindDrawingTools } from './drawing-tools';
 import { bindIndicators } from './indicators';
 import { bindAdvancedStudies } from './advanced-studies';
+import { bindMvrvStudy } from './mvrv-study';
+import type { StudySetup } from './state-schema';
 import { bindChartView } from './chart-view';
 import { bindComparison } from './comparison';
 import { bindPriceAlerts } from './price-alerts';
@@ -183,6 +185,14 @@ let selectedTime: Time | undefined;
 const extraInterval = element<HTMLSelectElement>('extra-interval');
 const advanced = bindAdvancedStudies(chart, () => chartView.setData(visibleBars),
   (markers) => chartView.setMarkers(markers), (value) => formatPrice(value, currentMarket.digits));
+const mvrv = bindMvrvStudy(chart);
+const studySetup = {
+  setup: (): StudySetup => ({ ...advanced.setup(), mvrv: mvrv.enabled() }),
+  applySetup(value: StudySetup) {
+    advanced.applySetup(value);
+    mvrv.setEnabled(value.mvrv === true);
+  },
+};
 const chartView = bindChartView(chart, priceSeries, (time) => advanced.barColor(time),
   () => ({ market: currentMarket, interval: currentInterval, candles: visibleBars }));
 const alerts = bindPriceAlerts(desk, () => currentMarket);
@@ -281,6 +291,7 @@ function paintHistory(candles: readonly Candle[], resetView = false) {
   history = new Map(candles.map((candle) => [candle.time, candle]));
   advanced.setData(visibleBars, replay.active());
   chartView.setData(visibleBars);
+  mvrv.setData(visibleBars);
   volumeSeries.setData(isForex(currentMarket) ? [] : candles.map(volumePoint));
   drawings.setBars(visibleBars);
   drawings.setCutoff(replay.active() ? visibleBars.at(-1)?.time : undefined);
@@ -301,6 +312,7 @@ function appendVisible(candle: Candle) {
   else visibleBars.push(candle);
   advanced.update(candle, replay.active());
   chartView.update(candle);
+  mvrv.update(candle, visibleBars);
   if (!isForex(currentMarket)) volumeSeries.update(volumePoint(candle));
   indicators.update(candle);
   pine.setData(visibleBars, isForex(currentMarket));
@@ -368,7 +380,7 @@ const findLayoutMarket = (symbol: string) => symbol === bitcoin.symbol ? bitcoin
 bindLayouts(desk, {
   current: () => ({
     symbol: currentMarket.symbol, interval: currentInterval, chart: chartView.preferences(),
-    studies: advanced.setup(), volume: volumeToggle.getAttribute('aria-pressed') === 'true', second: second.snapshot(),
+    studies: studySetup.setup(), volume: volumeToggle.getAttribute('aria-pressed') === 'true', second: second.snapshot(),
   }),
   apply(layout) {
     const market = findLayoutMarket(layout.symbol);
@@ -378,7 +390,7 @@ bindLayouts(desk, {
     if (currentMarket.symbol !== market.symbol || currentInterval !== layout.interval) selectMarket(market, layout.interval);
     else if (replay.active()) replay.exit();
     chartView.applyPreferences(layout.chart);
-    advanced.applySetup(layout.studies);
+    studySetup.applySetup(layout.studies);
     volumeToggle.setAttribute('aria-pressed', String(layout.volume));
     updateVolumeView();
     second.set(layout.second && secondary ? { market: secondary, interval: layout.second.interval } : undefined);
@@ -470,6 +482,7 @@ function selectMarket(market: Market, interval: Interval) {
   pine.setData([], forex);
   advanced.setInterval(intervals[interval].seconds, forex);
   advanced.setData([]);
+  mvrv.setMarket(market.symbol, interval);
   comparison.reset();
   chart.timeScale().applyOptions({ timeVisible: intervals[interval].seconds < 86_400 });
   chartView.setMarket(market);
@@ -548,7 +561,7 @@ const initialForex = forexMarket(desiredSymbol);
 if (desiredSymbol === bitcoin.symbol || initialForex) desiredSymbol = undefined;
 chartView.restore();
 advanced.restore();
-bindStudyPresets(desk, advanced);
+bindStudyPresets(desk, studySetup);
 selectMarket(initialForex ?? bitcoin, initialForex ? lastForexInterval : currentInterval);
 coinLogoEvents.addEventListener('change', () => setCoinLogo(element('coin'), currentMarket, true));
 startCoinLogoRefresh();

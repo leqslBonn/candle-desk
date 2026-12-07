@@ -285,6 +285,9 @@ h2 { font-size: 1rem; font-weight: 650; margin: 0; }
 .compare-status { color: var(--legend-blue); }
 .advanced-legend { color: var(--text); }
 .advanced-legend span { white-space: nowrap; }
+.mvrv-legend :is(#mvrv-as-of, a) { color: var(--muted); }
+.mvrv-legend a { text-decoration: underline; text-underline-offset: 3px; }
+.mvrv-legend button { padding: 2px 7px; border: 1px solid var(--rule); border-radius: 5px; background: var(--control); color: var(--text); }
 .cdc-key { display: inline-flex; align-items: center; gap: 4px; margin-inline-start: 4px; }
 .cdc-key::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
 .cdc-buy { color: var(--up); }

@@ -166,6 +166,12 @@
           <span id="rsi-values" hidden>RSI 14 <strong id="rsi14">—</strong></span>
         </div>
         <div id="advanced-legend" class="indicator-legend advanced-legend" hidden></div>
+        <div id="mvrv-legend" class="indicator-legend mvrv-legend" hidden>
+          <span>MVRV Z-Score <strong id="mvrv-value">—</strong></span>
+          <span id="mvrv-as-of"></span>
+          <a href="https://github.com/coinmetrics/data" target="_blank" rel="noopener">Coin Metrics</a>
+          <button id="mvrv-retry" type="button" hidden>ลองใหม่</button>
+        </div>
         <div id="pine-legend" class="indicator-legend advanced-legend" hidden></div>
         <div id="compare-status" class="compare-status" hidden role="status"></div>
         <div id="chart-panes-grid" class="chart-panes-grid">
@@ -390,6 +396,7 @@
         <label class="desk-check"><input id="study-bands" type="checkbox"> Bollinger Bands 20, 2σ</label>
         <label class="desk-check"><input id="study-vwap" type="checkbox"> VWAP รายวัน (UTC)</label>
         <label class="desk-check"><input id="study-macd" type="checkbox"> MACD 12/26/9</label>
+        <label class="desk-check"><input id="study-mvrv" type="checkbox" disabled> MVRV Z-Score · BTC รายวัน</label>
         <label class="desk-check"><input id="study-cdc" type="checkbox"> CDC ActionZone V3</label>
         <div class="cdc-settings" id="cdc-settings" hidden>
           <label>EMA เร็ว <input id="cdc-fast" type="number" min="1" max="100" value="12"></label>

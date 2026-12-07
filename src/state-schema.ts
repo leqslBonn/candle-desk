@@ -36,6 +36,7 @@ export type AdvancedStudyKey = typeof advancedStudyKeys[number];
 export interface StudySetup {
   ema: boolean;
   rsi: boolean;
+  mvrv?: boolean;
   enabled: AdvancedStudyKey[];
   settings: CdcSettings;
   markers: boolean;
@@ -107,8 +108,9 @@ export function validCdcSettings(value: unknown): value is CdcSettings {
 
 function validStudySetup(value: unknown): value is StudySetup {
   if (!value || typeof value !== 'object') return false;
-  const { ema, rsi, enabled, settings, markers } = value as StudySetup;
+  const { ema, rsi, mvrv, enabled, settings, markers } = value as StudySetup;
   return typeof ema === 'boolean' && typeof rsi === 'boolean' && typeof markers === 'boolean'
+    && (mvrv === undefined || typeof mvrv === 'boolean')
     && Array.isArray(enabled) && enabled.length <= advancedStudyKeys.length && new Set(enabled).size === enabled.length
     && enabled.every((study) => advancedStudyKeys.includes(study)) && validCdcSettings(settings);
 }

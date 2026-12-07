@@ -25,22 +25,22 @@
     </header>
     <main class="roadmap-frame">
       <div class="roadmap-intro">
-        <p class="roadmap-updated">อัปเดต <time datetime="2026-12-05">5 ธ.ค. 2026</time></p>
+        <p class="roadmap-updated">อัปเดต <time datetime="2026-12-07">7 ธ.ค. 2026</time></p>
         <h1>สถานะการพัฒนา</h1>
         <p>เป้าหมายคือใช้ Candle Desk วิเคราะห์กราฟคริปโตประจำวันได้คล่อง ตั้งแต่ค้นหาเหรียญและตีเส้น ไปจนถึงเปิด Layout เดิมข้ามอุปกรณ์</p>
       </div>
       <div class="roadmap-overview">
         <section class="roadmap-summary" aria-labelledby="roadmap-progress-label">
           <h2 id="roadmap-progress-label">ความคืบหน้าตามแผน</h2>
-          <p class="roadmap-count"><strong id="roadmap-done">5</strong><span> / <span id="roadmap-total">7</span> ช่วงเสร็จ</span></p>
+          <p class="roadmap-count"><strong id="roadmap-done">6</strong><span> / <span id="roadmap-total">7</span> ช่วงเสร็จ</span></p>
           <div id="roadmap-meter" class="roadmap-meter" aria-hidden="true"></div>
           <p class="roadmap-muted">แต่ละช่วงใช้เวลาต่างกัน ตัวเลขนี้นับจำนวนช่วงที่ผ่านเกณฑ์</p>
         </section>
         <section class="roadmap-now" aria-labelledby="now-title">
-          <p class="roadmap-now-label"><span class="roadmap-dot"></span> กำลังทำ · ช่วง 6</p>
-          <h2 id="now-title">Replay และ Alerts</h2>
-          <p>Replay ย้อนแท่งได้ และกฎราคาที่เปิดตรวจย้อนหลังสามารถเช็กจากแท่ง 1 นาทีที่ปิดแล้วได้</p>
-          <p class="roadmap-muted">กำลังตรวจการเชื่อมงานตามรอบเพื่อส่งแจ้งเตือนขณะปิดหน้าเว็บ</p>
+          <p class="roadmap-now-label"><span class="roadmap-dot"></span> รอตรวจการส่งจริง · ช่วง 6</p>
+          <h2 id="now-title">เปิดตรวจราคาอัตโนมัติทุกชั่วโมง</h2>
+          <p>กฎที่เปิดตรวจย้อนหลังในบัญชีเจ้าของจะถูกเช็กจากแท่ง Binance ที่ปิดแล้ว และแจ้งผ่าน ChatGPT เมื่อพบรายการใหม่</p>
+          <p class="roadmap-muted">ทดสอบทางเดินข้อมูลบนไซต์จริงแล้ว ยังรอการส่งแจ้งเตือนเมื่อมีกฎเข้าเงื่อนไข</p>
           <a href="/?symbol=BTCUSDT&amp;interval=1h">ลองบนกราฟ BTC/USDT</a>
           <a href="/install.html">ติดตั้ง Candle Desk บนมือถือ</a>
         </section>
@@ -84,6 +84,7 @@
               <div class="phase-detail">
                 <p><strong>เสร็จแล้ว</strong> ปุ่มจัดรายการย้ายเหรียญระหว่าง Big Cap กับซิ่งและเลื่อนขึ้นลงได้ เมนูอินดิเคเตอร์ค้นหาและบันทึกชุดอย่าง CDC + EMA ได้</p>
                 <p><strong>ทดสอบแล้ว</strong> เปิดชุดอินดิเคเตอร์เดิมและเห็นลำดับเหรียญเดียวกันจากอีกเบราว์เซอร์ด้วยบัญชีทดสอบเดียวกัน</p>
+                <p><strong>แถบย่อ</strong> เดสก์ท็อปเริ่มที่ 204–246 พิกเซล ใช้ปุ่มลูกศรในแถบเพื่อกางตารางเต็ม และปุ่มปิดเพื่อคืนพื้นที่ทั้งหมดให้กราฟ</p>
               </div>
             </details>
           </li>
@@ -99,35 +100,38 @@
           </li>
           <li data-status="active">
             <details open>
-              <summary><span class="phase-number" aria-hidden="true"></span><span class="phase-name">Replay และ Alerts<small>Replay ย้อนแท่งได้ · แจ้งเตือนตอนปิดหน้ายังเหลือ</small></span><span class="phase-status">กำลังทำ</span><span class="phase-caret" aria-hidden="true"></span></summary>
+              <summary><span class="phase-number" aria-hidden="true"></span><span class="phase-name">Replay และ Alerts<small>ตั้งให้ตรวจทุกชั่วโมงแล้ว · รอแจ้งเตือนจริง</small></span><span class="phase-status">รอตรวจการส่ง</span><span class="phase-caret" aria-hidden="true"></span></summary>
               <div class="phase-detail">
                 <p><strong>เสร็จรอบนี้</strong> Replay เดินหน้า ย้อนแท่ง และเริ่มใหม่จากจุดเดิมได้ ข้อมูลที่แสดงและส่งออกจำกัดตามแท่งที่เล่นถึง</p>
                 <p><strong>ตรวจย้อนหลังได้</strong> กดตรวจในหน้าแจ้งเตือนเพื่อค้นหาการข้ามราคาที่แท่ง 1 นาทียืนยันได้ ภายใน 24 ชั่วโมงที่ผ่านมา</p>
-                <p><strong>เหลือ</strong> เปิดงานตรวจราคาตามรอบและยืนยันการส่งแจ้งเตือนขณะปิดหน้าเว็บ</p>
+                <p><strong>ตั้งงานแล้ว</strong> ChatGPT ตรวจทุกชั่วโมงเฉพาะกฎที่เปิดตรวจย้อนหลังในบัญชีเจ้าของ ทดสอบอ่านและตรวจแท่งจริงบนไซต์แล้ว</p>
+                <p><strong>รอตรวจ</strong> การแจ้งเตือนถึงอุปกรณ์เมื่อเกิดสัญญาณจริง ความถี่ขณะปิดแอปเป็นรายชั่วโมง</p>
               </div>
             </details>
           </li>
-          <li data-status="planned">
+          <li data-status="done">
             <details>
-              <summary><span class="phase-number" aria-hidden="true"></span><span class="phase-name">ทดสอบเทียบการใช้งาน<small>ประมาณ 2–3 วันทำงาน</small></span><span class="phase-status">วางแผนแล้ว</span><span class="phase-caret" aria-hidden="true"></span></summary>
+              <summary><span class="phase-number" aria-hidden="true"></span><span class="phase-name">ทดสอบเทียบการใช้งาน<small>เดสก์ท็อปและมือถือจำลอง · มีผลจับเวลาแล้ว</small></span><span class="phase-status">เสร็จ</span><span class="phase-caret" aria-hidden="true"></span></summary>
               <div class="phase-detail">
-                <p><strong>เกณฑ์ผ่าน</strong> รันชุดทดสอบเดิมบนเดสก์ท็อปและมือถือ วัดจำนวนคลิกและเวลาที่ใช้ รวมถึงตรวจว่าการลากเส้น ซิงก์ และเรียก Layout ทำงานครบ</p>
+                <p><strong>ทดสอบแล้ว</strong> เปลี่ยนคู่และช่วงเวลา จัดการเส้น สลับบัญชีในเบราว์เซอร์เดียว กู้เส้นข้ามจอ เปิด Layout และส่งออก Replay</p>
+                <p><strong>ผลจับเวลา</strong> ทดสอบอัตโนมัติ Chrome เดสก์ท็อปและหน้าจอ iPhone 13 จำลอง อย่างละสามรอบ</p>
+                <a href="#benchmark">ดูผลเทียบการใช้งาน</a>
               </div>
             </details>
           </li>
         </ol>
       </section>
       <section class="roadmap-benchmark" id="benchmark" aria-labelledby="benchmark-title">
-        <div class="roadmap-section-heading"><h2 id="benchmark-title">ผลเทียบรอบแรก</h2></div>
-        <p class="benchmark-method">ทดสอบเส้นทางบนกราฟ Binance คู่ BTC/USDT และ ETH/USDT การจับเวลาผู้ใช้และการลองบันทึก Layout บนบัญชี TradingView อยู่ในรอบทดสอบถัดไป</p>
+        <div class="roadmap-section-heading"><h2 id="benchmark-title">ผลเทียบการใช้งาน</h2></div>
+        <p class="benchmark-method">จับเวลาตั้งแต่เริ่มกดจนกราฟ Candle Desk มีข้อมูลครบ ใช้ค่ามัธยฐานสามรอบใน Chrome แต่ละขนาดหน้าจอ ส่วน TradingView บันทึกจำนวนคลิกจากรอบแรกและอ้างอิงคู่มือสำหรับการเซฟ Layout</p>
         <table class="benchmark-table">
           <thead><tr><th scope="col">งานที่ทดสอบ</th><th scope="col">Candle Desk</th><th scope="col">TradingView</th></tr></thead>
           <tbody>
-            <tr><th scope="row">เปลี่ยนคู่ BTC → ETH</th><td>ทดสอบผ่านด้วย Watchlist และทางลัด <kbd>/</kbd> → <kbd>Enter</kbd></td><td>ทดสอบผ่านจากชื่อคู่บนแถบบน แล้วเลือก Binance Spot</td></tr>
-            <tr><th scope="row">เปลี่ยน 1H → 1D → 1W</th><td>ทดสอบผ่านจากปุ่มบนกราฟ กดหนึ่งครั้งต่อช่วง</td><td>ทดสอบผ่านจากเมนู Timeframe ใช้สองคลิกต่อช่วงในหน้าที่ทดสอบ</td></tr>
-            <tr><th scope="row">ตีเส้นและกลับมาแก้</th><td>ทดสอบสร้าง ลาก และโหลดเส้นเดิมกลับมา แผงจัดการเส้นอยู่ในช่วง 3</td><td>ตรวจพบ Magnet, Lock, Hide และเปิด Object Tree ได้จากแถบขวา</td></tr>
-            <tr><th scope="row">เพิ่มและเก็บอินดิเคเตอร์</th><td>เปิด EMA, RSI และ CDC ได้ งานค้นหาและเซฟชุดอยู่ในช่วง 4</td><td>เปิดหน้าค้นหาได้ คู่มือระบุว่าบันทึกชุดอินดิเคเตอร์ได้</td></tr>
-            <tr><th scope="row">บันทึก Layout และเปิดกราฟคู่</th><td>มีการซิงก์เส้นตามคู่และ Timeframe งานบันทึก Layout อยู่ในช่วง 5</td><td>อ้างอิงคู่มือ Layout เรื่องการบันทึก workspace และการซิงก์หลายกราฟ</td></tr>
+            <tr><th scope="row">เปลี่ยนคู่ BTC → ETH</th><td>2 ครั้งและพิมพ์ชื่อคู่ · เดสก์ท็อป 0.24 วินาที · มือถือจำลอง 0.28 วินาที</td><td>กดชื่อคู่ พิมพ์ชื่อ แล้วเลือก Binance Spot ในหน้าที่ทดสอบ</td></tr>
+            <tr><th scope="row">เปลี่ยน 1H → 1D → 1W</th><td>2 ครั้ง · เดสก์ท็อป 0.36 วินาที · มือถือจำลอง 0.45 วินาที</td><td>4 คลิกผ่านเมนู Timeframe ในหน้าที่ทดสอบ</td></tr>
+            <tr><th scope="row">ตีเส้นและกลับมาแก้</th><td>ทดสอบลาก ล็อก ซ่อน ปรับ Fibonacci และกู้เส้นเป็นสำเนาจากประวัติ</td><td>ตรวจพบ Magnet, Lock, Hide และเปิด Object Tree ได้จากแถบขวา</td></tr>
+            <tr><th scope="row">เพิ่มและเก็บอินดิเคเตอร์</th><td>ทดสอบเซฟชุด CDC + EMA แล้วเรียกบนอีกหน้าจอของบัญชีเดียวกัน</td><td>เปิดหน้าค้นหาได้ คู่มือระบุว่าบันทึกชุดอินดิเคเตอร์ได้</td></tr>
+            <tr><th scope="row">บันทึก Layout และเปิดกราฟคู่</th><td>ทดสอบเปิด BTC 1H + ETH 1D บนอีกหน้าจอ และแยกประวัติเส้นระหว่างบัญชี A กับ B</td><td>อ้างอิงคู่มือ Layout เรื่องการบันทึก workspace และการซิงก์หลายกราฟ</td></tr>
           </tbody>
         </table>
         <nav class="benchmark-sources" aria-label="แหล่งอ้างอิง TradingView">

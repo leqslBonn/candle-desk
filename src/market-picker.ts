@@ -2,6 +2,7 @@ import { loadDirectory, loadRankedMarkets, type Market, type MarketTicker } from
 import { forexMarkets, pairName } from './fx-markets';
 import type { DeskState } from './state-store';
 import { isWatchlistOrder, type WatchlistOrder } from './state-schema';
+import { coinLogoEvents, setCoinLogo } from './coin-logos';
 
 const priceFormats = new Map<number, Intl.NumberFormat>();
 const bigCap = new Set([
@@ -9,7 +10,11 @@ const bigCap = new Set([
   'XLM', 'HBAR', 'SUI', 'AVAX', 'TON', 'DOT', 'LTC', 'UNI', 'ZEC', 'NEAR',
 ]);
 const watchlistKey = 'candle-desk.watchlist-open.v1';
-const watchlistWidthKey = 'candle-desk.watchlist-wide.v1';
+const watchlistPresetKey = 'candle-desk.watchlist-wide.v1';
+const watchlistWidthKey = 'candle-desk.watchlist-width.v1';
+const minimumWatchlistWidth = 204;
+const maximumWatchlistWidth = 520;
+const wideTableWidth = 304;
 const orderKey = 'watchlist:config';
 type Group = keyof WatchlistOrder;
 const groupNames: Record<Group, string> = { bigcap: 'Big Cap', fast: 'ซิ่ง' };
@@ -37,6 +42,7 @@ export function bindMarketPicker(
 ) {
   const panel = document.getElementById('markets')!;
   const slot = document.getElementById('markets-slot')!;
+  const resize = document.getElementById('watchlist-resize')!;
   const dialog = document.querySelector<HTMLDialogElement>('#markets-dialog')!;
   const trigger = document.getElementById('markets-trigger')!;
   const close = document.getElementById('markets-close')!;
@@ -72,8 +78,15 @@ export function bindMarketPicker(
   let favoritesOnly = false;
   let watchlistOpen = true;
   let watchlistWide = false;
+  let watchlistWidth: number | null = null;
   try { watchlistOpen = localStorage.getItem(watchlistKey) !== 'false'; } catch { /* Default to open. */ }
-  try { watchlistWide = localStorage.getItem(watchlistWidthKey) === 'true'; } catch { /* Use a compact list. */ }
+  try {
+    watchlistWide = localStorage.getItem(watchlistPresetKey) === 'true';
+    const savedWidth = Number(localStorage.getItem(watchlistWidthKey));
+    if (Number.isInteger(savedWidth) && savedWidth >= minimumWatchlistWidth && savedWidth <= maximumWatchlistWidth) {
+      watchlistWidth = savedWidth;
+    }
+  } catch { /* Use the default width. */ }
   let favorites = '';
   let orderSignature = '';
 
@@ -127,8 +140,8 @@ export function bindMarketPicker(
       base.className = 'market-ticker';
       badge.className = 'ticker-monogram';
       badge.style.setProperty('--ticker-hue', String((row.base.charCodeAt(0) * 29) % 360));
-      badge.textContent = row.base === 'BTC' ? '₿' : row.base.slice(0, 1);
       badge.setAttribute('aria-hidden', 'true');
+      setCoinLogo(badge, row);
       const text = document.createElement('span');
       text.textContent = row.base;
       base.append(badge, text);
@@ -332,12 +345,35 @@ export function bindMarketPicker(
     event.preventDefault();
     focusSearch();
   });
+  function widthLimit() {
+    return Math.min(maximumWatchlistWidth, Math.round(workspace.clientWidth * .48));
+  }
+  function clampWidth(width: number) {
+    return Math.max(minimumWatchlistWidth, Math.min(widthLimit(), Math.round(width)));
+  }
+  function updateWidth() {
+    const custom = !mobile.matches && watchlistWidth !== null ? clampWidth(watchlistWidth) : null;
+    const wide = custom === null ? watchlistWide : custom >= wideTableWidth;
+    if (custom === null) workspace.style.removeProperty('--watchlist-width');
+    else workspace.style.setProperty('--watchlist-width', `${custom}px`);
+    workspace.classList.toggle('watchlist-wide', wide);
+    size.setAttribute('aria-pressed', String(wide));
+    size.title = wide ? 'ย่อรายการเหรียญ' : 'ขยายตารางเหรียญ';
+    if (mobile.matches || !watchlistOpen) return;
+    resize.setAttribute('aria-valuemin', String(minimumWatchlistWidth));
+    resize.setAttribute('aria-valuemax', String(widthLimit()));
+    resize.setAttribute('aria-valuenow', String(custom ?? Math.round(slot.getBoundingClientRect().width)));
+  }
+  function saveWidth() {
+    try {
+      if (watchlistWidth === null) localStorage.removeItem(watchlistWidthKey);
+      else localStorage.setItem(watchlistWidthKey, String(watchlistWidth));
+    } catch { /* Keep the width for this session. */ }
+  }
   function updateVisibility() {
     workspace.classList.toggle('watchlist-collapsed', !mobile.matches && !watchlistOpen);
-    workspace.classList.toggle('watchlist-wide', watchlistWide);
-    size.setAttribute('aria-pressed', String(watchlistWide));
-    size.title = watchlistWide ? 'ย่อรายการเหรียญ' : 'ขยายตารางเหรียญ';
     slot.hidden = !mobile.matches && !watchlistOpen;
+    updateWidth();
     watchlistToggle.setAttribute('aria-expanded', String(watchlistOpen));
     if (mobile.matches) trigger.setAttribute('aria-haspopup', 'dialog');
     else trigger.removeAttribute('aria-haspopup');
@@ -349,10 +385,47 @@ export function bindMarketPicker(
   }
   watchlistToggle.addEventListener('click', () => showWatchlist(!watchlistOpen));
   size.addEventListener('click', () => {
-    watchlistWide = !watchlistWide;
-    try { localStorage.setItem(watchlistWidthKey, String(watchlistWide)); } catch { /* Keep the setting for this session. */ }
-    updateVisibility();
+    watchlistWide = !workspace.classList.contains('watchlist-wide');
+    watchlistWidth = null;
+    saveWidth();
+    try { localStorage.setItem(watchlistPresetKey, String(watchlistWide)); } catch { /* Keep the setting for this session. */ }
+    updateWidth();
   });
+  let drag: { pointer: number; x: number; width: number; previous: number | null } | undefined;
+  resize.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0 || drag) return;
+    event.preventDefault();
+    drag = { pointer: event.pointerId, x: event.clientX, width: slot.getBoundingClientRect().width, previous: watchlistWidth };
+    resize.setPointerCapture(event.pointerId);
+  });
+  resize.addEventListener('pointermove', (event) => {
+    if (!drag || event.pointerId !== drag.pointer || mobile.matches) return;
+    watchlistWidth = clampWidth(drag.width + drag.x - event.clientX);
+    updateWidth();
+  });
+  resize.addEventListener('pointerup', (event) => {
+    if (event.pointerId !== drag?.pointer) return;
+    drag = undefined;
+    saveWidth();
+  });
+  resize.addEventListener('lostpointercapture', (event) => {
+    if (event.pointerId !== drag?.pointer) return;
+    watchlistWidth = drag.previous;
+    drag = undefined;
+    updateWidth();
+  });
+  resize.addEventListener('keydown', (event) => {
+    const current = slot.getBoundingClientRect().width;
+    const widths: Record<string, number> = {
+      ArrowLeft: current + 24, ArrowRight: current - 24, Home: minimumWatchlistWidth, End: widthLimit(),
+    };
+    if (!Object.hasOwn(widths, event.key)) return;
+    event.preventDefault();
+    watchlistWidth = clampWidth(widths[event.key]);
+    updateWidth();
+    saveWidth();
+  });
+  window.addEventListener('resize', updateWidth);
   close.addEventListener('click', () => {
     if (dialog.open) dialog.close();
     else { showWatchlist(false); watchlistToggle.focus(); }
@@ -367,6 +440,13 @@ export function bindMarketPicker(
   updateVisibility();
   retry.addEventListener('click', () => void refresh());
   window.addEventListener('online', () => void refresh());
+  coinLogoEvents.addEventListener('change', () => {
+    for (const button of list.querySelectorAll<HTMLElement>('[data-symbol]')) {
+      const market = directory?.get(button.dataset.symbol!);
+      const badge = button.querySelector<HTMLElement>('.ticker-monogram');
+      if (market && badge) setCoinLogo(badge, market);
+    }
+  });
   setInterval(() => {
     if (document.visibilityState === 'visible') void refresh();
   }, 120_000);

@@ -8,6 +8,7 @@ import {
 } from 'lightweight-charts';
 import { BinanceFeed, intervals, type Candle, type FeedStatus, type FeedView, type Interval } from './binance';
 import { bindMarketPicker, direction, formatPrice, percent } from './market-picker';
+import { coinLogoEvents, setCoinLogo, startCoinLogoRefresh } from './coin-logos';
 import { bitcoin, type Market } from './markets';
 import { DeskState } from './state-store';
 import { bindDrawingTools } from './drawing-tools';
@@ -420,7 +421,7 @@ function selectMarket(market: Market, interval: Interval) {
   element('market-quote').textContent = market.quote ?? 'USDT';
   element('market-currency').textContent = market.quote ?? 'USDT';
   element('market-name').textContent = market.name === market.base ? 'Binance Spot' : market.name;
-  element('coin').textContent = forex ? '€' : market.base === 'BTC' ? '₿' : market.base.slice(0, 1);
+  setCoinLogo(element('coin'), market, true);
   element<HTMLAnchorElement>('source').href = forex ? ecbReferenceUrl : `https://www.binance.com/en/trade/${encodeURIComponent(market.base)}_USDT`;
   element('source-name').textContent = forex ? 'ECB' : 'Binance Spot';
   element('quote-caption').textContent = forex ? (interval === '1y' ? 'อัตราอ้างอิงสิ้นปี ECB' : 'อัตราอ้างอิง ECB') : 'ราคาล่าสุด';
@@ -549,5 +550,7 @@ chartView.restore();
 advanced.restore();
 bindStudyPresets(desk, advanced);
 selectMarket(initialForex ?? bitcoin, initialForex ? lastForexInterval : currentInterval);
+coinLogoEvents.addEventListener('change', () => setCoinLogo(element('coin'), currentMarket, true));
+startCoinLogoRefresh();
 void picker.refresh();
 void desk.sync();

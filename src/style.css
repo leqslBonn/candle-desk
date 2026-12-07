@@ -84,8 +84,13 @@ button { font: inherit; cursor: pointer; }
 .brand-icon { width: 34px; height: 34px; color: var(--gold); --mark-detail: var(--on-gold); }
 .source { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font-size: .875rem; }
 .source-icon { color: var(--gold); font-size: 1.25rem; line-height: 1; }
-.workspace { display: grid; grid-template-columns: minmax(0, 1fr) clamp(204px, 17vw, 246px); gap: 11px; }
-.workspace.watchlist-wide { grid-template-columns: minmax(0, 1fr) clamp(296px, 28vw, 370px); }
+.workspace {
+  --watchlist-preset: clamp(204px, 17vw, 246px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--watchlist-width, var(--watchlist-preset));
+  gap: 11px;
+}
+.workspace.watchlist-wide { --watchlist-preset: clamp(296px, 28vw, 370px); }
 .workspace.watchlist-collapsed { grid-template-columns: minmax(0, 1fr); }
 .topbar { background: var(--page); }
 .topbar-actions { display: flex; align-items: center; gap: 12px; }
@@ -376,7 +381,26 @@ body[data-market-source="ecb"] .legend #close { color: var(--gold); }
   .drawing-group { max-width: 100%; }
 }
 
-.markets-slot { min-width: 0; margin-top: 13px; }
+.markets-slot { position: relative; min-width: 0; margin-top: 13px; }
+.watchlist-resize {
+  position: absolute;
+  inset: 0 100% 0 auto;
+  width: 11px;
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+}
+.watchlist-resize::before {
+  content: '';
+  position: absolute;
+  inset: 0 4px;
+  margin-block: auto;
+  height: 36px;
+  border-radius: 3px;
+  background: var(--border-strong);
+}
+.watchlist-resize:is(:hover, :focus-visible, :active)::before { background: var(--gold); }
+.watchlist-resize:active::before { height: 100%; }
 .markets {
   background: var(--panel);
   border: 1px solid var(--rule);
@@ -430,6 +454,18 @@ body[data-market-source="ecb"] .legend #close { color: var(--gold); }
 .market-ticker { font-weight: 650; display: flex; align-items: center; gap: 6px; }
 .market-ticker > span:last-child { overflow: hidden; text-overflow: ellipsis; }
 .ticker-monogram { display: inline-grid; place-items: center; flex: 0 0 19px; height: 19px; border-radius: 50%; color: hsl(var(--ticker-hue) 90% 84%); background: hsl(var(--ticker-hue) 60% 27%); font-size: .7rem; }
+:is(.coin, .ticker-monogram) { position: relative; }
+:is(.coin, .ticker-monogram) img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: inherit;
+  visibility: hidden;
+}
+.has-coin-logo { color: transparent; background: transparent; border-color: transparent; }
+.has-coin-logo img { visibility: visible; }
 .market-source-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: auto; padding: 7px 12px; border-top: 1px solid var(--rule); }
 .market-source-switch button { width: 100%; border: 1px solid var(--rule); background: var(--control); color: var(--text); border-radius: 6px; min-height: 33px; font-size: .875rem; }
 .study-preset-panel { border-top: 1px solid var(--rule); }

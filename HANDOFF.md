@@ -1,6 +1,6 @@
 # Candle Desk
 
-Last agent · Claude · 2026-12-08 (Bangkok) · Local commit `9afb5cd` (not deployed).
+Last agent · Claude · 2026-12-08 (Bangkok) · Local commits `9afb5cd` and `58f2c58` (not deployed).
 Verified live release · commit `5260fd1` on the [existing private ChatGPT Site](https://candle-desk-bonn.leqslbonn.chatgpt.site), published by Codex.
 
 ## Live as of `5260fd1`
@@ -8,11 +8,12 @@ Verified live release · commit `5260fd1` on the [existing private ChatGPT Site]
 - Ratio search: `ETH/BTC` or `ETHUSDT/BTCUSDT`. Open and close divide prices from matching bars, and H~ and L~ are estimates.
 - TOTAL, TOTAL2 and TOTAL3 charts use CoinGecko global samples in USD billions, stored in D1 (migration `0003_market_cap`). Collection started at launch, and a browser fallback submits a sample when the Worker cannot.
 
-## Local, waiting for deploy: `9afb5cd`
+## Local, waiting for deploy: `9afb5cd`, `58f2c58`
 
 - Indicator readouts no longer run as one long ribbon above the chart that scrolls off to the right. They sit over the chart's top-left, one line per indicator, TradingView style, with the same 12px font.
 - Lines, in order: EMA, RSI, SMA 20/50/200, BB, VWAP, MACD, CDC, MVRV, BTC cost basis, VRVP, Pine.
 - Each line has a translucent chart-coloured backing. Links and buttons stay clickable, and the rest lets the mouse through to the chart.
+- `58f2c58`: a chevron at the top of the readouts collapses them all, TradingView style. Collapsed, it shows how many lines are hidden. The choice is kept in localStorage (`candle-desk.readouts.v1`), in `src/readout-toggle.ts`.
 - The "load older" button moved to the top centre of the chart.
 - This change is client-only: no Worker or D1 changes. A deploy still publishes client and Worker together as usual.
 
@@ -31,11 +32,10 @@ Verified live release · commit `5260fd1` on the [existing private ChatGPT Site]
 
 ## Next
 
-- Codex: publish `9afb5cd` to the same Site, then check the readouts on the live chart.
+- Codex: publish `58f2c58` (includes `9afb5cd`) to the same Site, then check the readouts on the live chart.
 - Confirm unattended CoinGecko sampling before relying on continuous TOTAL history.
 - TOTAL legs such as `TOTAL3/BTCUSDT` are still pending.
 
 ## Open questions
 
-- With many studies on, the stacked lines cover a lot of a phone-sized chart. A collapse toggle like TradingView's could follow if needed.
 - Friend invitation emails: none have been sent.

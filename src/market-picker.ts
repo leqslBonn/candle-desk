@@ -1,4 +1,5 @@
-import { loadDirectory, loadRankedMarkets, type Market, type MarketTicker } from './markets';
+import { isFutures, isFuturesSymbol, loadDirectory, loadRankedMarkets, type Market, type MarketTicker } from './markets';
+import { loadFuturesDirectory, loadFuturesTickers, stockRows, type FuturesAsset, type StockGroup } from './futures-markets';
 import { forexMarkets, pairName } from './fx-markets';
 import type { DeskState } from './state-store';
 import { isWatchlistOrder, type WatchlistOrder } from './state-schema';
@@ -17,9 +18,22 @@ const watchlistWidthKey = 'candle-desk.watchlist-width.v1';
 const minimumWatchlistWidth = 204;
 const maximumWatchlistWidth = 520;
 const wideTableWidth = 304;
+const sectionKey = 'candle-desk.market-section.v1';
+const stockGroupKey = 'candle-desk.stock-group.v1';
 const orderKey = 'watchlist:config';
 type Group = keyof WatchlistOrder;
 const groupNames: Record<Group, string> = { bigcap: 'Big Cap', fast: 'ซิ่ง' };
+/** Crypto, stocks and commodities never share one list: each section has its own rows, search and filters. */
+type Section = 'crypto' | FuturesAsset;
+const sections: Section[] = ['crypto', 'stock', 'commodity'];
+const sectionText: Record<Section, { title: string; column: string; search: string; label: string; noun: string }> = {
+  crypto: { title: 'ตลาดคริปโต', column: 'คู่ USDT', search: 'ค้นหา เช่น ETH, SOL หรือ ETH/BTC', label: 'คริปโต', noun: 'คู่' },
+  stock: { title: 'หุ้น · Binance Futures', column: 'หุ้น · Perp', search: 'ค้นหาหุ้น เช่น NVDA, AAPL หรือ QQQ', label: 'หุ้น', noun: 'ตัว' },
+  commodity: { title: 'ทอง น้ำมัน และโลหะ', column: 'สินค้า · Perp', search: 'ค้นหา เช่น XAU หรือ CL', label: 'ทอง·น้ำมัน', noun: 'ตัว' },
+};
+const stockGroupText: Record<StockGroup, string> = {
+  tech: 'หุ้นเทคโนโลยีรายใหญ่', etf: 'ETF และกองทุนดัชนี', all: 'เรียงตามมูลค่าซื้อขาย 24 ชม.',
+};
 export const percent = new Intl.NumberFormat('en-US', {
   style: 'percent', minimumFractionDigits: 2, maximumFractionDigits: 2, signDisplay: 'exceptZero',
 });
@@ -67,12 +81,31 @@ export function bindMarketPicker(
   const down = document.querySelector<HTMLButtonElement>('#watchlist-down')!;
   const move = document.querySelector<HTMLButtonElement>('#watchlist-move')!;
   const editorStatus = document.getElementById('watchlist-editor-status')!;
+  const title = document.getElementById('markets-title')!;
+  const columnName = document.getElementById('market-column-name')!;
+  const elsewhere = document.querySelector<HTMLButtonElement>('#markets-elsewhere')!;
+  const editButton = document.getElementById('watchlist-edit')!;
+  const sectionButtons = new Map(sections.map((name) => [name, document.getElementById(`section-${name}`)!]));
+  const stockButtons = new Map((['tech', 'etf', 'all'] as const).map((name) => [name, document.getElementById(`markets-stock-${name}`)!]));
   const workspace = document.querySelector<HTMLElement>('main.workspace')!;
   const mobile = matchMedia('(max-width: 980px)');
 
   let directory: Map<string, Market> | undefined;
   let directoryTime = 0;
   let markets: MarketTicker[] = [];
+  let futuresDirectory: Map<string, Market> | undefined;
+  let futuresDirectoryTime = 0;
+  let futuresMarkets: MarketTicker[] = [];
+  let futuresFailed = false;
+  let futuresLoading = false;
+  let section: Section = 'crypto';
+  let stockGroup: StockGroup = 'tech';
+  try {
+    const savedSection = localStorage.getItem(sectionKey);
+    if (sections.includes(savedSection as Section)) section = savedSection as Section;
+    const savedGroup = localStorage.getItem(stockGroupKey);
+    if (savedGroup === 'tech' || savedGroup === 'etf' || savedGroup === 'all') stockGroup = savedGroup;
+  } catch { /* Start with crypto. */ }
   let activeSymbol = 'BTCUSDT';
   let loading = false;
   let failed = false;
@@ -129,6 +162,7 @@ export function bindMarketPicker(
   }
 
   function resolve(symbol: string): Market | undefined {
+    if (isFuturesSymbol(symbol)) return futuresDirectory?.get(symbol);
     const legs = ratioLegs(symbol);
     if (legs) return resolveRatio(legs);
     const cap = capMarket(symbol);
@@ -179,11 +213,128 @@ export function bindMarketPicker(
   function favoriteDerived() {
     return Object.keys(state.items()).flatMap((key) => {
       const market = key.startsWith('favorite:') ? resolve(key.slice(9)) : undefined;
-      return market?.source ? [market] : [];
+      return market?.source && !isFutures(market) ? [market] : [];
     });
   }
 
+  function tickerRow(row: MarketTicker) {
+    const button = document.createElement('button');
+    button.className = 'market-row';
+    button.type = 'button';
+    button.dataset.symbol = row.symbol;
+    button.setAttribute('aria-label', isFutures(row) ? `${row.base} ${row.name}` : pairName(row));
+    button.setAttribute('aria-current', String(row.symbol === activeSymbol));
+    const base = document.createElement('span');
+    const badge = document.createElement('span');
+    const value = document.createElement('span');
+    const difference = document.createElement('span');
+    const change = document.createElement('span');
+    base.className = 'market-ticker';
+    badge.className = 'ticker-monogram';
+    badge.style.setProperty('--ticker-hue', String((row.base.charCodeAt(0) * 29) % 360));
+    badge.setAttribute('aria-hidden', 'true');
+    setCoinLogo(badge, row);
+    const text = document.createElement('span');
+    text.textContent = row.base;
+    base.append(badge, text);
+    base.title = row.name;
+    value.textContent = formatPrice(row.price, row.digits);
+    value.title = value.textContent;
+    difference.textContent = (row.priceChange > 0 ? '+' : '') + formatPrice(row.priceChange, row.digits);
+    difference.className = 'market-difference';
+    difference.dataset.direction = direction(row.priceChange);
+    change.textContent = percent.format(row.change);
+    change.title = `${change.textContent} · ${difference.textContent} USDT`;
+    change.dataset.direction = direction(row.change);
+    button.append(base, value, difference, change);
+    return button;
+  }
+
+  function normalized(value: string) {
+    return value.trim().toUpperCase().replace(/[\s/_-]/g, '');
+  }
+
+  function matches(market: Market, query: string) {
+    return market.symbol.includes(query) || pairName(market).replace('/', '').includes(query)
+      || market.name.toUpperCase().replace(/\s/g, '').includes(query);
+  }
+
+  function futuresPool(asset: FuturesAsset) {
+    if (futuresMarkets.length) return futuresMarkets.filter((market) => market.asset === asset);
+    return [];
+  }
+
+  function exact(market: Market, query: string) {
+    return market.base === query || market.symbol === query || market.symbol === `${query}USDT`;
+  }
+
+  /** What a query finds in each other section, to offer a switch instead of mixing lists. */
+  function otherMatches(query: string) {
+    const found = new Map<Section, { count: number; exact: boolean }>();
+    if (!query) return found;
+    const tally = (rows: readonly Market[]) => {
+      const hits = rows.filter((market) => matches(market, query));
+      return { count: hits.length, exact: hits.some((market) => exact(market, query)) };
+    };
+    if (section !== 'crypto') found.set('crypto', tally(markets));
+    for (const asset of ['stock', 'commodity'] as const) {
+      if (asset === section || !futuresDirectory) continue;
+      found.set(asset, tally(Array.from(futuresDirectory.values()).filter((market) => market.asset === asset)));
+    }
+    return found;
+  }
+
+  /** Offers another section when this one finds nothing, or when only the other has the exact ticker (NVDA). */
+  function paintElsewhere(query: string, rows: readonly Market[]) {
+    const exactHere = rows.some((market) => exact(market, query));
+    const options = Array.from(otherMatches(query)).filter(([, hit]) => hit.count > 0 && (!rows.length || (hit.exact && !exactHere)));
+    const best = options.find(([, hit]) => hit.exact) ?? options[0];
+    elsewhere.hidden = !best;
+    if (best) {
+      elsewhere.dataset.section = best[0];
+      elsewhere.textContent = `พบใน${sectionText[best[0]].label} ${best[1].count} รายการ`;
+    }
+  }
+
+  function renderFutures(asset: FuturesAsset) {
+    const query = normalized(search.value);
+    const items = state.items();
+    const pool = futuresPool(asset);
+    const favoritesPool = favoritesOnly ? pool.filter((market) => items[`favorite:${market.symbol}`] === true) : pool;
+    const visible = query || favoritesOnly || asset !== 'stock' ? favoritesPool : stockRows(pool, stockGroup);
+    const rows = query ? visible.filter((market) => matches(market, query)) : visible;
+    const focused = list.contains(document.activeElement)
+      ? (document.activeElement as HTMLButtonElement).dataset.symbol
+      : undefined;
+    const fragment = document.createDocumentFragment();
+    let nextFocus: HTMLButtonElement | undefined;
+    for (const row of rows) {
+      const button = tickerRow(row);
+      fragment.append(button);
+      if (row.symbol === focused) nextFocus = button;
+    }
+    list.replaceChildren(fragment);
+    nextFocus?.focus({ preventScroll: true });
+    const text = sectionText[asset];
+    summary.textContent = query ? `${rows.length} ผลการค้นหาใน${favoritesOnly ? 'รายการโปรด' : text.label}`
+      : favoritesOnly ? `${rows.length} ${text.noun}โปรด`
+        : pool.length ? `${rows.length} ${text.noun} · ${asset === 'stock' ? stockGroupText[stockGroup] : 'เรียงตามมูลค่าซื้อขาย 24 ชม.'} · ราคา Perp`
+          : 'กำลังจัดรายการ';
+    summary.classList.toggle('is-searching', Boolean(query));
+    note.textContent = futuresFailed && !pool.length ? 'อัปเดตรายการจาก Binance Futures ไม่ได้'
+      : !pool.length ? 'กำลังโหลดรายการจาก Binance Futures…'
+        : favoritesOnly && !rows.length && !query ? 'กดดาวที่หัวกราฟเพื่อบันทึกตัวโปรด'
+          : !rows.length ? 'ไม่พบในหมวดนี้' : '';
+    note.hidden = !note.textContent;
+    retry.hidden = !futuresFailed;
+    paintElsewhere(query, rows);
+  }
+
   function render() {
+    if (section !== 'crypto') {
+      renderFutures(section);
+      return;
+    }
     const query = search.value.trim().toUpperCase().replace(/[\s/_-]/g, '');
     const typedRatio = parseRatioQuery(search.value);
     const saved = order();
@@ -204,42 +355,14 @@ export function bindMarketPicker(
       if (ratio.symbol === focused) nextFocus = button;
     }
     for (const row of rows) {
-      const button = document.createElement('button');
-      button.className = 'market-row';
-      button.type = 'button';
-      button.dataset.symbol = row.symbol;
-      button.setAttribute('aria-label', pairName(row));
-      button.setAttribute('aria-current', String(row.symbol === activeSymbol));
-      const base = document.createElement('span');
-      const badge = document.createElement('span');
-      const value = document.createElement('span');
-      const difference = document.createElement('span');
-      const change = document.createElement('span');
-      base.className = 'market-ticker';
-      badge.className = 'ticker-monogram';
-      badge.style.setProperty('--ticker-hue', String((row.base.charCodeAt(0) * 29) % 360));
-      badge.setAttribute('aria-hidden', 'true');
-      setCoinLogo(badge, row);
-      const text = document.createElement('span');
-      text.textContent = row.base;
-      base.append(badge, text);
-      base.title = row.name;
-      value.textContent = formatPrice(row.price, row.digits);
-      value.title = value.textContent;
-      difference.textContent = (row.priceChange > 0 ? '+' : '') + formatPrice(row.priceChange, row.digits);
-      difference.className = 'market-difference';
-      difference.dataset.direction = direction(row.priceChange);
-      change.textContent = percent.format(row.change);
-      change.title = `${change.textContent} · ${difference.textContent} USDT`;
-      change.dataset.direction = direction(row.change);
-      button.append(base, value, difference, change);
+      const button = tickerRow(row);
       fragment.append(button);
       if (row.symbol === focused) nextFocus = button;
     }
     list.replaceChildren(fragment);
     nextFocus?.focus({ preventScroll: true });
     summary.textContent = searchedRatio ? `อัตราส่วน ${pairName(searchedRatio)} · ${rows.length} คู่ที่ตรงด้วย`
-      : query ? `${rows.length + ratios.length} ผลการค้นหาใน${favoritesOnly ? 'รายการโปรด' : 'ทั้งสองกลุ่ม'}`
+      : query ? `${rows.length + ratios.length} ผลการค้นหาใน${favoritesOnly ? 'รายการโปรด' : 'คริปโต'}`
       : favoritesOnly ? `${visible.length + ratios.length} คู่โปรดในกลุ่ม`
       : markets.length ? `${visible.length} คู่ · ${saved[group].length ? 'จัดลำดับเอง' : group === 'fast' ? 'เรียงตามขนาดการเปลี่ยนแปลง 24 ชม.' : 'เรียงตามมูลค่าซื้อขาย 24 ชม.'}`
         : 'กำลังจัดรายการคู่';
@@ -252,6 +375,7 @@ export function bindMarketPicker(
             : '';
     note.hidden = !note.textContent;
     retry.hidden = !failed;
+    paintElsewhere(query, [...rows, ...ratios]);
   }
 
   function otherGroup(): Group { return group === 'bigcap' ? 'fast' : 'bigcap'; }
@@ -306,7 +430,27 @@ export function bindMarketPicker(
       [next]: [...saved[next], pair] }, `ย้าย ${pair} ไป ${groupNames[next]} แล้ว`);
   });
 
+  /** Stock and commodity contracts: the directory always (URLs and favorites need it), prices only while shown. */
+  async function refreshFutures() {
+    if (futuresLoading || !navigator.onLine) return;
+    futuresLoading = true;
+    try {
+      if (!futuresDirectory || Date.now() - futuresDirectoryTime > 15 * 60_000) {
+        futuresDirectory = await loadFuturesDirectory();
+        futuresDirectoryTime = Date.now();
+      }
+      if (section !== 'crypto') futuresMarkets = await loadFuturesTickers(futuresDirectory);
+      futuresFailed = false;
+    } catch {
+      futuresFailed = true;
+    } finally {
+      futuresLoading = false;
+      if (section !== 'crypto') render();
+    }
+  }
+
   async function refresh() {
+    const futures = refreshFutures();
     if (loading) return;
     if (!navigator.onLine) {
       failed = true;
@@ -322,6 +466,8 @@ export function bindMarketPicker(
       if (!directory || Date.now() - directoryTime > 15 * 60_000) {
         directory = await loadDirectory();
         directoryTime = Date.now();
+        // A stock or commodity in the page URL resolves through the futures directory.
+        await futures;
         onDirectory(directory);
       }
       markets = await loadRankedMarkets(directory);
@@ -347,7 +493,8 @@ export function bindMarketPicker(
     const query = search.value.trim().toUpperCase().replace(/[\s/_-]/g, '');
     const results = Array.from(list.querySelectorAll<HTMLButtonElement>('[data-symbol]'));
     const ratio = parseRatioQuery(search.value)?.join('/');
-    const match = results.find(({ dataset }) => dataset.symbol === ratio || dataset.symbol === query || dataset.symbol === `${query}USDT`);
+    const match = results.find(({ dataset }) => dataset.symbol === ratio || dataset.symbol === query
+      || dataset.symbol === `${query}USDT` || dataset.symbol === `${query}USDT.P`);
     const target = match ?? (results.length === 1 ? results[0] : undefined);
     if (!target) return;
     event.preventDefault();
@@ -362,6 +509,48 @@ export function bindMarketPicker(
     list.scrollTop = 0;
     render();
   }
+  function paintSection() {
+    const text = sectionText[section];
+    for (const [name, button] of sectionButtons) button.setAttribute('aria-pressed', String(name === section));
+    for (const [name, button] of stockButtons) {
+      button.hidden = section !== 'stock';
+      button.setAttribute('aria-pressed', String(name === stockGroup));
+    }
+    bigCapButton.hidden = fastButton.hidden = section !== 'crypto';
+    editButton.hidden = section !== 'crypto';
+    title.textContent = text.title;
+    columnName.textContent = text.column;
+    search.placeholder = text.search;
+    search.setAttribute('aria-label', section === 'crypto' ? 'ค้นหาคู่คริปโต หรือพิมพ์อัตราส่วน เช่น ETH/BTC' : `ค้นหาใน${text.label}`);
+    list.setAttribute('aria-label', `รายการ${text.label}`);
+    favoritesButton.title = `เฉพาะตัวโปรดใน${text.label}`;
+  }
+  function setSection(next: Section, keepQuery = false) {
+    section = next;
+    try { localStorage.setItem(sectionKey, next); } catch { /* Keep the section for this session. */ }
+    if (!keepQuery) search.value = '';
+    list.scrollTop = 0;
+    paintSection();
+    render();
+    if (next !== 'crypto' && !futuresMarkets.length) void refreshFutures();
+  }
+  for (const [name, button] of sectionButtons) button.addEventListener('click', () => setSection(name));
+  for (const [name, button] of stockButtons) {
+    button.addEventListener('click', () => {
+      stockGroup = name;
+      try { localStorage.setItem(stockGroupKey, name); } catch { /* Keep the group for this session. */ }
+      search.value = '';
+      list.scrollTop = 0;
+      paintSection();
+      render();
+    });
+  }
+  elsewhere.addEventListener('click', () => {
+    const next = elsewhere.dataset.section as Section | undefined;
+    if (next && sections.includes(next)) setSection(next, true);
+    search.focus();
+  });
+  paintSection();
   bigCapButton.addEventListener('click', () => setGroup('bigcap'));
   fastButton.addEventListener('click', () => setGroup('fast'));
   favoritesButton.addEventListener('click', () => {
@@ -537,11 +726,20 @@ export function bindMarketPicker(
     refresh,
     /** A directory pair or a canonical ratio key such as `ETHUSDT/BTCUSDT`. */
     resolve,
+    /** A spot pair first, then a stock or commodity contract: `QQQ` finds `QQQUSDT.P`. */
     find(query: string) {
       const symbol = query.trim().toUpperCase().replace(/[\s/_-]/g, '');
-      return directory?.get(symbol.endsWith('USDT') ? symbol : `${symbol}USDT`);
+      if (isFuturesSymbol(symbol)) return futuresDirectory?.get(symbol);
+      const pair = symbol.endsWith('USDT') ? symbol : `${symbol}USDT`;
+      return directory?.get(pair) ?? futuresDirectory?.get(`${pair}.P`);
     },
-    ranked() { return markets.slice(0, 100); },
+    /** Top crypto pairs, then the curated tech stocks, ETFs and commodities, for quick pick lists. */
+    ranked(): Market[] {
+      const futures = futuresDirectory ? Array.from(futuresDirectory.values()) : [];
+      const stocks = futures.filter((market) => market.asset === 'stock') as MarketTicker[];
+      return [...markets.slice(0, 100), ...stockRows(stocks, 'tech'), ...stockRows(stocks, 'etf'),
+        ...futures.filter((market) => market.asset === 'commodity')];
+    },
     select(symbol: string) {
       activeSymbol = symbol;
       for (const button of list.querySelectorAll<HTMLButtonElement>('[data-symbol]')) {

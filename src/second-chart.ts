@@ -2,7 +2,7 @@ import { CandlestickSeries, createChart, type IChartApi, type ISeriesApi } from 
 import { BinanceFeed, type Interval } from './binance';
 import { chartAppearance, chartColors } from './chart-theme';
 import { formatPrice } from './market-picker';
-import { bitcoin, type Market } from './markets';
+import { bitcoin, hasBinanceBars, type Market } from './markets';
 import { isForex, pairName } from './fx-markets';
 import { isInterval, quickIntervals } from './timeframes';
 import type { LayoutChart } from './state-schema';
@@ -95,7 +95,7 @@ export function bindSecondChart(actions: { primary(): Market; find(symbol: strin
   button.addEventListener('click', () => {
     if (selected) { set(); return; }
     const market = actions.primary();
-    set({ market: market.source ? bitcoin : market, interval: '1d' });
+    set({ market: hasBinanceBars(market) ? market : bitcoin, interval: '1d' });
   });
   form.addEventListener('submit', (event) => {
     event.preventDefault();

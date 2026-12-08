@@ -1,4 +1,7 @@
 const restUrl = 'https://data-api.binance.vision/api/v3/';
+const futuresRestUrl = 'https://fapi.binance.com/fapi/v1/';
+/** Binance Futures contracts are keyed like TradingView's perpetuals, e.g. `NVDAUSDT.P`, so they never collide with spot pairs. */
+export const futuresSuffix = '.P';
 const fiatAssets = new Set(['ARS', 'AUD', 'BRL', 'COP', 'CZK', 'EUR', 'GBP', 'IDR', 'JPY', 'MXN', 'NGN', 'PLN', 'RON', 'TRY', 'UAH', 'ZAR']);
 
 export interface Market {
@@ -8,8 +11,12 @@ export interface Market {
   tick: number;
   digits: number;
   quote?: string;
-  source?: 'ecb' | 'ratio' | 'cap';
+  source?: 'ecb' | 'ratio' | 'cap' | 'futures';
   legs?: readonly [Market, Market];
+  /** Binance Futures TradFi contracts only: what the perpetual tracks. */
+  asset?: 'stock' | 'commodity';
+  /** Stock contracts only: the listing market, such as US or HK. */
+  region?: string;
 }
 
 export interface MarketTicker extends Market {
@@ -31,12 +38,47 @@ const names: Record<string, string> = {
   XMR: 'Monero', ZEC: 'Zcash', XAUT: 'Tether Gold', PAXG: 'PAX Gold',
 };
 
-export async function fetchMarketData(path: string, params: URLSearchParams, signal: AbortSignal) {
-  const url = new URL(path, restUrl);
+async function fetchJson(base: string, path: string, params: URLSearchParams, signal: AbortSignal) {
+  const url = new URL(path, base);
   url.search = params.toString();
   const response = await fetch(url, { signal, cache: 'no-store' });
   if (!response.ok) throw new Error(`Binance HTTP ${response.status}`);
   return response.json();
+}
+
+export function fetchMarketData(path: string, params: URLSearchParams, signal: AbortSignal) {
+  return fetchJson(restUrl, path, params, signal);
+}
+
+export function fetchFuturesData(path: string, params: URLSearchParams, signal: AbortSignal) {
+  return fetchJson(futuresRestUrl, path, params, signal);
+}
+
+export function isFuturesSymbol(symbol: string) {
+  return symbol.endsWith(futuresSuffix);
+}
+
+/** The exchange symbol behind a desk key: `NVDAUSDT.P` trades as `NVDAUSDT`. */
+export function contractSymbol(symbol: string) {
+  return isFuturesSymbol(symbol) ? symbol.slice(0, -futuresSuffix.length) : symbol;
+}
+
+/** Klines for a spot pair, or for a futures contract when `symbol` carries the `.P` suffix. */
+export function fetchKlines(params: URLSearchParams, signal: AbortSignal) {
+  const symbol = params.get('symbol') ?? '';
+  if (!isFuturesSymbol(symbol)) return fetchMarketData('klines', params, signal);
+  const query = new URLSearchParams(params);
+  query.set('symbol', contractSymbol(symbol));
+  return fetchFuturesData('klines', query, signal);
+}
+
+export function isFutures(market: Market) {
+  return market.source === 'futures';
+}
+
+/** Spot pairs and futures contracts both chart real Binance klines, volume included. */
+export function hasBinanceBars(market: Market) {
+  return !market.source || market.source === 'futures';
 }
 
 interface ExchangeSymbol {

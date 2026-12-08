@@ -1,6 +1,6 @@
 import { LineSeries, type IChartApi, type ISeriesApi } from 'lightweight-charts';
 import { BinanceFeed, type Candle, type Interval } from './binance';
-import type { Market, MarketTicker } from './markets';
+import { hasBinanceBars, type Market } from './markets';
 import { balanceStudyPanes } from './study-panes';
 
 export function relativeCloses(first: readonly Candle[], second: readonly Candle[]) {
@@ -17,7 +17,7 @@ export function relativeCloses(first: readonly Candle[], second: readonly Candle
 
 export function bindComparison(chart: IChartApi, picker: {
   find(query: string): Market | undefined;
-  ranked(): MarketTicker[];
+  ranked(): Market[];
 }, current: () => { market: Market; interval: Interval; visible: readonly Candle[]; replay: boolean }) {
   const dialog = document.querySelector<HTMLDialogElement>('#compare-dialog')!;
   const form = document.querySelector<HTMLFormElement>('#compare-form')!;
@@ -41,8 +41,9 @@ export function bindComparison(chart: IChartApi, picker: {
   }
   function draw() {
     const now = current();
-    status.hidden = !selected || Boolean(now.market.source);
-    if (!selected || now.replay || now.market.source) {
+    const supported = hasBinanceBars(now.market);
+    status.hidden = !selected || !supported;
+    if (!selected || now.replay || !supported) {
       clearPane();
       status.textContent = selected ? 'พักกราฟเปรียบเทียบระหว่างเล่นย้อนหลัง' : '';
       return;
@@ -50,7 +51,7 @@ export function bindComparison(chart: IChartApi, picker: {
     const data = relativeCloses(now.visible, candles);
     if (!data.primary.length) {
       clearPane();
-      status.textContent = failed ? `โหลด ${selected.base}/USDT ไม่ได้` : `กำลังรอแท่งที่เทียบกับ ${selected.base}/USDT`;
+      status.textContent = failed ? `โหลด ${selected.base} ไม่ได้` : `กำลังรอแท่งที่เทียบกับ ${selected.base}`;
       return;
     }
     if (!first || !second) {
@@ -77,7 +78,7 @@ export function bindComparison(chart: IChartApi, picker: {
       selected = undefined;
       clear.disabled = true;
     }
-    if (selected && !current().market.source) feed.select(selected.symbol, current().interval);
+    if (selected && hasBinanceBars(current().market)) feed.select(selected.symbol, current().interval);
     else feed.stop();
     draw();
   }
@@ -91,7 +92,7 @@ export function bindComparison(chart: IChartApi, picker: {
     event.preventDefault();
     const market = picker.find(input.value);
     if (!market || market.symbol === current().market.symbol) {
-      feedback.textContent = market ? 'เลือกคู่ที่ต่างจากกราฟหลัก' : 'ไม่พบคู่ Binance Spot ในรายการ';
+      feedback.textContent = market ? 'เลือกตัวที่ต่างจากกราฟหลัก' : 'ไม่พบเหรียญหรือหุ้นนี้บน Binance';
       return;
     }
     selected = market;
@@ -105,7 +106,7 @@ export function bindComparison(chart: IChartApi, picker: {
     reset();
     dialog.close();
   });
-  window.addEventListener('online', () => { if (selected && !current().market.source) feed.reconnect(); });
-  window.addEventListener('offline', () => { if (selected && !current().market.source) feed.reconnect(); });
+  window.addEventListener('online', () => { if (selected && hasBinanceBars(current().market)) feed.reconnect(); });
+  window.addEventListener('offline', () => { if (selected && hasBinanceBars(current().market)) feed.reconnect(); });
   return { update: draw, reset };
 }

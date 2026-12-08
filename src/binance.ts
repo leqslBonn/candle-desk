@@ -1,5 +1,5 @@
 import type { UTCTimestamp } from 'lightweight-charts';
-import { fetchMarketData } from './markets';
+import { contractSymbol, fetchKlines, isFuturesSymbol } from './markets';
 import { intervals, type Interval } from './timeframes';
 import { annualCandles } from './annual-candles';
 
@@ -7,6 +7,8 @@ export { intervals, type Interval } from './timeframes';
 const historySize = 500;
 const refreshMs = 12_000;
 const streamUrl = 'wss://data-stream.binance.vision/ws/';
+// Futures market data moved to the /market route; the bare /ws/ route no longer streams klines.
+const futuresStreamUrl = 'wss://fstream.binance.com/market/ws/';
 
 export interface Candle {
   time: UTCTimestamp;
@@ -43,7 +45,7 @@ function parseStream(data: string, symbol: string, interval: Interval): Candle |
   try {
     const event = JSON.parse(data);
     const row = event?.k;
-    if (event?.e !== 'kline' || event.s !== symbol || row?.i !== interval) return;
+    if (event?.e !== 'kline' || event.s !== contractSymbol(symbol) || row?.i !== interval) return;
     const candle = parseCandle([row.t, row.o, row.h, row.l, row.c, row.v]);
     if (candle) candle.closed = row.x === true;
     return candle;
@@ -220,8 +222,7 @@ export class BinanceFeed {
     });
     if (endTime !== undefined) query.set('endTime', String(endTime));
     const requestedAt = Date.now();
-    const rows: unknown = await fetchMarketData('klines', query,
-      AbortSignal.any([signal, AbortSignal.timeout(9_000)]));
+    const rows: unknown = await fetchKlines(query, AbortSignal.any([signal, AbortSignal.timeout(9_000)]));
     if (!Array.isArray(rows)) throw new Error('Missing Binance candles');
     const candles = rows.map((row) => {
       if (!Array.isArray(row)) return;
@@ -239,7 +240,8 @@ export class BinanceFeed {
   private connectSocket(generation: number) {
     let socket: WebSocket;
     try {
-      socket = new WebSocket(`${streamUrl}${this.symbol.toLowerCase()}@kline_${this.interval}`);
+      const base = isFuturesSymbol(this.symbol) ? futuresStreamUrl : streamUrl;
+      socket = new WebSocket(`${base}${contractSymbol(this.symbol).toLowerCase()}@kline_${this.interval}`);
     } catch {
       return;
     }

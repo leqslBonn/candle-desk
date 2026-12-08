@@ -262,6 +262,11 @@
                 </button>
               </div>
             </div>
+            <div class="market-sections" role="group" aria-label="หมวดตลาด">
+              <button id="section-crypto" type="button" aria-pressed="true">คริปโต</button>
+              <button id="section-stock" type="button" aria-pressed="false">หุ้น</button>
+              <button id="section-commodity" type="button" aria-pressed="false">ทอง·น้ำมัน</button>
+            </div>
             <label class="market-search">
               <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4"/><path d="m10 10 3 3"/></svg>
               <input id="market-search" type="search" placeholder="ค้นหา เช่น ETH, SOL หรือ ETH/BTC" aria-label="ค้นหาคู่คริปโต หรือพิมพ์อัตราส่วน เช่น ETH/BTC" autocomplete="off" spellcheck="false">
@@ -269,14 +274,18 @@
             <div class="market-filters" role="group" aria-label="กลุ่มเหรียญ">
               <button id="markets-bigcap" type="button" aria-pressed="true">Big Cap</button>
               <button id="markets-fast" type="button" aria-pressed="false">ซิ่ง</button>
+              <button id="markets-stock-tech" type="button" aria-pressed="true" hidden>Tech</button>
+              <button id="markets-stock-etf" type="button" aria-pressed="false" hidden>ETF</button>
+              <button id="markets-stock-all" type="button" aria-pressed="false" hidden>ทั้งหมด</button>
               <button id="markets-favorites" type="button" aria-pressed="false" aria-label="รายการโปรด" title="เฉพาะคู่โปรดในกลุ่ม">★</button>
             </div>
           </header>
-          <div class="market-columns" aria-hidden="true" id="market-columns"><span>คู่ USDT</span><span>ราคา</span><span class="market-difference">Δ 24 ชม.</span><span>24 ชม. %</span></div>
+          <div class="market-columns" aria-hidden="true" id="market-columns"><span id="market-column-name">คู่ USDT</span><span>ราคา</span><span class="market-difference">Δ 24 ชม.</span><span>24 ชม. %</span></div>
           <div class="market-list" id="market-list" aria-label="รายการคู่คริปโต"></div>
           <div class="market-feedback">
             <span id="market-feedback" role="status">กำลังโหลดรายการจาก Binance…</span>
             <button class="retry" id="markets-retry" type="button" hidden>โหลดรายการใหม่</button>
+            <button class="retry" id="markets-elsewhere" type="button" hidden></button>
           </div>
           <div class="market-source-switch">
             <button id="watchlist-edit" type="button" aria-haspopup="dialog">จัดรายการ</button>
@@ -475,10 +484,10 @@
       <ul id="alert-list" class="alert-list"></ul>
     </dialog>
     <dialog class="desk-dialog" id="compare-dialog" aria-labelledby="compare-title">
-      <header><h2 id="compare-title">เปรียบเทียบเหรียญ</h2><form method="dialog"><button aria-label="ปิดเปรียบเทียบเหรียญ">ปิด</button></form></header>
+      <header><h2 id="compare-title">เปรียบเทียบ</h2><form method="dialog"><button aria-label="ปิดเปรียบเทียบ">ปิด</button></form></header>
       <p class="desk-hint">เทียบการเปลี่ยนแปลงเป็น % ตั้งแต่แท่งเวลาแรกที่ทั้งสองคู่มีร่วมกัน</p>
       <form class="desk-form" id="compare-form">
-        <label>คู่ USDT ที่จะเทียบ <input id="compare-symbol" list="compare-symbols" placeholder="เช่น ETH หรือ ETHUSDT" autocomplete="off" required></label>
+        <label>เหรียญ หุ้น หรือทองที่จะเทียบ <input id="compare-symbol" list="compare-symbols" placeholder="เช่น ETH, QQQ, NVDA หรือ XAU" autocomplete="off" required></label>
         <datalist id="compare-symbols"></datalist>
         <button type="submit">แสดงกราฟเปรียบเทียบ</button>
         <button id="compare-clear" type="button" disabled>ปิดกราฟเปรียบเทียบ</button>

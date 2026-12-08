@@ -452,6 +452,11 @@ body[data-market-source="ecb"] .legend #close { color: var(--gold); }
 .market-search:focus-within { border-color: var(--gold); }
 .market-search input { background: transparent; border: 0; color: var(--text); font: inherit; min-width: 0; min-height: 40px; outline: 0; width: 100%; }
 .market-search input::placeholder { color: var(--muted); }
+/* Crypto, stocks and commodities are separate sections, so the switch reads as tabs rather than filters. */
+.market-sections { display: flex; margin: 0 0 9px; border-bottom: 1px solid var(--rule); }
+.market-sections button { flex: 1; min-width: 0; padding: 6px 4px 7px; margin-bottom: -1px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--muted); font-size: .875rem; font-weight: 600; white-space: nowrap; }
+.market-sections button:hover { color: var(--text); }
+.market-sections button[aria-pressed="true"] { color: var(--gold); border-bottom-color: var(--gold); }
 .market-filters { display: flex; gap: 4px; margin-top: 8px; }
 .market-filters button { flex: 1; padding: 3px 6px; min-height: 33px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--muted); font-size: .875rem; }
 .market-filters button[aria-pressed="true"] { color: var(--active-text); border-color: var(--active); background: var(--active); font-weight: 700; }
@@ -503,7 +508,7 @@ body[data-market-source="ecb"] .legend #close { color: var(--gold); }
 .market-row [data-direction="up"] { color: var(--up); }
 .market-row [data-direction="down"] { color: var(--down); }
 .market-feedback { display: flex; align-items: flex-start; flex-direction: column; padding: 8px 12px; font-size: .875rem; color: var(--muted); }
-.market-feedback:has([hidden]:first-child):has([hidden]:last-child) { display: none; }
+.market-feedback:not(:has(> :not([hidden]))) { display: none; }
 .markets-trigger, .market-close, .market-size {
   display: none;
   align-items: center;
@@ -546,6 +551,8 @@ body[data-market-source="ecb"] .legend #close { color: var(--gold); }
   .workspace:not(.watchlist-wide) .market-search input { min-height: 30px; font-size: .8rem; }
   .workspace:not(.watchlist-wide) .market-filters { gap: 3px; margin-top: 5px; }
   .workspace:not(.watchlist-wide) .market-filters button { min-height: 27px; font-size: .8rem; }
+  .workspace:not(.watchlist-wide) .market-sections { margin-bottom: 6px; }
+  .workspace:not(.watchlist-wide) .market-sections button { padding: 4px 1px 5px; font-size: .75rem; }
   .workspace:not(.watchlist-wide) #markets-favorites { flex-basis: 25px; }
   .workspace:not(.watchlist-wide) :is(.market-difference, .ratio-kind) { display: none; }
   .workspace:not(.watchlist-wide) :is(.market-columns, .market-row) {

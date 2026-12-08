@@ -1,5 +1,5 @@
 import { parseCandle, type Candle } from './binance';
-import { fetchMarketData } from './markets';
+import { fetchKlines } from './markets';
 import { intervals, type Interval } from './timeframes';
 
 const historyLimit = 4_000;
@@ -27,7 +27,7 @@ export async function loadVolumeBars(symbol: string, interval: Interval, from: n
     const query = new URLSearchParams({
       symbol, interval, limit: String(count), startTime: String(start * 1_000), endTime: String(Math.ceil(to * 1_000) - 1),
     });
-    const rows: unknown = await fetchMarketData('klines', query, signal);
+    const rows: unknown = await fetchKlines(query, signal);
     if (!Array.isArray(rows)) throw new Error('Invalid volume history');
     const page = rows.flatMap((row) => {
       const bar = Array.isArray(row) ? parseCandle(row) : undefined;

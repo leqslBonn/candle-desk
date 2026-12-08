@@ -9,7 +9,8 @@ import {
 import { BinanceFeed, intervals, type Candle, type FeedStatus, type FeedView, type Interval } from './binance';
 import { bindMarketPicker, direction, formatPrice, percent } from './market-picker';
 import { coinLogoEvents, setCoinLogo, startCoinLogoRefresh } from './coin-logos';
-import { bitcoin, type Market } from './markets';
+import { bitcoin, hasBinanceBars, isFutures, type Market } from './markets';
+import { assetLabel, futuresTradeUrl } from './futures-markets';
 import { DeskState } from './state-store';
 import { bindDrawingTools } from './drawing-tools';
 import { bindIndicators } from './indicators';
@@ -312,7 +313,7 @@ function paintHistory(candles: readonly Candle[], resetView = false) {
   chartView.setData(visibleBars);
   mvrv.setData(visibleBars);
   btcCosts.setData(visibleBars);
-  volumeSeries.setData(currentMarket.source ? [] : candles.map(volumePoint));
+  volumeSeries.setData(hasBinanceBars(currentMarket) ? candles.map(volumePoint) : []);
   drawings.setBars(visibleBars);
   drawings.setCutoff(replay.active() ? visibleBars.at(-1)?.time : undefined);
   indicators.setData(visibleBars);
@@ -336,7 +337,7 @@ function appendVisible(candle: Candle) {
   mvrv.update(candle, visibleBars);
   btcCosts.update(candle, visibleBars);
   volumeProfile.refresh();
-  if (!currentMarket.source) volumeSeries.update(volumePoint(candle));
+  if (hasBinanceBars(currentMarket)) volumeSeries.update(volumePoint(candle));
   indicators.update(candle);
   pine.setData(visibleBars, isForex(currentMarket));
   if (replay.active()) drawings.setCutoff(candle.time);
@@ -423,7 +424,7 @@ bindLayouts(desk, {
   apply(layout) {
     const market = findLayoutMarket(layout.symbol);
     const secondary = layout.second && findLayoutMarket(layout.second.symbol);
-    if (!market || (layout.second && (!secondary || secondary.source))) return false;
+    if (!market || (layout.second && (!secondary || !hasBinanceBars(secondary)))) return false;
     desiredSymbol = undefined;
     if (currentMarket.symbol !== market.symbol || currentInterval !== layout.interval) selectMarket(market, layout.interval);
     else if (replay.active()) replay.exit();
@@ -464,6 +465,7 @@ function selectMarket(market: Market, interval: Interval) {
   const forex = isForex(market);
   const ratio = isRatio(market);
   const cap = isCap(market);
+  const futures = isFutures(market);
   const allowed = intervalsFor(market);
   if (!allowed.includes(interval)) interval = allowed.includes('1d') ? '1d' : allowed[0];
   currentMarket = market;
@@ -479,13 +481,16 @@ function selectMarket(market: Market, interval: Interval) {
   element('market-quote').textContent = market.quote ?? 'USDT';
   element('market-currency').textContent = cap ? 'พันล้าน USD' : market.quote ?? 'USDT';
   element('market-name').textContent = ratio ? `อัตราส่วน ${market.name}` : cap ? `${market.name} · CoinGecko`
+    : futures ? `${market.name === market.base ? '' : `${market.name} · `}${assetLabel(market)} · Perp`
     : market.name === market.base ? 'Binance Spot' : market.name;
   setCoinLogo(element('coin'), market, true);
   element<HTMLAnchorElement>('source').href = forex ? ecbReferenceUrl : `https://www.binance.com/en/trade/${encodeURIComponent(market.base)}_USDT`;
   if (cap) element<HTMLAnchorElement>('source').href = marketCapChartsUrl;
-  element('source-name').textContent = forex ? 'ECB' : ratio ? 'Binance Spot · คำนวณ' : cap ? 'CoinGecko' : 'Binance Spot';
+  if (futures) element<HTMLAnchorElement>('source').href = `${futuresTradeUrl}${encodeURIComponent(market.symbol.replace('.P', ''))}`;
+  element('source-name').textContent = forex ? 'ECB' : ratio ? 'Binance Spot · คำนวณ' : cap ? 'CoinGecko'
+    : futures ? 'Binance Futures' : 'Binance Spot';
   element('quote-caption').textContent = forex ? (interval === '1y' ? 'อัตราอ้างอิงสิ้นปี ECB' : 'อัตราอ้างอิง ECB')
-    : ratio ? 'อัตราส่วนล่าสุด' : cap ? 'มูลค่าตลาดล่าสุด' : 'ราคาล่าสุด';
+    : ratio ? 'อัตราส่วนล่าสุด' : cap ? 'มูลค่าตลาดล่าสุด' : futures ? 'ราคาสัญญา Perp ล่าสุด' : 'ราคาล่าสุด';
   element('change-caption').textContent = forex ? (interval === '1y' ? 'เทียบสิ้นปีก่อน (%)' : 'เทียบวันทำการก่อนหน้า (%)') : 'การเปลี่ยนแปลงในแท่ง';
   element('interval-label').textContent = label;
   element('interval-label').hidden = forex;
@@ -500,12 +505,13 @@ function selectMarket(market: Market, interval: Interval) {
   chartElement.setAttribute('aria-label', forex ? `กราฟอัตราอ้างอิง ${pair} ของ ECB ช่วง ${label}`
     : ratio ? `กราฟอัตราส่วน ${market.name} ช่วง ${label} สูงต่ำเป็นค่าประมาณ`
     : cap ? `กราฟ${market.name} หน่วยพันล้าน USD ช่วง ${label} จากค่าที่ Candle Desk เก็บจาก CoinGecko`
+    : futures ? `กราฟสัญญา Perp ${market.base} บน Binance Futures ช่วง ${label} และปริมาณซื้อขาย`
     : `กราฟราคา ${pair} ช่วง ${label} และปริมาณซื้อขาย`);
   change.setAttribute('aria-label', forex ? 'เปลี่ยนแปลงจากอัตราอ้างอิงวันทำการก่อน' : 'เปลี่ยนแปลงจากราคาเปิดของแท่งล่าสุด');
-  for (const field of document.querySelectorAll<HTMLElement>('[data-ohlcv]')) field.hidden = forex || (Boolean(market.source) && field.hasAttribute('data-volume'));
+  for (const field of document.querySelectorAll<HTMLElement>('[data-ohlcv]')) field.hidden = forex || (!hasBinanceBars(market) && field.hasAttribute('data-volume'));
   element<HTMLButtonElement>('alerts-open').disabled = Boolean(market.source);
-  element<HTMLButtonElement>('compare-open').disabled = Boolean(market.source);
-  volumeToggle.hidden = Boolean(market.source);
+  element<HTMLButtonElement>('compare-open').disabled = !hasBinanceBars(market);
+  volumeToggle.hidden = !hasBinanceBars(market);
   updateVolumeView();
   for (const button of intervalGroup.querySelectorAll<HTMLButtonElement>('button')) {
     button.setAttribute('aria-pressed', String(button.dataset.interval === interval));
@@ -558,7 +564,7 @@ chart.timeScale().subscribeVisibleLogicalRangeChange((range) => {
   if (range && range.from < 35 && history.size && !replay.active()) void activeFeed().loadOlder();
 });
 function updateVolumeView() {
-  const visible = !currentMarket.source && volumeToggle.getAttribute('aria-pressed') === 'true';
+  const visible = hasBinanceBars(currentMarket) && volumeToggle.getAttribute('aria-pressed') === 'true';
   volumeSeries.applyOptions({ visible });
   priceSeries.priceScale().applyOptions({ scaleMargins: { top: 0.09, bottom: visible ? 0.25 : 0.09 } });
 }

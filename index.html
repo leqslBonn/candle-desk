@@ -155,10 +155,10 @@
         <dl class="legend" aria-label="ข้อมูลแท่งเทียนที่เลือก">
           <div class="legend-time"><dt id="legend-date-label">เวลา</dt><dd id="candle-time">—</dd></div>
           <div data-ohlcv><dt>O</dt><dd id="open">—</dd></div>
-          <div data-ohlcv><dt>H</dt><dd id="high">—</dd></div>
-          <div data-ohlcv><dt>L</dt><dd id="low">—</dd></div>
+          <div data-ohlcv><dt id="legend-high-label">H</dt><dd id="high">—</dd></div>
+          <div data-ohlcv><dt id="legend-low-label">L</dt><dd id="low">—</dd></div>
           <div><dt id="legend-close-label">C</dt><dd id="close">—</dd></div>
-          <div data-ohlcv><dt>Vol</dt><dd id="candle-volume">—</dd></div>
+          <div data-ohlcv data-volume><dt>Vol</dt><dd id="candle-volume">—</dd></div>
         </dl>
 
         <div class="study-readouts" role="region" aria-label="ค่าอินดิเคเตอร์ เลื่อนแนวนอนเพื่อดูเพิ่ม" tabindex="0">
@@ -260,7 +260,7 @@
             </div>
             <label class="market-search">
               <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4"/><path d="m10 10 3 3"/></svg>
-              <input id="market-search" type="search" placeholder="ค้นหา เช่น ETH, SOL" aria-label="ค้นหาคู่คริปโต" autocomplete="off" spellcheck="false">
+              <input id="market-search" type="search" placeholder="ค้นหา เช่น ETH, SOL หรือ ETH/BTC" aria-label="ค้นหาคู่คริปโต หรือพิมพ์อัตราส่วน เช่น ETH/BTC" autocomplete="off" spellcheck="false">
             </label>
             <div class="market-filters" role="group" aria-label="กลุ่มเหรียญ">
               <button id="markets-bigcap" type="button" aria-pressed="true">Big Cap</button>

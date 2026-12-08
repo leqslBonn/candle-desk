@@ -1,7 +1,6 @@
 import { LineSeries, type IChartApi, type ISeriesApi } from 'lightweight-charts';
 import { BinanceFeed, type Candle, type Interval } from './binance';
 import type { Market, MarketTicker } from './markets';
-import { isForex } from './fx-markets';
 import { balanceStudyPanes } from './study-panes';
 
 export function relativeCloses(first: readonly Candle[], second: readonly Candle[]) {
@@ -42,8 +41,8 @@ export function bindComparison(chart: IChartApi, picker: {
   }
   function draw() {
     const now = current();
-    status.hidden = !selected || isForex(now.market);
-    if (!selected || now.replay || isForex(now.market)) {
+    status.hidden = !selected || Boolean(now.market.source);
+    if (!selected || now.replay || now.market.source) {
       clearPane();
       status.textContent = selected ? 'พักกราฟเปรียบเทียบระหว่างเล่นย้อนหลัง' : '';
       return;
@@ -78,7 +77,7 @@ export function bindComparison(chart: IChartApi, picker: {
       selected = undefined;
       clear.disabled = true;
     }
-    if (selected && !isForex(current().market)) feed.select(selected.symbol, current().interval);
+    if (selected && !current().market.source) feed.select(selected.symbol, current().interval);
     else feed.stop();
     draw();
   }
@@ -106,7 +105,7 @@ export function bindComparison(chart: IChartApi, picker: {
     reset();
     dialog.close();
   });
-  window.addEventListener('online', () => { if (selected && !isForex(current().market)) feed.reconnect(); });
-  window.addEventListener('offline', () => { if (selected && !isForex(current().market)) feed.reconnect(); });
+  window.addEventListener('online', () => { if (selected && !current().market.source) feed.reconnect(); });
+  window.addEventListener('offline', () => { if (selected && !current().market.source) feed.reconnect(); });
   return { update: draw, reset };
 }

@@ -148,7 +148,7 @@ export function bindVolumeProfile(chart: IChartApi, series: ISeriesApi<'Candlest
 
   function paint() {
     const state = current();
-    const supported = state.market.source !== 'ecb';
+    const supported = !state.market.source;
     legend.hidden = !enabled || !supported;
     const range = chart.timeScale().getVisibleRange();
     const from = range?.from;
@@ -204,7 +204,7 @@ export function bindVolumeProfile(chart: IChartApi, series: ISeriesApi<'Candlest
   function apply(value?: VolumeProfileSettings) {
     enabled = value !== undefined;
     if (value) config = { ...value };
-    paintSettings(current().market.source !== 'ecb');
+    paintSettings(!current().market.source);
     save();
     refresh();
   }
@@ -217,7 +217,7 @@ export function bindVolumeProfile(chart: IChartApi, series: ISeriesApi<'Candlest
         width: widthInput.valueAsNumber, levels: linesInput.checked,
       };
       if (validVolumeProfile(next)) apply(next);
-      else paintSettings(current().market.source !== 'ecb');
+      else paintSettings(!current().market.source);
     });
   }
   chart.timeScale().subscribeVisibleTimeRangeChange(refresh);
@@ -239,7 +239,7 @@ export function bindVolumeProfile(chart: IChartApi, series: ISeriesApi<'Candlest
     apply,
     refresh() { if (enabled) refresh(); },
     setMarket(market: Market) {
-      paintSettings(market.source !== 'ecb');
+      paintSettings(!market.source);
       if (enabled) refresh();
     },
   };

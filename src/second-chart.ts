@@ -95,7 +95,7 @@ export function bindSecondChart(actions: { primary(): Market; find(symbol: strin
   button.addEventListener('click', () => {
     if (selected) { set(); return; }
     const market = actions.primary();
-    set({ market: isForex(market) ? bitcoin : market, interval: '1d' });
+    set({ market: market.source ? bitcoin : market, interval: '1d' });
   });
   form.addEventListener('submit', (event) => {
     event.preventDefault();

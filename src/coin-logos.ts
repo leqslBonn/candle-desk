@@ -44,7 +44,8 @@ export function startCoinLogoRefresh() {
   void refresh();
 }
 
-export function setCoinLogo(badge: HTMLElement, market: Market, eager = false) {
+export function setCoinLogo(badge: HTMLElement, target: Market, eager = false) {
+  const market = target.legs?.[0] ?? target;
   const logo = market.source === 'ecb' ? undefined : logos[market.symbol];
   const image = badge.querySelector('img');
   if (image && image.getAttribute('src') === logo) return;

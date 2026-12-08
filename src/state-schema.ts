@@ -3,6 +3,7 @@ import { forexMarket } from './fx-markets';
 import type { CdcSettings } from './market-studies';
 import { validVolumeProfile, type VolumeProfileSettings } from './volume-profile';
 import { btcCostKeys, type BtcCostKey } from './btc-costs';
+import { ratioLegs } from './ratio';
 
 export const drawingKinds = ['trend', 'horizontal', 'vertical', 'ray', 'rectangle', 'fibonacci', 'channel', 'extension', 'measure'] as const;
 export type DrawingKind = typeof drawingKinds[number];
@@ -72,6 +73,8 @@ export function anchorCount(kind: DrawingKind) {
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const symbol = /^[\p{L}\p{N}]{1,30}USDT$/u;
+/** Favorites, drawings and the main layout chart may also use a ratio key such as `ETHUSDT/BTCUSDT`. */
+const chartSymbol = (pair: string) => symbol.test(pair) || ratioLegs(pair) !== undefined;
 
 export function isDrawing(value: StateValue): value is Drawing {
   return typeof value === 'object' && value !== null && 'anchors' in value;
@@ -129,11 +132,12 @@ export function validChartPreferences(value: unknown): value is ChartPreferences
     && typeof grid === 'boolean' && typeof inverted === 'boolean';
 }
 
-function validLayoutChart(value: unknown, allowForex: boolean): value is LayoutChart {
+function validLayoutChart(value: unknown, primary: boolean): value is LayoutChart {
   if (!value || typeof value !== 'object') return false;
   const { symbol: pair, interval } = value as LayoutChart;
   if (typeof pair !== 'string' || !isInterval(interval)) return false;
-  return symbol.test(pair) || (allowForex && (interval === '1d' || interval === '1y') && Boolean(forexMarket(pair)));
+  return symbol.test(pair) || (primary && (ratioLegs(pair) !== undefined
+    || ((interval === '1d' || interval === '1y') && Boolean(forexMarket(pair)))));
 }
 
 export function validOperation(op: unknown): op is Operation {
@@ -163,7 +167,7 @@ export function validOperation(op: unknown): op is Operation {
       && typeof value.name === 'string' && value.name.trim().length > 0 && value.name.length <= 64
       && validStudySetup(value));
   }
-  if (!pair || (!symbol.test(pair) && !forexMarket(pair))) return false;
+  if (!pair || (!chartSymbol(pair) && !forexMarket(pair))) return false;
   if (type === 'favorite') return !period && key === `favorite:${pair}` && (value === true || value === null);
   if (type === 'alert') {
     if (!symbol.test(pair)) return false;

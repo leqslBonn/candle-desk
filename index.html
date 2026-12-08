@@ -161,38 +161,6 @@
           <div data-ohlcv data-volume><dt>Vol</dt><dd id="candle-volume">—</dd></div>
         </dl>
 
-        <div class="study-readouts" role="region" aria-label="ค่าอินดิเคเตอร์ เลื่อนแนวนอนเพื่อดูเพิ่ม" tabindex="0">
-        <div id="indicator-legend" class="indicator-legend" hidden>
-          <span id="ema-values" hidden><span class="ema-fast">EMA 20 <strong id="ema20">—</strong></span><span class="ema-slow">EMA 50 <strong id="ema50">—</strong></span></span>
-          <span id="rsi-values" hidden>RSI 14 <strong id="rsi14">—</strong></span>
-        </div>
-        <div id="advanced-legend" class="indicator-legend advanced-legend" hidden></div>
-        <div id="mvrv-legend" class="indicator-legend mvrv-legend" hidden>
-          <span>MVRV Ratio <strong id="mvrv-ratio-value">—</strong></span>
-          <span>Z-Score <strong id="mvrv-value">—</strong></span>
-          <span class="mvrv-references" title="ระดับอ้างอิงของ Z-Score ด้านบนและล่าง">7 / 0.1</span>
-          <span id="mvrv-as-of"></span>
-          <a href="https://github.com/coinmetrics/data" target="_blank" rel="noopener">Coin Metrics</a>
-          <button id="mvrv-retry" type="button" hidden>ลองใหม่</button>
-        </div>
-        <div id="btc-cost-legend" class="indicator-legend btc-cost-legend" hidden>
-          <span id="btc-cost-mean" hidden>True Market Mean <strong id="btc-cost-mean-value">—</strong> <small id="btc-cost-mean-date"></small></span>
-          <span id="btc-cost-sth" hidden>STH Realized Price <strong id="btc-cost-sth-value">—</strong> <small id="btc-cost-sth-date"></small></span>
-          <span id="btc-cost-lth" hidden>LTH Realized Price <strong id="btc-cost-lth-value">—</strong> <small id="btc-cost-lth-date"></small></span>
-          <span id="btc-cost-status" role="status"></span>
-          <a href="https://bitview.space/" target="_blank" rel="noopener">Bitview (bitview.space)</a>
-          <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>
-          <small>ข้อมูล USD รายวัน · จัดตามช่วงกราฟ</small>
-          <button id="btc-cost-retry" type="button" hidden>ลองใหม่</button>
-        </div>
-        <div id="volume-profile-legend" class="indicator-legend volume-profile-legend" hidden>
-          <span><strong>Volume Profile</strong> <span class="vp-up">ขึ้น</span> <span class="vp-down">ลง</span></span>
-          <span id="vp-levels"></span>
-          <span id="vp-source"></span>
-          <span id="vp-hover"></span>
-        </div>
-        <div id="pine-legend" class="indicator-legend advanced-legend" hidden></div>
-        </div>
         <div id="compare-status" class="compare-status" hidden role="status"></div>
         <div id="chart-panes-grid" class="chart-panes-grid">
         <div class="chart-stage">
@@ -201,6 +169,38 @@
             <span>Candle Desk</span>
           </div>
           <div id="chart" tabindex="0" role="region" aria-keyshortcuts="Shift+F10" aria-label="กราฟราคา BTC/USDT รายชั่วโมงและปริมาณซื้อขาย"></div>
+          <div class="study-readouts" role="region" aria-label="ค่าอินดิเคเตอร์">
+          <div id="indicator-legend" class="indicator-legend" hidden>
+            <span id="ema-values" hidden><span class="ema-fast">EMA 20 <strong id="ema20">—</strong></span><span class="ema-slow">EMA 50 <strong id="ema50">—</strong></span></span>
+            <span id="rsi-values" hidden>RSI 14 <strong id="rsi14">—</strong></span>
+          </div>
+          <div id="advanced-legend" class="indicator-legend advanced-legend" hidden></div>
+          <div id="mvrv-legend" class="indicator-legend mvrv-legend" hidden>
+            <span>MVRV Ratio <strong id="mvrv-ratio-value">—</strong></span>
+            <span>Z-Score <strong id="mvrv-value">—</strong></span>
+            <span class="mvrv-references" title="ระดับอ้างอิงของ Z-Score ด้านบนและล่าง">7 / 0.1</span>
+            <span id="mvrv-as-of"></span>
+            <a href="https://github.com/coinmetrics/data" target="_blank" rel="noopener">Coin Metrics</a>
+            <button id="mvrv-retry" type="button" hidden>ลองใหม่</button>
+          </div>
+          <div id="btc-cost-legend" class="indicator-legend btc-cost-legend" hidden>
+            <span id="btc-cost-mean" hidden>True Market Mean <strong id="btc-cost-mean-value">—</strong> <small id="btc-cost-mean-date"></small></span>
+            <span id="btc-cost-sth" hidden>STH Realized Price <strong id="btc-cost-sth-value">—</strong> <small id="btc-cost-sth-date"></small></span>
+            <span id="btc-cost-lth" hidden>LTH Realized Price <strong id="btc-cost-lth-value">—</strong> <small id="btc-cost-lth-date"></small></span>
+            <span id="btc-cost-status" role="status"></span>
+            <a href="https://bitview.space/" target="_blank" rel="noopener">Bitview (bitview.space)</a>
+            <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>
+            <small>ข้อมูล USD รายวัน · จัดตามช่วงกราฟ</small>
+            <button id="btc-cost-retry" type="button" hidden>ลองใหม่</button>
+          </div>
+          <div id="volume-profile-legend" class="indicator-legend volume-profile-legend" hidden>
+            <span><strong>Volume Profile</strong> <span class="vp-up">ขึ้น</span> <span class="vp-down">ลง</span></span>
+            <span id="vp-levels"></span>
+            <span id="vp-source"></span>
+            <span id="vp-hover"></span>
+          </div>
+          <div id="pine-legend" class="indicator-legend advanced-legend" hidden></div>
+          </div>
           <div class="chart-empty" id="empty">กำลังโหลดแท่งเทียนจาก Binance…</div>
           <div class="older-tools" id="older-tools" hidden>
             <span id="older-status" role="status"></span>

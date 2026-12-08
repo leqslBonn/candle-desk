@@ -66,36 +66,39 @@ export function bindAdvancedStudies(chart: IChartApi, redrawPrice: () => void,
 
   function paintLegend() {
     const row = (selected && byTime.get(selected)) || rows.at(-1);
-    const spans: HTMLElement[] = [];
-    function item(text: string, className?: string) {
-      const span = document.createElement('span');
-      span.textContent = text;
-      if (className) span.className = className;
-      spans.push(span);
+    // One line per study, like the stacked readouts in the chart's top-left corner.
+    const lines: HTMLElement[] = [];
+    function line(...items: [text: string, className?: string][]) {
+      const group = document.createElement('span');
+      group.className = 'study-line';
+      for (const [text, className] of items) {
+        const span = document.createElement('span');
+        span.textContent = text;
+        if (className) span.className = className;
+        group.append(span);
+      }
+      if (items.length) lines.push(group);
     }
     if (row) {
       if (enabled.has('sma')) {
-        for (const period of [20, 50, 200] as const) {
+        line(...([20, 50, 200] as const).flatMap((period): [string][] => {
           const value = row[`sma${period}`];
-          if (value !== undefined) item(`SMA ${period} ${format(value)}`);
-        }
+          return value === undefined ? [] : [[`SMA ${period} ${format(value)}`]];
+        }));
       }
       if (enabled.has('bands') && row.upper !== undefined && row.lower !== undefined) {
-        item(`BB ${format(row.lower)} – ${format(row.upper)}`, 'ema-fast');
+        line([`BB ${format(row.lower)} – ${format(row.upper)}`, 'ema-fast']);
       }
-      if (enabled.has('vwap')) item(referenceOnly ? 'VWAP ต้องใช้ข้อมูล Volume' : !intraday ? 'VWAP ใช้ช่วงเวลาต่ำกว่า 1 วัน'
-        : row.vwap === undefined ? 'VWAP รอแท่งตั้งแต่ 00:00 UTC' : `VWAP ${format(row.vwap)}`);
-      if (enabled.has('macd')) item(`MACD ${format(row.macd)} · Signal ${format(row.signal)}`, 'ema-fast');
+      if (enabled.has('vwap')) line([referenceOnly ? 'VWAP ต้องใช้ข้อมูล Volume' : !intraday ? 'VWAP ใช้ช่วงเวลาต่ำกว่า 1 วัน'
+        : row.vwap === undefined ? 'VWAP รอแท่งตั้งแต่ 00:00 UTC' : `VWAP ${format(row.vwap)}`]);
+      if (enabled.has('macd')) line([`MACD ${format(row.macd)} · Signal ${format(row.signal)}`, 'ema-fast']);
       if (enabled.has('cdc')) {
-        item(`CDC ${settings.fast}/${settings.slow} · ${row.zone ? zones[row.zone].name : 'เส้นแตะกัน'}`);
-        if (cdcMarkers.checked) {
-          item('ซื้อ', 'cdc-key cdc-buy');
-          item('ขาย', 'cdc-key cdc-sell');
-        }
+        line([`CDC ${settings.fast}/${settings.slow} · ${row.zone ? zones[row.zone].name : 'เส้นแตะกัน'}`],
+          ...(cdcMarkers.checked ? [['ซื้อ', 'cdc-key cdc-buy'], ['ขาย', 'cdc-key cdc-sell']] as [string, string][] : []));
       }
     }
-    legend.replaceChildren(...spans);
-    legend.hidden = !spans.length;
+    legend.replaceChildren(...lines);
+    legend.hidden = !lines.length;
   }
 
   function paintMarkers() {

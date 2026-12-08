@@ -4,6 +4,7 @@ import type { CdcSettings } from './market-studies';
 import { validVolumeProfile, type VolumeProfileSettings } from './volume-profile';
 import { btcCostKeys, type BtcCostKey } from './btc-costs';
 import { ratioLegs } from './ratio';
+import { capMarket } from './market-cap';
 
 export const drawingKinds = ['trend', 'horizontal', 'vertical', 'ray', 'rectangle', 'fibonacci', 'channel', 'extension', 'measure'] as const;
 export type DrawingKind = typeof drawingKinds[number];
@@ -74,7 +75,7 @@ export function anchorCount(kind: DrawingKind) {
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const symbol = /^[\p{L}\p{N}]{1,30}USDT$/u;
 /** Favorites, drawings and the main layout chart may also use a ratio key such as `ETHUSDT/BTCUSDT`. */
-const chartSymbol = (pair: string) => symbol.test(pair) || ratioLegs(pair) !== undefined;
+const chartSymbol = (pair: string) => symbol.test(pair) || ratioLegs(pair) !== undefined || capMarket(pair)?.symbol === pair;
 
 export function isDrawing(value: StateValue): value is Drawing {
   return typeof value === 'object' && value !== null && 'anchors' in value;
@@ -136,7 +137,7 @@ function validLayoutChart(value: unknown, primary: boolean): value is LayoutChar
   if (!value || typeof value !== 'object') return false;
   const { symbol: pair, interval } = value as LayoutChart;
   if (typeof pair !== 'string' || !isInterval(interval)) return false;
-  return symbol.test(pair) || (primary && (ratioLegs(pair) !== undefined
+  return symbol.test(pair) || (primary && (ratioLegs(pair) !== undefined || capMarket(pair)?.symbol === pair
     || ((interval === '1d' || interval === '1y') && Boolean(forexMarket(pair)))));
 }
 

@@ -2,6 +2,7 @@ import assets from 'virtual:candle-assets';
 import { isDrawing, isDrawingStyle, isPriceAlert, validOperation, type Operation, type StateValue } from '../src/state-schema';
 import { checkPriceAlerts, priceAlertPlan, type Database } from './alert-monitor';
 import type { AlertMarketData } from '../src/alert-market-data';
+import { captureMarketCap, marketCapPage, pageSize } from './market-cap';
 interface Env { DB: Database }
 
 const insert = `
@@ -148,6 +149,8 @@ async function alertMcp(request: Request, env: Env) {
   }
   const owner = request.headers.get('oai-authenticated-user-id');
   if (!owner) return result({ isError: true, content: [{ type: 'text', text: 'A signed-in Candle Desk identity is required.' }] });
+  // The hourly alert task also keeps the market cap series sampled when nobody has the app open.
+  await captureMarketCap(env.DB).catch(() => undefined);
   try {
     const scan = await runAlertRequest(env.DB, owner, message.params.arguments);
     return result({ structuredContent: scan, content: [{ type: 'text', text: JSON.stringify(scan) }] });
@@ -165,6 +168,7 @@ export default {
           env.DB.prepare('SELECT seq FROM desk_operations LIMIT 0').all(),
           env.DB.prepare('SELECT next_minute FROM desk_alert_checkpoints LIMIT 0').all(),
           env.DB.prepare('SELECT recorded_at FROM desk_operations LIMIT 0').all(),
+          env.DB.prepare('SELECT observed_at FROM market_cap_samples LIMIT 0').all(),
         ]);
         return json({ ready: true });
       } catch {
@@ -193,6 +197,19 @@ export default {
       catch { return json({ error: 'Invalid alert request' }, 400); }
       try { return json(await runAlertRequest(env.DB, owner, args)); }
       catch { return json({ error: 'Alert check temporarily unavailable' }, 503); }
+    }
+    if (url.pathname === '/api/market-cap') {
+      if (request.method !== 'GET') return json({ error: 'Method not allowed' }, 405);
+      if (!request.headers.get('oai-authenticated-user-id')) return json({ error: 'Sign-in required' }, 401);
+      const beforeParam = url.searchParams.get('before');
+      const before = beforeParam === null ? undefined : Number(beforeParam);
+      if (before !== undefined && (!Number.isSafeInteger(before) || before <= 0)) return json({ error: 'Invalid range' }, 400);
+      try {
+        const captured = before === undefined ? await captureMarketCap(env.DB).catch(() => false) : false;
+        return json({ source: 'CoinGecko', captured, limit: pageSize, ...await marketCapPage(env.DB, before) });
+      } catch {
+        return json({ error: 'Market cap temporarily unavailable' }, 503);
+      }
     }
     if (url.pathname === '/api/state') {
       try { return await state(request, env, url); }

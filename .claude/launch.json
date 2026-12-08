@@ -4,8 +4,24 @@
     {
       "name": "candle-desk",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev", "--", "--port", "5173", "--strictPort"],
+      "runtimeArgs": [
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "5173",
+        "--strictPort"
+      ],
       "port": 5173
+    },
+    {
+      "name": "candle-desk-worker",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "scripts/serve-worker.mjs",
+        "8787"
+      ],
+      "port": 8787
     }
   ]
 }

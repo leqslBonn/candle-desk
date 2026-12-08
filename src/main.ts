@@ -26,6 +26,8 @@ import { isInterval, quickIntervals } from './timeframes';
 import { ForexFeed } from './forex-feed';
 import { RatioFeed } from './ratio-feed';
 import { isRatio, ratioDigits } from './ratio';
+import { MarketCapFeed } from './market-cap-feed';
+import { capMarket, isCap, marketCapChartsUrl, marketCapIntervals } from './market-cap';
 import { ecbReferenceUrl, forexMarket, isForex, pairName } from './fx-markets';
 import { bindPineChart } from './pine-chart';
 import { chartAppearance, chartColors } from './chart-theme';
@@ -346,7 +348,8 @@ const feedView: FeedView = {
     if (!last) {
       empty.textContent = status === 'error' || status === 'offline'
         ? 'ยังโหลดกราฟไม่ได้ ลองตรวจการเชื่อมต่อแล้วกดเชื่อมต่อใหม่'
-        : isForex(currentMarket) ? 'กำลังโหลดอัตราอ้างอิงจาก ECB…' : 'กำลังโหลดแท่งเทียนจาก Binance…';
+        : isForex(currentMarket) ? 'กำลังโหลดอัตราอ้างอิงจาก ECB…'
+          : isCap(currentMarket) ? 'กำลังโหลดมูลค่าตลาดที่ Candle Desk เก็บจาก CoinGecko…' : 'กำลังโหลดแท่งเทียนจาก Binance…';
     }
   },
   history(candles, receivedAt) {
@@ -379,7 +382,9 @@ const feedView: FeedView = {
 const cryptoFeed = new BinanceFeed(feedView);
 const forexFeed = new ForexFeed(feedView);
 const ratioFeed = new RatioFeed(feedView);
-const activeFeed = () => isForex(currentMarket) ? forexFeed : isRatio(currentMarket) ? ratioFeed : cryptoFeed;
+const marketCapFeed = new MarketCapFeed(feedView);
+const activeFeed = () => isForex(currentMarket) ? forexFeed : isRatio(currentMarket) ? ratioFeed
+  : isCap(currentMarket) ? marketCapFeed : cryptoFeed;
 
 /** Ratios span many decades, so the price scale follows the latest value. */
 function fitRatioPrecision(value: number) {
@@ -393,7 +398,8 @@ function fitRatioPrecision(value: number) {
 const picker = bindMarketPicker(desk, (market) => {
   desiredSymbol = undefined;
   if (market.symbol !== currentMarket.symbol) {
-    selectMarket(market, isForex(market) ? lastForexInterval : isForex(currentMarket) ? lastCryptoInterval : currentInterval);
+    selectMarket(market, isForex(market) ? lastForexInterval
+      : isForex(currentMarket) || isCap(currentMarket) ? lastCryptoInterval : currentInterval);
   }
 }, (directory) => {
   if (!desiredSymbol) return;
@@ -435,8 +441,12 @@ function updateChartLink() {
   window.history.replaceState(null, '', url);
 }
 
+function intervalsFor(market: Market) {
+  return isForex(market) ? forexIntervals : isCap(market) ? marketCapIntervals : allIntervals;
+}
+
 function availableIntervals() {
-  return isForex(currentMarket) ? forexIntervals : allIntervals;
+  return intervalsFor(currentMarket);
 }
 
 function changeInterval(interval: Interval) {
@@ -451,23 +461,29 @@ function selectMarket(market: Market, interval: Interval) {
   rangeStatus.hidden = true;
   const forex = isForex(market);
   const ratio = isRatio(market);
+  const cap = isCap(market);
+  const allowed = intervalsFor(market);
+  if (!allowed.includes(interval)) interval = allowed.includes('1d') ? '1d' : allowed[0];
   currentMarket = market;
   currentInterval = interval;
-  if (!forex) lastCryptoInterval = interval;
-  else lastForexInterval = interval;
+  if (forex) lastForexInterval = interval;
+  else if (!cap) lastCryptoInterval = interval;
   const label = intervals[interval].label;
   const pair = pairName(market);
-  document.body.dataset.marketSource = forex ? 'ecb' : ratio ? 'ratio' : 'binance';
+  document.body.dataset.marketSource = market.source ?? 'binance';
   document.body.dataset.marketPeriod = interval;
   document.title = `Candle Desk · ${pair}`;
   element('market-base').textContent = market.base;
   element('market-quote').textContent = market.quote ?? 'USDT';
-  element('market-currency').textContent = market.quote ?? 'USDT';
-  element('market-name').textContent = ratio ? `อัตราส่วน ${market.name}` : market.name === market.base ? 'Binance Spot' : market.name;
+  element('market-currency').textContent = cap ? 'พันล้าน USD' : market.quote ?? 'USDT';
+  element('market-name').textContent = ratio ? `อัตราส่วน ${market.name}` : cap ? `${market.name} · CoinGecko`
+    : market.name === market.base ? 'Binance Spot' : market.name;
   setCoinLogo(element('coin'), market, true);
   element<HTMLAnchorElement>('source').href = forex ? ecbReferenceUrl : `https://www.binance.com/en/trade/${encodeURIComponent(market.base)}_USDT`;
-  element('source-name').textContent = forex ? 'ECB' : ratio ? 'Binance Spot · คำนวณ' : 'Binance Spot';
-  element('quote-caption').textContent = forex ? (interval === '1y' ? 'อัตราอ้างอิงสิ้นปี ECB' : 'อัตราอ้างอิง ECB') : ratio ? 'อัตราส่วนล่าสุด' : 'ราคาล่าสุด';
+  if (cap) element<HTMLAnchorElement>('source').href = marketCapChartsUrl;
+  element('source-name').textContent = forex ? 'ECB' : ratio ? 'Binance Spot · คำนวณ' : cap ? 'CoinGecko' : 'Binance Spot';
+  element('quote-caption').textContent = forex ? (interval === '1y' ? 'อัตราอ้างอิงสิ้นปี ECB' : 'อัตราอ้างอิง ECB')
+    : ratio ? 'อัตราส่วนล่าสุด' : cap ? 'มูลค่าตลาดล่าสุด' : 'ราคาล่าสุด';
   element('change-caption').textContent = forex ? (interval === '1y' ? 'เทียบสิ้นปีก่อน (%)' : 'เทียบวันทำการก่อนหน้า (%)') : 'การเปลี่ยนแปลงในแท่ง';
   element('interval-label').textContent = label;
   element('interval-label').hidden = forex;
@@ -481,18 +497,20 @@ function selectMarket(market: Market, interval: Interval) {
   }
   chartElement.setAttribute('aria-label', forex ? `กราฟอัตราอ้างอิง ${pair} ของ ECB ช่วง ${label}`
     : ratio ? `กราฟอัตราส่วน ${market.name} ช่วง ${label} สูงต่ำเป็นค่าประมาณ`
+    : cap ? `กราฟ${market.name} หน่วยพันล้าน USD ช่วง ${label} จากค่าที่ Candle Desk เก็บจาก CoinGecko`
     : `กราฟราคา ${pair} ช่วง ${label} และปริมาณซื้อขาย`);
   change.setAttribute('aria-label', forex ? 'เปลี่ยนแปลงจากอัตราอ้างอิงวันทำการก่อน' : 'เปลี่ยนแปลงจากราคาเปิดของแท่งล่าสุด');
-  for (const field of document.querySelectorAll<HTMLElement>('[data-ohlcv]')) field.hidden = forex || (ratio && field.hasAttribute('data-volume'));
-  element<HTMLButtonElement>('alerts-open').disabled = forex || ratio;
-  element<HTMLButtonElement>('compare-open').disabled = forex || ratio;
-  volumeToggle.hidden = forex || ratio;
+  for (const field of document.querySelectorAll<HTMLElement>('[data-ohlcv]')) field.hidden = forex || (Boolean(market.source) && field.hasAttribute('data-volume'));
+  element<HTMLButtonElement>('alerts-open').disabled = Boolean(market.source);
+  element<HTMLButtonElement>('compare-open').disabled = Boolean(market.source);
+  volumeToggle.hidden = Boolean(market.source);
   updateVolumeView();
   for (const button of intervalGroup.querySelectorAll<HTMLButtonElement>('button')) {
     button.setAttribute('aria-pressed', String(button.dataset.interval === interval));
-    button.disabled = forex && !forexIntervals.includes(button.dataset.interval as Interval);
+    button.disabled = !allowed.includes(button.dataset.interval as Interval);
   }
   extraInterval.disabled = forex;
+  for (const option of extraInterval.options) option.disabled = Boolean(option.value) && !allowed.includes(option.value as Interval);
   extraInterval.value = quickIntervals.includes(interval) ? '' : interval;
   picker.select(market.symbol);
   drawings.setContext(market.symbol, interval, intervals[interval].seconds);
@@ -525,7 +543,7 @@ function selectMarket(market: Market, interval: Interval) {
   comparison.reset();
   chart.timeScale().applyOptions({ timeVisible: intervals[interval].seconds < 86_400 });
   chartView.setMarket(market);
-  for (const feed of [cryptoFeed, forexFeed, ratioFeed]) if (feed !== activeFeed()) feed.stop();
+  for (const feed of [cryptoFeed, forexFeed, ratioFeed, marketCapFeed]) if (feed !== activeFeed()) feed.stop();
   activeFeed().select(market.symbol, interval);
 }
 
@@ -597,11 +615,12 @@ element('range-tools').addEventListener('click', async (event) => {
   if (!rangeStatus.hidden) rangeStatus.textContent = 'แสดงเท่าที่มีข้อมูลโหลดไว้';
 });
 const initialForex = forexMarket(desiredSymbol);
-if (desiredSymbol === bitcoin.symbol || initialForex) desiredSymbol = undefined;
+const initialFixed = initialForex ?? (capMarket(desiredSymbol)?.symbol === desiredSymbol ? capMarket(desiredSymbol) : undefined);
+if (desiredSymbol === bitcoin.symbol || initialFixed) desiredSymbol = undefined;
 chartView.restore();
 advanced.restore();
 bindStudyPresets(desk, studySetup);
-selectMarket(initialForex ?? bitcoin, initialForex ? lastForexInterval : currentInterval);
+selectMarket(initialFixed ?? bitcoin, initialForex ? lastForexInterval : currentInterval);
 coinLogoEvents.addEventListener('change', () => setCoinLogo(element('coin'), currentMarket, true));
 startCoinLogoRefresh();
 void picker.refresh();

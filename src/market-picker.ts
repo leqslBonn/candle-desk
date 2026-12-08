@@ -3,7 +3,8 @@ import { forexMarkets, pairName } from './fx-markets';
 import type { DeskState } from './state-store';
 import { isWatchlistOrder, type WatchlistOrder } from './state-schema';
 import { coinLogoEvents, setCoinLogo } from './coin-logos';
-import { parseRatioQuery, ratioDigits, ratioLegs, ratioMarket, type RatioMarket } from './ratio';
+import { isRatio, parseRatioQuery, ratioDigits, ratioLegs, ratioMarket, type RatioMarket } from './ratio';
+import { capMarket, searchCaps } from './market-cap';
 
 const priceFormats = new Map<number, Intl.NumberFormat>();
 const bigCap = new Set([
@@ -129,15 +130,18 @@ export function bindMarketPicker(
 
   function resolve(symbol: string): Market | undefined {
     const legs = ratioLegs(symbol);
-    return legs ? resolveRatio(legs) : directory?.get(symbol);
+    if (legs) return resolveRatio(legs);
+    const cap = capMarket(symbol);
+    return cap?.symbol === symbol ? cap : directory?.get(symbol);
   }
 
-  function ratioRow(market: RatioMarket) {
+  /** A ratio or market cap row, which has no Binance 24h ticker of its own. */
+  function derivedRow(market: Market) {
     const button = document.createElement('button');
     button.className = 'market-row ratio-row';
     button.type = 'button';
     button.dataset.symbol = market.symbol;
-    button.setAttribute('aria-label', `อัตราส่วน ${pairName(market)}`);
+    button.setAttribute('aria-label', isRatio(market) ? `อัตราส่วน ${pairName(market)}` : market.name);
     button.setAttribute('aria-current', String(market.symbol === activeSymbol));
     const name = document.createElement('span');
     const badge = document.createElement('span');
@@ -150,25 +154,32 @@ export function bindMarketPicker(
     badge.style.setProperty('--ticker-hue', String((market.base.charCodeAt(0) * 29) % 360));
     badge.setAttribute('aria-hidden', 'true');
     setCoinLogo(badge, market);
-    text.textContent = pairName(market);
     name.append(badge, text);
-    const top = tickerPrice(market.legs[0].symbol);
-    const bottom = tickerPrice(market.legs[1].symbol);
-    const ratio = top && bottom ? top / bottom : undefined;
-    value.textContent = ratio === undefined ? '—' : formatPrice(ratio, ratioDigits(ratio));
-    value.title = `${market.name} จากราคาล่าสุด`;
     kind.className = 'ratio-kind';
-    kind.textContent = 'Ratio';
-    kind.title = 'คำนวณจากสองคู่ USDT บน Binance Spot';
+    if (isRatio(market)) {
+      text.textContent = pairName(market);
+      const top = tickerPrice(market.legs[0].symbol);
+      const bottom = tickerPrice(market.legs[1].symbol);
+      const ratio = top && bottom ? top / bottom : undefined;
+      value.textContent = ratio === undefined ? '—' : formatPrice(ratio, ratioDigits(ratio));
+      value.title = `${market.name} จากราคาล่าสุด`;
+      kind.textContent = 'Ratio';
+      kind.title = 'คำนวณจากสองคู่ USDT บน Binance Spot';
+    } else {
+      text.textContent = market.symbol;
+      value.textContent = 'มูลค่าตลาด';
+      value.title = market.name;
+      kind.textContent = 'Cap';
+      kind.title = 'เก็บจาก CoinGecko ทุกเหรียญที่ติดตาม';
+    }
     button.append(name, value, kind);
     return button;
   }
 
-  function favoriteRatios() {
+  function favoriteDerived() {
     return Object.keys(state.items()).flatMap((key) => {
-      const legs = key.startsWith('favorite:') ? ratioLegs(key.slice(9)) : undefined;
-      const market = legs && resolveRatio(legs);
-      return market ? [market] : [];
+      const market = key.startsWith('favorite:') ? resolve(key.slice(9)) : undefined;
+      return market?.source ? [market] : [];
     });
   }
 
@@ -181,14 +192,14 @@ export function bindMarketPicker(
       market.symbol.includes(query) || pairName(market).replace('/', '').includes(query)
       || market.name.toUpperCase().replace(/\s/g, '').includes(query));
     const searchedRatio = typedRatio && resolveRatio(typedRatio);
-    const ratios = searchedRatio ? [searchedRatio] : !query && favoritesOnly ? favoriteRatios() : [];
+    const ratios: Market[] = searchedRatio ? [searchedRatio] : query ? searchCaps(query) : favoritesOnly ? favoriteDerived() : [];
     const focused = list.contains(document.activeElement)
       ? (document.activeElement as HTMLButtonElement).dataset.symbol
       : undefined;
     const fragment = document.createDocumentFragment();
     let nextFocus: HTMLButtonElement | undefined;
     for (const ratio of ratios) {
-      const button = ratioRow(ratio);
+      const button = derivedRow(ratio);
       fragment.append(button);
       if (ratio.symbol === focused) nextFocus = button;
     }
@@ -228,7 +239,7 @@ export function bindMarketPicker(
     list.replaceChildren(fragment);
     nextFocus?.focus({ preventScroll: true });
     summary.textContent = searchedRatio ? `อัตราส่วน ${pairName(searchedRatio)} · ${rows.length} คู่ที่ตรงด้วย`
-      : query ? `${rows.length} ผลการค้นหาใน${favoritesOnly ? 'รายการโปรด' : 'ทั้งสองกลุ่ม'}`
+      : query ? `${rows.length + ratios.length} ผลการค้นหาใน${favoritesOnly ? 'รายการโปรด' : 'ทั้งสองกลุ่ม'}`
       : favoritesOnly ? `${visible.length + ratios.length} คู่โปรดในกลุ่ม`
       : markets.length ? `${visible.length} คู่ · ${saved[group].length ? 'จัดลำดับเอง' : group === 'fast' ? 'เรียงตามขนาดการเปลี่ยนแปลง 24 ชม.' : 'เรียงตามมูลค่าซื้อขาย 24 ชม.'}`
         : 'กำลังจัดรายการคู่';

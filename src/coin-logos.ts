@@ -49,7 +49,7 @@ export function setCoinLogo(badge: HTMLElement, target: Market, eager = false) {
   const logo = market.source === 'ecb' ? undefined : logos[market.symbol];
   const image = badge.querySelector('img');
   if (image && image.getAttribute('src') === logo) return;
-  const fallback = market.source === 'ecb' ? '€' : market.base === 'BTC' ? '₿' : Array.from(market.base)[0] ?? '';
+  const fallback = market.source === 'ecb' ? '€' : market.source === 'cap' ? 'Σ' : market.base === 'BTC' ? '₿' : Array.from(market.base)[0] ?? '';
   badge.classList.remove('has-coin-logo');
   badge.textContent = fallback;
   if (!logo) return;

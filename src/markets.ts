@@ -8,7 +8,7 @@ export interface Market {
   tick: number;
   digits: number;
   quote?: string;
-  source?: 'ecb' | 'ratio';
+  source?: 'ecb' | 'ratio' | 'cap';
   legs?: readonly [Market, Market];
 }
 

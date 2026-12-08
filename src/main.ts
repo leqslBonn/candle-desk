@@ -32,6 +32,7 @@ import { ecbReferenceUrl, forexMarket, isForex, pairName } from './fx-markets';
 import { bindPineChart } from './pine-chart';
 import { chartAppearance, chartColors } from './chart-theme';
 import { bindTheme } from './theme-preference';
+import { bindReadoutToggle } from './readout-toggle';
 import { bindChartMenu, bindIntervalPicker } from './chart-controls';
 import { bindStudyPresets } from './study-presets';
 import { bindSecondChart } from './second-chart';
@@ -58,6 +59,7 @@ bindTheme(element<HTMLButtonElement>('theme-toggle'), () => {
   second.applyTheme();
   mvrv.applyTheme();
 });
+bindReadoutToggle(document.querySelector<HTMLElement>('.study-readouts')!, element<HTMLButtonElement>('readout-toggle'));
 const appearance = chartAppearance();
 const chart = createChart(chartElement, {
   ...appearance,

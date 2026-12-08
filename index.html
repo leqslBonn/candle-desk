@@ -170,6 +170,10 @@
           </div>
           <div id="chart" tabindex="0" role="region" aria-keyshortcuts="Shift+F10" aria-label="กราฟราคา BTC/USDT รายชั่วโมงและปริมาณซื้อขาย"></div>
           <div class="study-readouts" role="region" aria-label="ค่าอินดิเคเตอร์">
+          <button id="readout-toggle" class="readout-toggle" type="button" aria-expanded="true" aria-label="ซ่อนค่าอินดิเคเตอร์" title="ซ่อนค่าอินดิเคเตอร์">
+            <svg viewBox="0 0 12 12" aria-hidden="true"><path d="m3 7.5 3-3 3 3"/></svg>
+            <span class="readout-count" hidden></span>
+          </button>
           <div id="indicator-legend" class="indicator-legend" hidden>
             <span id="ema-values" hidden><span class="ema-fast">EMA 20 <strong id="ema20">—</strong></span><span class="ema-slow">EMA 50 <strong id="ema50">—</strong></span></span>
             <span id="rsi-values" hidden>RSI 14 <strong id="rsi14">—</strong></span>

@@ -1,37 +1,32 @@
 # Candle Desk
 
-Last agent · Codex (Sol), 5 Dec 2026, Bangkok
+Last agent · Codex · 2026-12-08 (Bangkok) · App commit `b581ad3925771f140a192abfa93819b76f4a8295`.
 
 ## Done
 
-- Annual chart, workspace, Forex and Pine subset upgrade published to the owner-only Site at https://candle-desk-bonn.leqslbonn.chatgpt.site from commit `987b873b189ac6df9bb5e7bd0fd5c7c4a5d74f2d`.
-- 100 Binance Spot crypto/USDT pairs ranked by 24h turnover, search, seven intervals, live candles and older history.
-- Six drawing tools with touch/mouse drawing, point and line dragging, delete, Undo/Redo, and a persistent drawing set per pair and interval. Chart overlays are time/price anchored Lightweight Charts primitives.
-- Favorites, EMA 20/50 and Wilder RSI 14. ChatGPT Site identity and SQLite/D1 sync favorites and drawings. Local edits are queued across outages. Different objects merge independently, and the latest accepted edit to one object wins.
-- Added chart styles (candles, OHLC bars, line, area), Log/% axes, additional intervals, date-range controls, SMA 20/50/200, Bollinger Bands, VWAP UTC, MACD, and the six candle-color zones of CDC ActionZone V3 (piriya33).
-- Added parallel channel, Fibonacci Extension and date/price measurement, Bar Replay, while-open price-crossing alerts, simultaneous market comparison, PNG and OHLCV CSV. Replay only exports revealed bars. Extended drawings use a distinct key namespace so older tabs can still read base drawings.
-- The workspace has vivid candles, a left drawing rail on desktop and a collapsible right watchlist. Big Cap uses a predefined set of core tickers; the remaining ranked pairs are in ซิ่ง, sorted by absolute 24h change. Favorites filter each group.
-- Added 1Y chart bars and a separate one-year chart range. Binance 1Y aggregates UTC calendar years from real monthly OHLCV. Forex shows ECB daily and completed year-end reference observations for EUR/USD, EUR/THB, EUR/JPY, EUR/GBP and EUR/CHF.
-- Added a browser-only editor for a limited Pine subset with templates for EMA, RSI and return histogram. The script is stored in the current browser. Forex exports include the ECB source and only reference rate fields.
-- Vite + TypeScript + Lightweight Charts 5.0.9. Run `npm ci` and `npm run dev` for a client preview with local saving. `npm run build` generates the full Worker artifact used for deployment.
+- [Private live app](https://candle-desk-bonn.leqslbonn.chatgpt.site) and [roadmap](https://candle-desk-bonn.leqslbonn.chatgpt.site/roadmap.html). Published the compact workspace on 8 Dec. The header, quote, and controls are smaller. Study values share one horizontal ribbon. The desktop chart fills the remaining height and the watchlist scrolls independently.
+- Binance Spot charting, annual bars, drawing history and restore, layouts, presets, PWA install, black and white themes, resizable Big Cap and ซิ่ง watchlist, and real coin logos are live.
+- Volume Profile (VRVP) uses the visible time range, Binance lower-timeframe candles when available, POC and VAH/VAL, and adjustable rows and width. Candle volume is allocated across candle ranges as an estimate.
+- BTC On-chain is hidden on altcoins. It includes MVRV from Coin Metrics and daily True Market Mean, Short-Term Holder Realized Price, and Long-Term Holder Realized Price from Bitview. The cohort boundary is 150 days per Bitview.
+- ChatGPT identity scopes drawings, favorites, layouts, and history per account. The live Site grants access to the owner. Friend viewers can be invited once the owner provides their account emails. The hourly alert task is configured for the owner, with a successful one-time ChatGPT delivery test.
 
 ## Files changed
 
-- `src/drawing-tools.ts` and `src/drawing-geometry.ts` handle drawing and editing.
-- `src/indicators.ts` builds indicators and the RSI pane. `src/market-picker.ts` adds the favorites filter.
-- `src/state-store.ts` and `src/state-schema.ts` handle local state and sync payloads. `worker/index.ts`, `drizzle/`, `scripts/build-worker.mjs` serve the app, provision D1 schema and isolate records by the authenticated Sites owner.
-- The upgrade is split across `chart-view.ts`, `advanced-studies.ts`, `market-studies.ts`, `replay.ts`, `comparison.ts`, `price-alerts.ts`, and shared `timeframes.ts`.
-- `pine.ts` and `pine-chart.ts` implement the bounded interpreter and plots. `annual-candles.ts`, `forex-feed.ts`, `fx-markets.ts` handle data and calendar aggregation.
+- Compact workspace and scroll behavior in `index.html`, `src/style.css`, `src/main.ts`, `src/second-chart.ts`.
+- Volume Profile in `src/volume-profile*.ts` and BTC studies in `src/btc-cost*.ts` and `src/mvrv*.ts`. `src/state-schema.ts` validates their optional settings in saved layouts and presets.
 
 ## Verification
 
-- TypeScript and production build passed.
-- Chrome desktop and iPhone 13 emulation passed with real Binance candles and the production Worker build backed by local SQLite.
-- Tested the six tools, drag/delete/Undo/Redo, rendered reload after zoom/pan and resizing, EMA and RSI, sync between isolated contexts, offline queue, per-owner isolation and idempotent deletion.
-- Verified the production drawing UI and D1 migration over the private Site service channel. The live state endpoint rejected service access without visitor identity with HTTP 401.
-- Browser upgrade QA passed for the extra interval, chart settings, CDC paint, studies, three new drawings, synchronized price crossings, comparison, replay and replay-safe CSV/PNG. Live smoke check confirmed the new UI, ready D1 and the authenticated state boundary.
-- Expanded browser QA passed for supported Pine math and errors, real ECB daily and year-end data, FX drawing and local favorite sync, Binance annual OHLCV, the two watchlist groups, and desktop chart expansion on collapse.
+- `npm run check`, `npm run build`, and 9 regression tests passed. Run `node --test scripts/*.test.mjs` after building.
+- Local Chrome at 1280×631 with MACD, MVRV, True Market Mean, and VRVP enabled kept the page at scroll Y=0, fit the footer, and scrolled the watchlist independently. BTC studies were hidden after switching to ETH. Physical phone scrolling still needs a check.
+- Sites reported the compact release succeeded. The fresh browser reached the production sign-in gate. Earlier authenticated live browser checks verified VRVP changed when panning and BTC displayed all three Bitview observations.
 
 ## Next
 
-- Check sign-in and the first sync from the owner's physical phone using the same ChatGPT account.
+- Add Ratio lookup through the existing market search, starting with expressions like `ETHUSDT/BTCUSDT` and `TOTAL3/BTCUSDT` if supported by the chosen feed. Align legs by timestamp, preserve a stable symbol key for saved work, and label any estimated range bars. Files to start in are `src/market-picker.ts`, `src/markets.ts`, `src/main.ts`, and `src/state-schema.ts`.
+- Add TOTAL (alias TOTAL1), TOTAL2 excluding BTC, and TOTAL3 excluding BTC and ETH. TradingView uses its top-125 universe. Any other source needs its own label and methodology. A CoinMarketCap chart endpoint returned daily total market cap and BTC/ETH dominance with HTTP 200 on 8 Dec, without browser CORS. Verify supported source access, historical coverage, and Sites reachability before choosing the feed. Day snapshots support a line series.
+- Probe reference was `https://api.coinmarketcap.com/data-api/v3/global-metrics/quotes/historical` with `interval=1d` and UNIX `timeStart`/`timeEnd`. Fields include `data.quotes[].btcDominance`, `ethDominance`, and `quote[].totalMarketCap` for USD. Treat this as research, with no working integration yet.
+
+## Open questions
+
+- Exact ratio syntax preference and any friend email invitations remain open. No invite was sent.

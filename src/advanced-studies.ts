@@ -4,6 +4,7 @@ import type { Candle } from './binance';
 import { balanceStudyPanes } from './study-panes';
 import { chartColors } from './chart-theme';
 import { advancedStudyKeys, validCdcSettings, type AdvancedStudyKey, type StudySetup } from './state-schema';
+import { openStudySettings, readoutActions, removeStudies } from './readout-actions';
 
 type Study = AdvancedStudyKey;
 type Field = 'sma20' | 'sma50' | 'sma200' | 'upper' | 'lower' | 'vwap' | 'macd' | 'signal' | 'cdcFast' | 'cdcSlow';
@@ -14,6 +15,9 @@ const groups: Record<Study, [Field, string][]> = {
   vwap: [['vwap', chartColors.teal]],
   macd: [['macd', chartColors.blue], ['signal', chartColors.gold]],
   cdc: [['cdcFast', chartColors.up], ['cdcSlow', chartColors.down]],
+};
+const studyLabels: Record<Study, string> = {
+  sma: 'SMA', bands: 'Bollinger Bands', vwap: 'VWAP', macd: 'MACD', cdc: 'CDC ActionZone',
 };
 const settingsKey = 'candle-desk.advanced-studies.v1';
 const common = { priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false } as const;
@@ -64,40 +68,61 @@ export function bindAdvancedStudies(chart: IChartApi, redrawPrice: () => void,
     } catch { /* Keep the settings for this session. */ }
   }
 
+  // Each study keeps one line element, so its hover buttons survive the values repainting on every tick.
+  const lineNodes = new Map<Study, { line: HTMLElement; values: HTMLElement }>();
+  function lineFor(study: Study) {
+    let node = lineNodes.get(study);
+    if (!node) {
+      const line = document.createElement('span');
+      const values = document.createElement('span');
+      line.className = 'study-line';
+      line.dataset.study = study;
+      values.className = 'study-values';
+      line.append(values, readoutActions(studyLabels[study], {
+        settings: () => openStudySettings(study === 'cdc' ? 'cdc-fast' : `study-${study}`),
+        remove: () => removeStudies(`study-${study}`),
+      }));
+      node = { line, values };
+      lineNodes.set(study, node);
+    }
+    return node;
+  }
+
   function paintLegend() {
     const row = (selected && byTime.get(selected)) || rows.at(-1);
     // One line per study, like the stacked readouts in the chart's top-left corner.
     const lines: HTMLElement[] = [];
-    function line(...items: [text: string, className?: string][]) {
-      const group = document.createElement('span');
-      group.className = 'study-line';
-      for (const [text, className] of items) {
+    function line(study: Study, ...items: [text: string, className?: string][]) {
+      if (!items.length) return;
+      const node = lineFor(study);
+      node.values.replaceChildren(...items.map(([text, className]) => {
         const span = document.createElement('span');
         span.textContent = text;
         if (className) span.className = className;
-        group.append(span);
-      }
-      if (items.length) lines.push(group);
+        return span;
+      }));
+      lines.push(node.line);
     }
     if (row) {
       if (enabled.has('sma')) {
-        line(...([20, 50, 200] as const).flatMap((period): [string][] => {
+        line('sma', ...([20, 50, 200] as const).flatMap((period): [string][] => {
           const value = row[`sma${period}`];
           return value === undefined ? [] : [[`SMA ${period} ${format(value)}`]];
         }));
       }
       if (enabled.has('bands') && row.upper !== undefined && row.lower !== undefined) {
-        line([`BB ${format(row.lower)} – ${format(row.upper)}`, 'ema-fast']);
+        line('bands', [`BB ${format(row.lower)} – ${format(row.upper)}`, 'ema-fast']);
       }
-      if (enabled.has('vwap')) line([referenceOnly ? 'VWAP ต้องใช้ข้อมูล Volume' : !intraday ? 'VWAP ใช้ช่วงเวลาต่ำกว่า 1 วัน'
+      if (enabled.has('vwap')) line('vwap', [referenceOnly ? 'VWAP ต้องใช้ข้อมูล Volume' : !intraday ? 'VWAP ใช้ช่วงเวลาต่ำกว่า 1 วัน'
         : row.vwap === undefined ? 'VWAP รอแท่งตั้งแต่ 00:00 UTC' : `VWAP ${format(row.vwap)}`]);
-      if (enabled.has('macd')) line([`MACD ${format(row.macd)} · Signal ${format(row.signal)}`, 'ema-fast']);
+      if (enabled.has('macd')) line('macd', [`MACD ${format(row.macd)} · Signal ${format(row.signal)}`, 'ema-fast']);
       if (enabled.has('cdc')) {
-        line([`CDC ${settings.fast}/${settings.slow} · ${row.zone ? zones[row.zone].name : 'เส้นแตะกัน'}`],
+        line('cdc', [`CDC ${settings.fast}/${settings.slow} · ${row.zone ? zones[row.zone].name : 'เส้นแตะกัน'}`],
           ...(cdcMarkers.checked ? [['ซื้อ', 'cdc-key cdc-buy'], ['ขาย', 'cdc-key cdc-sell']] as [string, string][] : []));
       }
     }
-    legend.replaceChildren(...lines);
+    const current = Array.from(legend.children);
+    if (current.length !== lines.length || lines.some((node, index) => current[index] !== node)) legend.replaceChildren(...lines);
     legend.hidden = !lines.length;
   }
 

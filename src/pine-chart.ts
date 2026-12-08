@@ -3,6 +3,7 @@ import { compilePine, evaluatePine, type PineOutput, type PinePlot } from './pin
 import type { Candle } from './binance';
 import { balanceStudyPanes } from './study-panes';
 import { chartColors } from './chart-theme';
+import { readoutActions } from './readout-actions';
 
 const storageKey = 'candle-desk.pine-script.v1';
 const defaults = [chartColors.blue, chartColors.gold, chartColors.violet, chartColors.teal, chartColors.down];
@@ -37,6 +38,13 @@ export function bindPineChart(chart: IChartApi, format: (value: number) => strin
   const example = document.querySelector<HTMLSelectElement>('#pine-example')!;
   const feedback = document.getElementById('pine-feedback')!;
   const legend = document.getElementById('pine-legend')!;
+  // Values repaint into their own span so the hover buttons stay put.
+  const legendValues = document.createElement('span');
+  legendValues.className = 'study-values';
+  legend.replaceChildren(legendValues, readoutActions('สคริปต์กราฟ', {
+    settings: () => dialog.showModal(),
+    remove: () => document.getElementById('pine-clear')?.click(),
+  }));
   let program: ReturnType<typeof compilePine> | undefined;
   let candles: readonly Candle[] = [];
   let rows: readonly Candle[] = [];
@@ -66,7 +74,7 @@ export function bindPineChart(chart: IChartApi, format: (value: number) => strin
     signature = '';
     output = undefined;
     legend.hidden = true;
-    legend.replaceChildren();
+    legendValues.replaceChildren();
   }
   function paintLegend() {
     if (!output) return;
@@ -74,7 +82,7 @@ export function bindPineChart(chart: IChartApi, format: (value: number) => strin
     const index = selection < 0 ? rows.length - 1 : selection;
     const heading = document.createElement('span');
     heading.textContent = output.title;
-    legend.replaceChildren(heading, ...output.plots.map((plot, i) => {
+    legendValues.replaceChildren(heading, ...output.plots.map((plot, i) => {
       const item = document.createElement('span');
       const value = plot.values[index];
       item.textContent = `${plot.title} ${typeof value === 'number' ? format(value) : '—'}`;

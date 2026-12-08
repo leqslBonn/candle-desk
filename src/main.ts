@@ -34,6 +34,7 @@ import { bindPineChart } from './pine-chart';
 import { chartAppearance, chartColors } from './chart-theme';
 import { bindTheme } from './theme-preference';
 import { bindReadoutToggle } from './readout-toggle';
+import { bindStaticReadoutActions } from './readout-actions';
 import { bindChartMenu, bindIntervalPicker } from './chart-controls';
 import { bindStudyPresets } from './study-presets';
 import { bindSecondChart } from './second-chart';
@@ -61,6 +62,7 @@ bindTheme(element<HTMLButtonElement>('theme-toggle'), () => {
   mvrv.applyTheme();
 });
 bindReadoutToggle(document.querySelector<HTMLElement>('.study-readouts')!, element<HTMLButtonElement>('readout-toggle'));
+bindStaticReadoutActions();
 const appearance = chartAppearance();
 const chart = createChart(chartElement, {
   ...appearance,

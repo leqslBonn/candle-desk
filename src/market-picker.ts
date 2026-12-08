@@ -149,12 +149,24 @@ export function bindMarketPicker(
   }
 
   function tickerPrice(symbol: string) {
-    return markets.find((market) => market.symbol === symbol)?.price;
+    return (isFuturesSymbol(symbol) ? futuresMarkets : markets).find((market) => market.symbol === symbol)?.price;
+  }
+
+  /** A ratio leg: a spot pair, or a stock or commodity contract when no spot pair has that name. */
+  function lookupLeg(leg: string) {
+    if (isFuturesSymbol(leg)) return futuresDirectory?.get(leg);
+    return directory?.get(leg) ?? futuresDirectory?.get(`${leg}.P`);
+  }
+
+  /** Which section a market lives in; a ratio follows its first leg. */
+  function sectionOf(market: Market): Section {
+    const lead = isRatio(market) ? market.legs[0] : market;
+    return lead.asset ?? 'crypto';
   }
 
   function resolveRatio(legs: readonly [string, string]): RatioMarket | undefined {
-    const first = directory?.get(legs[0]);
-    const second = directory?.get(legs[1]);
+    const first = lookupLeg(legs[0]);
+    const second = lookupLeg(legs[1]);
     if (!first || !second) return;
     const top = tickerPrice(first.symbol);
     const bottom = tickerPrice(second.symbol);
@@ -162,9 +174,10 @@ export function bindMarketPicker(
   }
 
   function resolve(symbol: string): Market | undefined {
-    if (isFuturesSymbol(symbol)) return futuresDirectory?.get(symbol);
+    // Ratio keys first: `NVDAUSDT.P/QQQUSDT.P` also ends with `.P`.
     const legs = ratioLegs(symbol);
     if (legs) return resolveRatio(legs);
+    if (isFuturesSymbol(symbol)) return futuresDirectory?.get(symbol);
     const cap = capMarket(symbol);
     return cap?.symbol === symbol ? cap : directory?.get(symbol);
   }
@@ -198,7 +211,7 @@ export function bindMarketPicker(
       value.textContent = ratio === undefined ? '—' : formatPrice(ratio, ratioDigits(ratio));
       value.title = `${market.name} จากราคาล่าสุด`;
       kind.textContent = 'Ratio';
-      kind.title = 'คำนวณจากสองคู่ USDT บน Binance Spot';
+      kind.title = market.legs.some(isFutures) ? 'คำนวณจากราคาบน Binance Spot และ Futures' : 'คำนวณจากสองคู่ USDT บน Binance Spot';
     } else {
       text.textContent = market.symbol;
       value.textContent = 'มูลค่าตลาด';
@@ -210,10 +223,11 @@ export function bindMarketPicker(
     return button;
   }
 
+  /** Favorite ratios and market caps for the open section; ratios follow their first leg. */
   function favoriteDerived() {
     return Object.keys(state.items()).flatMap((key) => {
       const market = key.startsWith('favorite:') ? resolve(key.slice(9)) : undefined;
-      return market?.source && !isFutures(market) ? [market] : [];
+      return market?.source && !isFutures(market) && sectionOf(market) === section ? [market] : [];
     });
   }
 
@@ -303,11 +317,19 @@ export function bindMarketPicker(
     const favoritesPool = favoritesOnly ? pool.filter((market) => items[`favorite:${market.symbol}`] === true) : pool;
     const visible = query || favoritesOnly || asset !== 'stock' ? favoritesPool : stockRows(pool, stockGroup);
     const rows = query ? visible.filter((market) => matches(market, query)) : visible;
+    const typedRatio = parseRatioQuery(search.value);
+    const searchedRatio = typedRatio && resolveRatio(typedRatio);
+    const ratios: Market[] = searchedRatio ? [searchedRatio] : favoritesOnly && !query ? favoriteDerived() : [];
     const focused = list.contains(document.activeElement)
       ? (document.activeElement as HTMLButtonElement).dataset.symbol
       : undefined;
     const fragment = document.createDocumentFragment();
     let nextFocus: HTMLButtonElement | undefined;
+    for (const ratio of ratios) {
+      const button = derivedRow(ratio);
+      fragment.append(button);
+      if (ratio.symbol === focused) nextFocus = button;
+    }
     for (const row of rows) {
       const button = tickerRow(row);
       fragment.append(button);
@@ -316,18 +338,19 @@ export function bindMarketPicker(
     list.replaceChildren(fragment);
     nextFocus?.focus({ preventScroll: true });
     const text = sectionText[asset];
-    summary.textContent = query ? `${rows.length} ผลการค้นหาใน${favoritesOnly ? 'รายการโปรด' : text.label}`
-      : favoritesOnly ? `${rows.length} ${text.noun}โปรด`
+    summary.textContent = searchedRatio ? `อัตราส่วน ${searchedRatio.name}`
+      : query ? `${rows.length} ผลการค้นหาใน${favoritesOnly ? 'รายการโปรด' : text.label}`
+      : favoritesOnly ? `${rows.length + ratios.length} ${text.noun}โปรด`
         : pool.length ? `${rows.length} ${text.noun} · ${asset === 'stock' ? stockGroupText[stockGroup] : 'เรียงตามมูลค่าซื้อขาย 24 ชม.'} · ราคา Perp`
           : 'กำลังจัดรายการ';
     summary.classList.toggle('is-searching', Boolean(query));
     note.textContent = futuresFailed && !pool.length ? 'อัปเดตรายการจาก Binance Futures ไม่ได้'
       : !pool.length ? 'กำลังโหลดรายการจาก Binance Futures…'
-        : favoritesOnly && !rows.length && !query ? 'กดดาวที่หัวกราฟเพื่อบันทึกตัวโปรด'
-          : !rows.length ? 'ไม่พบในหมวดนี้' : '';
+        : favoritesOnly && !rows.length && !ratios.length && !query ? 'กดดาวที่หัวกราฟเพื่อบันทึกตัวโปรด'
+          : !rows.length && !ratios.length ? (search.value.includes('/') ? 'ไม่พบอัตราส่วนนี้ ลองพิมพ์แบบ NVDA/QQQ' : 'ไม่พบในหมวดนี้') : '';
     note.hidden = !note.textContent;
     retry.hidden = !futuresFailed;
-    paintElsewhere(query, rows);
+    paintElsewhere(query, [...rows, ...ratios]);
   }
 
   function render() {
@@ -492,7 +515,8 @@ export function bindMarketPicker(
     if (event.key !== 'Enter' || event.isComposing || !search.value.trim()) return;
     const query = search.value.trim().toUpperCase().replace(/[\s/_-]/g, '');
     const results = Array.from(list.querySelectorAll<HTMLButtonElement>('[data-symbol]'));
-    const ratio = parseRatioQuery(search.value)?.join('/');
+    const typedRatio = parseRatioQuery(search.value);
+    const ratio = typedRatio && (resolveRatio(typedRatio)?.symbol ?? typedRatio.join('/'));
     const match = results.find(({ dataset }) => dataset.symbol === ratio || dataset.symbol === query
       || dataset.symbol === `${query}USDT` || dataset.symbol === `${query}USDT.P`);
     const target = match ?? (results.length === 1 ? results[0] : undefined);

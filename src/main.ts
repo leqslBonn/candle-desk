@@ -488,8 +488,10 @@ function selectMarket(market: Market, interval: Interval) {
   setCoinLogo(element('coin'), market, true);
   element<HTMLAnchorElement>('source').href = forex ? ecbReferenceUrl : `https://www.binance.com/en/trade/${encodeURIComponent(market.base)}_USDT`;
   if (cap) element<HTMLAnchorElement>('source').href = marketCapChartsUrl;
-  if (futures) element<HTMLAnchorElement>('source').href = `${futuresTradeUrl}${encodeURIComponent(market.symbol.replace('.P', ''))}`;
-  element('source-name').textContent = forex ? 'ECB' : ratio ? 'Binance Spot · คำนวณ' : cap ? 'CoinGecko'
+  const lead = ratio ? market.legs[0] : market;
+  if (isFutures(lead)) element<HTMLAnchorElement>('source').href = `${futuresTradeUrl}${encodeURIComponent(lead.symbol.replace('.P', ''))}`;
+  const futuresRatio = ratio && market.legs.some(isFutures);
+  element('source-name').textContent = forex ? 'ECB' : ratio ? (futuresRatio ? 'Binance · คำนวณ' : 'Binance Spot · คำนวณ') : cap ? 'CoinGecko'
     : futures ? 'Binance Futures' : 'Binance Spot';
   element('quote-caption').textContent = forex ? (interval === '1y' ? 'อัตราอ้างอิงสิ้นปี ECB' : 'อัตราอ้างอิง ECB')
     : ratio ? 'อัตราส่วนล่าสุด' : cap ? 'มูลค่าตลาดล่าสุด' : futures ? 'ราคาสัญญา Perp ล่าสุด' : 'ราคาล่าสุด';

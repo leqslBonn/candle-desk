@@ -2,7 +2,8 @@ import type { Candle, FeedStatus, HistoryStatus } from './binance';
 import type { Market } from './markets';
 
 // Two Binance USDT legs, each with a base of at most 15 characters, so every saved key stays short.
-export const ratioPattern = /^([\p{L}\p{N}]{1,15}USDT)\/([\p{L}\p{N}]{1,15}USDT)$/u;
+// A leg may be a futures stock or commodity contract keyed with `.P`, as in `NVDAUSDT.P/QQQUSDT.P`.
+export const ratioPattern = /^([\p{L}\p{N}]{1,15}USDT(?:\.P)?)\/([\p{L}\p{N}]{1,15}USDT(?:\.P)?)$/u;
 
 export interface RatioMarket extends Market {
   source: 'ratio';
@@ -24,8 +25,8 @@ export function parseRatioQuery(query: string): [string, string] | undefined {
   const parts = query.trim().toUpperCase().split('/');
   if (parts.length !== 2) return;
   const legs = parts.map((part) => part.replace(/[\s_-]/g, ''));
-  if (legs.some((leg) => !leg || leg === 'USDT')) return;
-  return ratioLegs(legs.map((leg) => leg.endsWith('USDT') ? leg : `${leg}USDT`).join('/'));
+  if (legs.some((leg) => !leg || leg === 'USDT' || leg === 'USDT.P')) return;
+  return ratioLegs(legs.map((leg) => leg.endsWith('USDT') || leg.endsWith('USDT.P') ? leg : `${leg}USDT`).join('/'));
 }
 
 /** Five significant figures for any ratio size, from about 1,000 down to 1e-10. */
@@ -34,13 +35,18 @@ export function ratioDigits(value: number) {
   return Math.min(14, Math.max(2, 4 - Math.floor(Math.log10(value))));
 }
 
+/** Spot legs read `ETH/USDT`; futures stock and commodity legs read `NVDA Perp`. */
+function legName(market: Market) {
+  return market.source === 'futures' ? `${market.base} Perp` : `${market.base}/USDT`;
+}
+
 export function ratioMarket(first: Market, second: Market, price?: number): RatioMarket {
   const digits = price === undefined ? 8 : ratioDigits(price);
   return {
     symbol: `${first.symbol}/${second.symbol}`,
     base: first.base,
     quote: second.base,
-    name: `${first.base}/USDT ÷ ${second.base}/USDT`,
+    name: `${legName(first)} ÷ ${legName(second)}`,
     digits,
     tick: 10 ** -digits,
     source: 'ratio',

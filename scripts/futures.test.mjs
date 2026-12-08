@@ -89,6 +89,23 @@ test('.P keys route klines to Binance Futures with the bare contract symbol', as
   assert.equal(seen[1], 'https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=1h');
 });
 
+test('ratios may use stock or commodity legs and their keys stay within limits', async () => {
+  const { parseRatioQuery, ratioLegs, ratioMarket } = await import('../src/ratio.ts');
+  assert.deepEqual(parseRatioQuery('nvda/qqq'), ['NVDAUSDT', 'QQQUSDT']);
+  assert.deepEqual(parseRatioQuery('NVDAUSDT.P/QQQUSDT.P'), ['NVDAUSDT.P', 'QQQUSDT.P']);
+  assert.deepEqual(ratioLegs('BTCUSDT/QQQUSDT.P'), ['BTCUSDT', 'QQQUSDT.P']);
+  for (const query of ['USDT.P/BTC', 'NVDA/USDT.P', 'NVDAUSDT.PP/QQQ']) assert.equal(parseRatioQuery(query), undefined, query);
+  const directory = parseFuturesDirectory(exchangeInfo);
+  const ratio = ratioMarket(directory.get('NVDAUSDT.P'), directory.get('QQQUSDT.P'), 0.2);
+  assert.equal(ratio.symbol, 'NVDAUSDT.P/QQQUSDT.P');
+  assert.equal(ratio.name, 'NVDA Perp ÷ QQQ Perp');
+  const longest = `${'A'.repeat(15)}USDT.P/${'B'.repeat(15)}USDT.P`;
+  assert.ok(ratioLegs(longest));
+  assert.ok(`drawing-style:${longest}:15m:${id}`.length <= 112);
+  assert.equal(validOperation({ id, key: `favorite:${ratio.symbol}`, value: true }), true);
+  assert.equal(validOperation({ id, key: `drawing-style:${longest}:15m:${id}`, value: { drawingId: id } }), true);
+});
+
 test('state accepts stock favorites, drawings and layouts but not stock alerts or watchlist order', () => {
   const op = (key, value) => ({ id, key, value });
   assert.equal(validOperation(op('favorite:NVDAUSDT.P', true)), true);

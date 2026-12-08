@@ -1,34 +1,45 @@
 # Candle Desk
 
-Last agent · Codex · 2026-12-08 (Bangkok) · App commit `d6d5a6d97eb6797b767b4b7e1ca0aa3f94d76569`.
+Last agent · Claude · 2026-12-08 (Bangkok) · Local commits `4d70b7b` (Ratio) and `81b3beb` (TOTAL). **Not deployed yet.**
 
-## Done
+## Live vs local
 
-- [Private live app](https://candle-desk-bonn.leqslbonn.chatgpt.site) and [roadmap](https://candle-desk-bonn.leqslbonn.chatgpt.site/roadmap.html). Published the compact workspace on 8 Dec. The header, quote, and controls are smaller. Study values share one horizontal ribbon. The desktop chart fills the remaining height and the watchlist scrolls independently.
-- Binance Spot charting, annual bars, drawing history and restore, layouts, presets, PWA install, black and white themes, resizable Big Cap and ซิ่ง watchlist, and real coin logos are live.
-- Volume Profile (VRVP) uses the visible time range, Binance lower-timeframe candles when available, POC and VAH/VAL, and adjustable rows and width. Candle volume is allocated across candle ranges as an estimate.
-- BTC On-chain is hidden on altcoins. The MVRV pane shows daily Coin Metrics Ratio (blue) and standard Z-Score (yellow), with shading below 0.1 and above 7. Glassnode data requires an API key.
-- Bitview provides daily True Market Mean, Short-Term Holder Realized Price, and Long-Term Holder Realized Price. The cohort boundary is 150 days.
-- ChatGPT identity scopes drawings, favorites, layouts, and history per account. The live Site grants access to the owner. Friend viewers can be invited once the owner provides their account emails. The hourly alert task is configured for the owner, with a successful one-time ChatGPT delivery test.
+- Live Site (`candle-desk-bonn.leqslbonn.chatgpt.site`) is still the Codex release `d6d5a6d` with the compact workspace, MVRV, VRVP, and BTC cost lines.
+- Local `main` adds Ratio and TOTAL. The owner chose to stay on ChatGPT Sites with ChatGPT login and not move to Vercel.
 
-## Files changed
+## Deploy (Codex)
 
-- Compact workspace and scroll behavior in `index.html`, `src/style.css`, `src/main.ts`, `src/second-chart.ts`.
-- Volume Profile in `src/volume-profile*.ts` and BTC studies in `src/btc-cost*.ts` and `src/mvrv*.ts`. `src/state-schema.ts` validates their optional settings in saved layouts and presets.
+- Publish this repo to the **same** Site (`.openai/hosting.json`, project `appgprj_6b12…`). Claude has no Sites publish tool.
+- Run `npm run check`, `npm run build`, then `node --test scripts/*.test.mjs` (19 tests, all passing locally).
+- New D1 migration `drizzle/0003_market_cap.sql` adds the `market_cap_samples` table. `/api/ready` now checks that table, so the migration must apply.
+- Client and Worker must ship together. The old Worker's `validOperation` rejects ratio and TOTAL keys, and a single rejected operation blocks the whole sync batch.
 
-## Verification
+## Done (local)
 
-- `npm run check`, `npm run build`, and 9 regression tests passed. Run `node --test scripts/*.test.mjs` after building.
-- Local Chrome verified both MVRV lines, with Ratio 0.92 and Z-Score −0.13 for 7 Dec 2026 UTC. The pane was hidden on ETH.
-- Local Chrome at 1280×631 with MACD, MVRV, True Market Mean, and VRVP enabled kept the page at scroll Y=0, fit the footer, and scrolled the watchlist independently. BTC studies were hidden after switching to ETH. Physical phone scrolling still needs a check.
-- Sites reported the private MVRV release succeeded. Earlier authenticated live browser checks verified VRVP changed when panning and BTC displayed all three Bitview observations.
+- **Ratio:** typing `ETH/BTC` or `ETHUSDT/BTCUSDT` in the market search opens a live chart of the two Binance USDT legs, matched by bar time.
+  - Open and close are exact. H~ and L~ are spread-style estimates (`h1/h2`, `l1/l2`, widened to cover open and close).
+  - Price precision adapts to about five significant figures.
+  - Favorites, drawings, the URL, and the main layout chart accept the key. Alerts, the second chart, and the watchlist stay USDT-only. Volume, VRVP, alerts, and compare are off for ratios.
+  - Files: `src/ratio.ts`, `src/ratio-feed.ts`, `src/market-picker.ts`, `src/main.ts`, `src/state-schema.ts`.
+- **TOTAL / TOTAL2 / TOTAL3:** the Worker stores CoinGecko `/global` samples in D1 at most every 10 minutes.
+  - Sampling happens on `GET /api/market-cap` and on each hourly alert MCP call.
+  - TOTAL2 = total × (1 − BTC%) and TOTAL3 = total × (1 − BTC% − ETH%), shown in USD billions.
+  - The client builds 1h-and-longer bars from the samples, so history starts at deployment. CoinGecko counts every coin it tracks, which differs from TradingView's top 125.
+  - Search `TOTAL`, `TOTAL1`, `TOTAL2`, or `TOTAL3`.
+  - Files: `src/market-cap*.ts`, `worker/market-cap.ts`, `worker/index.ts`.
+- `scripts/serve-worker.mjs` (launch config `candle-desk-worker`) runs the built Worker on port 8787 with in-memory SQLite and identity `local-owner`.
+
+## Verification (local)
+
+- Vite preview: ETH/BTC, SOL/ETH, and PEPE/BTC were checked on 1h, 4h, 1d, and 1y, with older-history paging, favorites, drawings, URL reload, and the switch back to ETH/USDT. No app console errors.
+- Worker harness: TOTAL3 captured a real CoinGecko sample (620.58, later 622.59). 15m clamped to 1d. Ratio and TOTAL favorites and drawings synced through `/api/state`.
 
 ## Next
 
-- Add Ratio lookup through the existing market search, starting with expressions like `ETHUSDT/BTCUSDT` and `TOTAL3/BTCUSDT` if supported by the chosen feed. Align legs by timestamp, preserve a stable symbol key for saved work, and label any estimated range bars. Files to start in are `src/market-picker.ts`, `src/markets.ts`, `src/main.ts`, and `src/state-schema.ts`.
-- Add TOTAL (alias TOTAL1), TOTAL2 excluding BTC, and TOTAL3 excluding BTC and ETH. TradingView uses its top-125 universe. Any other source needs its own label and methodology. A CoinMarketCap chart endpoint returned daily total market cap and BTC/ETH dominance with HTTP 200 on 8 Dec, without browser CORS. Verify supported source access, historical coverage, and Sites reachability before choosing the feed. Day snapshots support a line series.
-- Probe reference was `https://api.coinmarketcap.com/data-api/v3/global-metrics/quotes/historical` with `interval=1d` and UNIX `timeStart`/`timeEnd`. Fields include `data.quotes[].btcDominance`, `ethDominance`, and `quote[].totalMarketCap` for USD. Treat this as research, with no working integration yet.
+- After deploy, check the live Site: search ETH/BTC, open TOTAL3, and confirm that a sample appears and sync works.
+- Ratio legs that are TOTAL (e.g. `TOTAL3/BTCUSDT`) are not supported yet. Add them once samples have built up.
+- Optional: CoinGecko history from a paid key, or an owner-approved backfill.
 
 ## Open questions
 
-- Exact ratio syntax preference and any friend email invitations remain open. No invite was sent.
+- Friend invitation emails. No invite has been sent.

@@ -15,6 +15,7 @@ test('MVRV uses population variance through each date, even if a past ratio is m
   assert.equal(scores.length, 2);
   assert.equal(scores[0].day, january1 + day);
   assert.equal(scores[0].value, 2);
+  assert.deepEqual(scores.map(({ ratio }) => ratio), [2, 0.5]);
   const values = [100, 200, 400];
   const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
   const deviation = Math.sqrt(values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / values.length);

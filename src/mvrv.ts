@@ -10,8 +10,9 @@ interface MetricRow {
 }
 
 export interface DailyPoint { day: number; value: number }
+export interface MvrvObservation extends DailyPoint { ratio: number }
 
-export function calculateMvrv(rows: readonly MetricRow[]): DailyPoint[] {
+export function calculateMvrv(rows: readonly MetricRow[]): MvrvObservation[] {
   const observations = new Map<number, { market: number; ratio: number }>();
   for (const row of rows) {
     if (row?.asset !== 'btc' || typeof row.time !== 'string' || !dailyTimestamp.test(row.time)) continue;
@@ -24,7 +25,7 @@ export function calculateMvrv(rows: readonly MetricRow[]): DailyPoint[] {
   let count = 0;
   let mean = 0;
   let squared = 0;
-  const scores: DailyPoint[] = [];
+  const scores: MvrvObservation[] = [];
   for (const [day, { market, ratio }] of [...observations].sort(([a], [b]) => a - b)) {
     // Expanding population standard deviation through this date, using Welford's algorithm.
     count++;
@@ -34,12 +35,12 @@ export function calculateMvrv(rows: readonly MetricRow[]): DailyPoint[] {
     if (!Number.isFinite(ratio) || ratio <= 0 || squared <= 0) continue;
     const realized = market / ratio;
     const value = (market - realized) / Math.sqrt(squared / count);
-    if (Number.isFinite(value)) scores.push({ day, value });
+    if (Number.isFinite(value)) scores.push({ day, value, ratio });
   }
   return scores;
 }
 
-export async function loadMvrv(): Promise<DailyPoint[]> {
+export async function loadMvrv(): Promise<MvrvObservation[]> {
   const base = new URL(endpoint);
   base.search = new URLSearchParams({
     assets: 'btc', metrics: 'CapMrktCurUSD,CapMVRVCur', frequency: '1d', page_size: '10000',
@@ -67,8 +68,8 @@ export async function loadMvrv(): Promise<DailyPoint[]> {
   return points;
 }
 
-export function dailyPointAtCandle(points: readonly DailyPoint[], open: number, seconds: number,
-  calendarYear: boolean, now: number): DailyPoint | undefined {
+export function dailyPointAtCandle<Point extends DailyPoint>(points: readonly Point[], open: number, seconds: number,
+  calendarYear: boolean, now: number): Point | undefined {
   const close = calendarYear
     ? Date.UTC(new Date(open * 1_000).getUTCFullYear() + 1, 0, 1) / 1_000
     : open + seconds;

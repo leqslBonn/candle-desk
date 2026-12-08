@@ -52,6 +52,7 @@ const chartElement = element('chart');
 bindTheme(element<HTMLButtonElement>('theme-toggle'), () => {
   chart.applyOptions(chartAppearance());
   second.applyTheme();
+  mvrv.applyTheme();
 });
 const appearance = chartAppearance();
 const chart = createChart(chartElement, {

@@ -29,6 +29,8 @@
   --legend-blue: #89bfff;
   --legend-gold: #efc471;
   --legend-violet: #dab0ff;
+  --mvrv-ratio: #5b8bff;
+  --mvrv-score: #ffdc51;
   --chart-bg: #121212;
   --chart-grid: #2c2c2c;
   --chart-crosshair: #838383;
@@ -62,6 +64,8 @@
   --legend-blue: #265eae;
   --legend-gold: #85570c;
   --legend-violet: #7847a1;
+  --mvrv-ratio: #245ac5;
+  --mvrv-score: #896500;
   --chart-bg: #ffffff;
   --chart-grid: #ebebeb;
   --chart-crosshair: #737373;
@@ -286,6 +290,10 @@ h2 { font-size: 1rem; font-weight: 650; margin: 0; }
 .advanced-legend { color: var(--text); }
 .advanced-legend span { white-space: nowrap; }
 .mvrv-legend :is(#mvrv-as-of, a) { color: var(--muted); }
+.mvrv-legend { color: var(--text); }
+.mvrv-legend #mvrv-ratio-value { color: var(--mvrv-ratio); }
+.mvrv-legend #mvrv-value { color: var(--mvrv-score); }
+.mvrv-references { color: var(--muted); }
 .mvrv-legend a, .btc-cost-legend a { text-decoration: underline; text-underline-offset: 3px; }
 .mvrv-legend button, .btc-cost-legend button { padding: 2px 7px; border: 1px solid var(--rule); border-radius: 5px; background: var(--control); color: var(--text); }
 .btc-cost-legend, .btc-cost-legend small { color: var(--muted); }

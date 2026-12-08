@@ -168,7 +168,9 @@
         </div>
         <div id="advanced-legend" class="indicator-legend advanced-legend" hidden></div>
         <div id="mvrv-legend" class="indicator-legend mvrv-legend" hidden>
-          <span>MVRV Z-Score <strong id="mvrv-value">—</strong></span>
+          <span>MVRV Ratio <strong id="mvrv-ratio-value">—</strong></span>
+          <span>Z-Score <strong id="mvrv-value">—</strong></span>
+          <span class="mvrv-references" title="ระดับอ้างอิงของ Z-Score ด้านบนและล่าง">7 / 0.1</span>
           <span id="mvrv-as-of"></span>
           <a href="https://github.com/coinmetrics/data" target="_blank" rel="noopener">Coin Metrics</a>
           <button id="mvrv-retry" type="button" hidden>ลองใหม่</button>
@@ -432,7 +434,7 @@
         </div>
         <fieldset class="btc-onchain-studies" id="btc-onchain-studies" hidden>
           <legend>BTC On-chain</legend>
-          <label class="desk-check"><input id="study-mvrv" type="checkbox" disabled> MVRV Z-Score · BTC รายวัน</label>
+          <label class="desk-check"><input id="study-mvrv" type="checkbox" disabled> MVRV Ratio + Z-Score · BTC รายวัน</label>
           <label class="desk-check"><input id="study-btc-mean" type="checkbox"> True Market Mean</label>
           <label class="desk-check"><input id="study-btc-sth" type="checkbox"> Short-Term Holder Realized Price</label>
           <label class="desk-check"><input id="study-btc-lth" type="checkbox"> Long-Term Holder Realized Price</label>

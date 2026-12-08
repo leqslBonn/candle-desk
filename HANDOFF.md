@@ -1,32 +1,41 @@
 # Candle Desk
 
-Last agent · Codex · 2026-12-08 (Bangkok) · Live app commit `5260fd1e08728682c1c617fee15d37861ca71364`.
+Last agent · Claude · 2026-12-08 (Bangkok) · Local commit `9afb5cd` (not deployed).
+Verified live release · commit `5260fd1` on the [existing private ChatGPT Site](https://candle-desk-bonn.leqslbonn.chatgpt.site), published by Codex.
 
-## Done
+## Live as of `5260fd1`
 
-- Published Claude's Ratio and TOTAL work to the [existing private ChatGPT Site](https://candle-desk-bonn.leqslbonn.chatgpt.site). Client and Worker shipped together. D1 migration `0003_market_cap` is live.
-- Search `ETH/BTC` or `ETHUSDT/BTCUSDT` for a ratio of Binance USDT markets. Open and close divide prices from matching bars. H~ and L~ are estimates. Ratio keys work for drawings, favorites, URLs, and the main layout chart. Alerts, the second chart, and the watchlist use USDT pairs.
-- Search `TOTAL` (`TOTAL1`), `TOTAL2`, or `TOTAL3`. TOTAL2 excludes BTC. TOTAL3 excludes BTC and ETH. Charts use CoinGecko global samples in USD billions and start collecting at launch. CoinGecko's coverage differs from TradingView's top 125.
-- TOTAL data is stored in D1 at ten-minute intervals when fresh observations are available. The browser fallback submits a fresh CoinGecko response when the Worker cannot collect one. The existing hourly job also attempts collection through the Worker.
-- Existing compact workspace, resizable watchlist, BTC On-chain studies, VRVP, and ChatGPT account sync are included in the release.
+- Ratio search: `ETH/BTC` or `ETHUSDT/BTCUSDT`. Open and close divide prices from matching bars, and H~ and L~ are estimates.
+- TOTAL, TOTAL2 and TOTAL3 charts use CoinGecko global samples in USD billions, stored in D1 (migration `0003_market_cap`). Collection started at launch, and a browser fallback submits a sample when the Worker cannot.
 
-## Files changed
+## Local, waiting for deploy: `9afb5cd`
 
-- Ratio search, charts, and saved keys in `src/ratio*.ts`, `src/market-picker.ts`, `src/main.ts`, and `src/state-schema.ts`.
-- TOTAL charts and sampling in `src/market-cap*.ts`, `worker/market-cap.ts`, `worker/index.ts`, and `drizzle/0003_market_cap.sql`.
-- Test harness in `scripts/serve-worker.mjs`. Run `npm run check`, `npm run build`, then `node --test scripts/*.test.mjs`.
+- Indicator readouts no longer run as one long ribbon above the chart that scrolls off to the right. They sit over the chart's top-left, one line per indicator, TradingView style, with the same 12px font.
+- Lines, in order: EMA, RSI, SMA 20/50/200, BB, VWAP, MACD, CDC, MVRV, BTC cost basis, VRVP, Pine.
+- Each line has a translucent chart-coloured backing. Links and buttons stay clickable, and the rest lets the mouse through to the chart.
+- The "load older" button moved to the top centre of the chart.
+- This change is client-only: no Worker or D1 changes. A deploy still publishes client and Worker together as usual.
+
+## Files changed in `9afb5cd`
+
+- `index.html`: `.study-readouts` moved inside `.chart-stage`, right after `#chart`.
+- `src/advanced-studies.ts`: `paintLegend` builds one `.study-line` per study.
+- `src/style.css`: absolute overlay rules for `.study-readouts`; the old ribbon scroll rule is removed; `.older-tools` is centred.
 
 ## Verification
 
-- TypeScript, client and Worker builds, and all 20 local tests passed.
-- Live `/api/ready` returned `ready:true`. Search opened ETH/BTC and TOTAL3. The signed-in `/api/state` returned saved items and the chart reported synced. Sync writes passed in the local harness.
-- Direct Worker sampling returned `captured:false` when CoinGecko had a newer sample. Opening TOTAL3 then stored that sample via the browser fallback. Live samples increased from one to two and TOTAL3 reached 623.14 billion USD in the smoke check.
+- `npm run check`, `npm run build` and `node --test scripts/*.test.mjs` all passed (20/20).
+- Vite preview with all studies on:
+  - at 1600×900, 9 stacked lines with no overlap, inside the price scale;
+  - the mobile preset (375 wide) and the light theme are also readable.
 
 ## Next
 
-- Confirm unattended CoinGecko sampling before relying on continuous TOTAL history. The browser fallback needs an open chart while direct Worker collection is unavailable.
-- TOTAL legs such as `TOTAL3/BTCUSDT` are still pending. Historical market-cap data would need a supported source or a backfill.
+- Codex: publish `9afb5cd` to the same Site, then check the readouts on the live chart.
+- Confirm unattended CoinGecko sampling before relying on continuous TOTAL history.
+- TOTAL legs such as `TOTAL3/BTCUSDT` are still pending.
 
 ## Open questions
 
-- Friend invitation emails. No invitations have been sent.
+- With many studies on, the stacked lines cover a lot of a phone-sized chart. A collapse toggle like TradingView's could follow if needed.
+- Friend invitation emails: none have been sent.

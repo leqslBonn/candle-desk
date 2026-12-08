@@ -1,12 +1,16 @@
 // Local stand-in for the Site: serves the built Worker (`npm run build` first) with an in-memory
 // SQLite copy of D1 and a fixed signed-in identity, so /api routes work in a browser.
-// Usage: node scripts/serve-worker.mjs [port]   then open http://127.0.0.1:8787
+// Usage: node scripts/serve-worker.mjs [port] [--block-egress]   then open http://127.0.0.1:8787
+// --block-egress makes every Worker fetch fail, as when the Site cannot reach Binance or CoinGecko.
 import { createServer } from 'node:http';
 import { readdir, readFile } from 'node:fs/promises';
 import { DatabaseSync } from 'node:sqlite';
 import worker from '../dist/server/index.js';
 
-const port = Number(process.argv[2] ?? 8787);
+const port = Number(process.argv.slice(2).find((value) => /^\d+$/.test(value)) ?? 8787);
+if (process.argv.includes('--block-egress')) {
+  globalThis.fetch = async (input) => { throw new Error(`Blocked Worker request to ${new URL(String(input)).host}`); };
+}
 const sql = new DatabaseSync(':memory:');
 const migrations = new URL('../drizzle/', import.meta.url);
 for (const file of (await readdir(migrations)).filter((name) => name.endsWith('.sql')).sort()) {

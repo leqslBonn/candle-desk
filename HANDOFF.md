@@ -1,6 +1,6 @@
 # Candle Desk
 
-Last agent · Claude · 2026-12-08 (Bangkok) · Local commits `4d70b7b` (Ratio) and `81b3beb` (TOTAL). **Not deployed yet.**
+Last agent · Claude · 2026-12-08 (Bangkok) · Local commits `4d70b7b` (Ratio), plus `81b3beb` and the browser fallback that follows it (TOTAL). **Not deployed yet.**
 
 ## Live vs local
 
@@ -22,7 +22,8 @@ Last agent · Claude · 2026-12-08 (Bangkok) · Local commits `4d70b7b` (Ratio) 
   - Favorites, drawings, the URL, and the main layout chart accept the key. Alerts, the second chart, and the watchlist stay USDT-only. Volume, VRVP, alerts, and compare are off for ratios.
   - Files: `src/ratio.ts`, `src/ratio-feed.ts`, `src/market-picker.ts`, `src/main.ts`, `src/state-schema.ts`.
 - **TOTAL / TOTAL2 / TOTAL3:** the Worker stores CoinGecko `/global` samples in D1 at most every 10 minutes.
-  - Sampling happens on `GET /api/market-cap` and on each hourly alert MCP call.
+  - Sampling happens on `GET /api/market-cap` and on each hourly alert MCP call. The hourly call helps only if the Site can reach CoinGecko itself.
+  - Fallback: if the Worker cannot fetch (Sites egress, 429), the open browser fetches `/global` (CORS `*`) and POSTs it. The Worker checks Origin and sign-in. It stores a sample only if the data is within 20 minutes of server time, at least 10 minutes after the last sample, and within ±25% of a sample from the past week.
   - TOTAL2 = total × (1 − BTC%) and TOTAL3 = total × (1 − BTC% − ETH%), shown in USD billions.
   - The client builds 1h-and-longer bars from the samples, so history starts at deployment. CoinGecko counts every coin it tracks, which differs from TradingView's top 125.
   - Search `TOTAL`, `TOTAL1`, `TOTAL2`, or `TOTAL3`.
@@ -33,10 +34,15 @@ Last agent · Claude · 2026-12-08 (Bangkok) · Local commits `4d70b7b` (Ratio) 
 
 - Vite preview: ETH/BTC, SOL/ETH, and PEPE/BTC were checked on 1h, 4h, 1d, and 1y, with older-history paging, favorites, drawings, URL reload, and the switch back to ETH/USDT. No app console errors.
 - Worker harness: TOTAL3 captured a real CoinGecko sample (620.58, later 622.59). 15m clamped to 1d. Ratio and TOTAL favorites and drawings synced through `/api/state`.
+- `--block-egress` harness (`candle-desk-worker-no-egress`, port 8788): GET returned `captured:false`, the browser POST stored the sample, and TOTAL2 showed 796.81.
+- Tests: 20 passing, including market cap math, Worker GET and paging, and POST checks.
 
 ## Next
 
-- After deploy, check the live Site: search ETH/BTC, open TOTAL3, and confirm that a sample appears and sync works.
+- After deploy, check the live Site:
+  - search ETH/BTC and open TOTAL3;
+  - `GET /api/market-cap` should show `captured:true`. If it is `false` while new samples keep arriving, only the browser fallback is working, and samples stop when nobody has the app open.
+  - confirm that sync works.
 - Ratio legs that are TOTAL (e.g. `TOTAL3/BTCUSDT`) are not supported yet. Add them once samples have built up.
 - Optional: CoinGecko history from a paid key, or an owner-approved backfill.
 

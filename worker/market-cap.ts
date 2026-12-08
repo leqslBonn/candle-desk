@@ -26,6 +26,31 @@ export async function captureMarketCap(db: Database, now = Date.now()) {
   return true;
 }
 
+/** A browser-submitted `/global` body must be this fresh. */
+export const submitWindowSeconds = 1_200;
+const maximumJump = 0.25;
+export type SubmitResult = 'stored' | 'invalid' | 'stale' | 'recent' | 'implausible';
+
+/**
+ * Fallback for when the Site cannot reach CoinGecko itself: a signed-in browser fetches `/global` and
+ * submits the body. It is stored only if it is current, ten minutes after the last sample, and within
+ * 25% of a sample from the past week.
+ */
+export async function storeSubmittedSample(db: Database, body: unknown, now = Date.now()): Promise<SubmitResult> {
+  const sample = parseGlobal(body);
+  if (!sample) return 'invalid';
+  const seconds = now / 1_000;
+  if (Math.abs(seconds - sample.time) > submitWindowSeconds) return 'stale';
+  const { results } = await db.prepare(
+    'SELECT observed_at AS time, total_usd AS total FROM market_cap_samples ORDER BY observed_at DESC LIMIT 1',
+  ).all<{ time: number; total: number }>();
+  const last = results[0];
+  if (last && sample.time - last.time < sampleGapSeconds) return 'recent';
+  if (last && seconds - last.time < 7 * 86_400 && Math.abs(sample.total / last.total - 1) > maximumJump) return 'implausible';
+  await db.batch([db.prepare(insert).bind(sample.time, sample.total, sample.btc, sample.eth)]);
+  return 'stored';
+}
+
 /** The newest samples before `before`, oldest first. */
 export async function marketCapPage(db: Database, before = Number.MAX_SAFE_INTEGER, limit = pageSize) {
   const { results } = await db.prepare(`

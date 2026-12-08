@@ -1,18 +1,33 @@
 import type { FeedView, HistoryStatus } from './binance';
-import { capCandles, capMarket, parseRows, type MarketCapSample } from './market-cap';
+import { capCandles, capMarket, marketCapSourceUrl, parseRows, type MarketCapSample } from './market-cap';
 import { intervals, type Interval } from './timeframes';
 
 const refreshMs = 300_000;
+const sampleGapMs = 600_000;
 
-interface Page { samples: MarketCapSample[]; end: boolean }
+interface Page { samples: MarketCapSample[]; end: boolean; captured: boolean }
+
+async function readPage(response: Response): Promise<Page> {
+  if (!response.ok) throw new Error(`Market cap HTTP ${response.status}`);
+  const body = await response.json();
+  return { samples: parseRows(body?.samples), end: body?.end === true, captured: body?.captured === true };
+}
 
 async function loadPage(signal: AbortSignal, before?: number): Promise<Page> {
   const url = new URL('/api/market-cap', location.origin);
   if (before !== undefined) url.searchParams.set('before', String(before));
-  const response = await fetch(url, { signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]), cache: 'no-store' });
-  if (!response.ok) throw new Error(`Market cap HTTP ${response.status}`);
-  const body = await response.json();
-  return { samples: parseRows(body?.samples), end: body?.end === true };
+  return readPage(await fetch(url, { signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]), cache: 'no-store' }));
+}
+
+/** When the Site cannot reach CoinGecko, this browser fetches `/global` and the Worker checks the body before storing it. */
+async function submitBrowserSample(signal: AbortSignal): Promise<Page> {
+  const timeout = AbortSignal.any([signal, AbortSignal.timeout(12_000)]);
+  const source = await fetch(marketCapSourceUrl, { signal: timeout, headers: { Accept: 'application/json' } });
+  if (!source.ok) throw new Error(`CoinGecko HTTP ${source.status}`);
+  const body = JSON.stringify(await source.json());
+  return readPage(await fetch(new URL('/api/market-cap', location.origin), {
+    method: 'POST', signal: timeout, headers: { 'Content-Type': 'application/json' }, body,
+  }));
 }
 
 /** TOTAL, TOTAL2 and TOTAL3 bars built from the CoinGecko samples Candle Desk has stored. */
@@ -25,6 +40,7 @@ export class MarketCapFeed {
   private timer?: ReturnType<typeof setInterval>;
   private olderStatus: HistoryStatus = 'idle';
   private checkedAt = 0;
+  private submittedAt = 0;
 
   constructor(private readonly view: FeedView) {}
 
@@ -100,7 +116,12 @@ export class MarketCapFeed {
     this.request = request;
     this.checkedAt = Date.now();
     try {
-      const page = await loadPage(request.signal);
+      let page = await loadPage(request.signal);
+      const newest = (page.samples.at(-1)?.time ?? 0) * 1_000;
+      if (!page.captured && Date.now() - newest > sampleGapMs && Date.now() - this.submittedAt > sampleGapMs) {
+        this.submittedAt = Date.now();
+        page = await submitBrowserSample(request.signal).catch(() => page);
+      }
       if (request !== this.request) return;
       if (!page.samples.length) throw new Error('No market cap samples yet');
       const merged = new Map(this.samples.map((sample) => [sample.time, sample]));

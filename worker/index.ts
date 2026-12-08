@@ -2,7 +2,7 @@ import assets from 'virtual:candle-assets';
 import { isDrawing, isDrawingStyle, isPriceAlert, validOperation, type Operation, type StateValue } from '../src/state-schema';
 import { checkPriceAlerts, priceAlertPlan, type Database } from './alert-monitor';
 import type { AlertMarketData } from '../src/alert-market-data';
-import { captureMarketCap, marketCapPage, pageSize } from './market-cap';
+import { captureMarketCap, marketCapPage, pageSize, storeSubmittedSample } from './market-cap';
 interface Env { DB: Database }
 
 const insert = `
@@ -199,8 +199,25 @@ export default {
       catch { return json({ error: 'Alert check temporarily unavailable' }, 503); }
     }
     if (url.pathname === '/api/market-cap') {
-      if (request.method !== 'GET') return json({ error: 'Method not allowed' }, 405);
+      if (request.method !== 'GET' && request.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
       if (!request.headers.get('oai-authenticated-user-id')) return json({ error: 'Sign-in required' }, 401);
+      if (request.method === 'POST') {
+        if (request.headers.get('Origin') !== url.origin
+            || !request.headers.get('Content-Type')?.startsWith('application/json')) {
+          return json({ error: 'Invalid request origin or content type' }, 403);
+        }
+        if (Number(request.headers.get('Content-Length')) > 32_768) return json({ error: 'Request too large' }, 413);
+        const raw = await request.text();
+        if (raw.length > 32_768) return json({ error: 'Request too large' }, 413);
+        let body: unknown;
+        try { body = JSON.parse(raw); } catch { return json({ error: 'Invalid JSON' }, 400); }
+        try {
+          const stored = await storeSubmittedSample(env.DB, body);
+          return json({ source: 'CoinGecko', stored, captured: stored === 'stored', limit: pageSize, ...await marketCapPage(env.DB) });
+        } catch {
+          return json({ error: 'Market cap temporarily unavailable' }, 503);
+        }
+      }
       const beforeParam = url.searchParams.get('before');
       const before = beforeParam === null ? undefined : Number(beforeParam);
       if (before !== undefined && (!Number.isSafeInteger(before) || before <= 0)) return json({ error: 'Invalid range' }, 400);

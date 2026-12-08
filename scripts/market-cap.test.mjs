@@ -79,7 +79,7 @@ async function createDesk() {
   const request = (path, owner = 'owner-1') => worker.fetch(new Request('https://candle.example' + path, {
     headers: owner ? { 'oai-authenticated-user-id': owner } : {},
   }), { DB });
-  return { sql, request };
+  return { sql, db: DB, request };
 }
 
 test('the worker samples CoinGecko at most every ten minutes and pages older samples', async (context) => {
@@ -115,4 +115,30 @@ test('the worker samples CoinGecko at most every ten minutes and pages older sam
   const failed = await desk.request('/api/market-cap');
   assert.equal(failed.status, 200);
   assert.deepEqual((await failed.json()).samples, []);
+});
+
+test('a signed-in browser can submit a current CoinGecko body when the Worker cannot reach it', async (context) => {
+  context.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 429 }));
+  const desk = await createDesk();
+  const now = Math.floor(Date.now() / 1_000);
+  const submit = (body, headers = {}) => worker.fetch(new Request('https://candle.example/api/market-cap', {
+    method: 'POST',
+    headers: { 'oai-authenticated-user-id': 'owner-1', Origin: 'https://candle.example', 'Content-Type': 'application/json', ...headers },
+    body: typeof body === 'string' ? body : JSON.stringify(body),
+  }), { DB: desk.db });
+
+  assert.equal((await (await desk.request('/api/market-cap')).json()).captured, false);
+  assert.equal((await submit(global(now - 60, 3e12, 56, 10), { Origin: 'https://evil.example' })).status, 403);
+  assert.equal((await submit('{')).status, 400);
+  assert.equal((await (await submit(global(now - 3_600, 3e12, 56, 10))).json()).stored, 'stale');
+  assert.equal((await (await submit({})).json()).stored, 'invalid');
+
+  const stored = await (await submit(global(now - 60, 3e12, 56, 10))).json();
+  assert.equal(stored.stored, 'stored');
+  assert.deepEqual(stored.samples, [[now - 60, 3e12, 56, 10]]);
+  assert.equal((await (await submit(global(now - 30, 3e12, 56, 10))).json()).stored, 'recent');
+
+  desk.sql.exec(`UPDATE market_cap_samples SET observed_at = ${now - 1_200}`);
+  assert.equal((await (await submit(global(now - 30, 5e12, 56, 10))).json()).stored, 'implausible');
+  assert.equal((await (await submit(global(now - 30, 3.2e12, 56, 10))).json()).stored, 'stored');
 });

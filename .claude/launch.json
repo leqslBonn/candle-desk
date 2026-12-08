@@ -22,6 +22,16 @@
         "8787"
       ],
       "port": 8787
+    },
+    {
+      "name": "candle-desk-worker-no-egress",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "scripts/serve-worker.mjs",
+        "8788",
+        "--block-egress"
+      ],
+      "port": 8788
     }
   ]
 }

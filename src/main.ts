@@ -57,6 +57,7 @@ const appearance = chartAppearance();
 const chart = createChart(chartElement, {
   ...appearance,
   autoSize: true,
+  handleScroll: { vertTouchDrag: false },
   layout: {
     ...appearance.layout,
     fontFamily: 'Segoe UI, system-ui, sans-serif',
@@ -76,6 +77,7 @@ const chart = createChart(chartElement, {
     timeVisible: true,
     secondsVisible: false,
     rightOffset: 5,
+    lockVisibleTimeRangeOnResize: true,
     tickMarkFormatter,
   },
   localization: { timeFormatter: (time: Time) => (

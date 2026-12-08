@@ -70,7 +70,11 @@ export function bindSecondChart(actions: { primary(): Market; find(symbol: strin
     updateVisibility();
     if (!chart) {
       const appearance = chartAppearance();
-      chart = createChart(plot, { ...appearance, autoSize: true, layout: { ...appearance.layout, attributionLogo: false } });
+      chart = createChart(plot, {
+        ...appearance, autoSize: true, handleScroll: { vertTouchDrag: false },
+        layout: { ...appearance.layout, attributionLogo: false },
+        timeScale: { ...appearance.timeScale, lockVisibleTimeRangeOnResize: true },
+      });
       series = chart.addSeries(CandlestickSeries, {
         upColor: chartColors.up, downColor: chartColors.down, borderVisible: false,
         wickUpColor: chartColors.up, wickDownColor: chartColors.down,

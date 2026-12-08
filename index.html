@@ -10,7 +10,7 @@
     <meta name="description" content="ดูกราฟแท่งเทียนและปริมาณซื้อขายของ 100 คู่ USDT จาก Binance Spot">
     <title>Candle Desk · BTC/USDT</title>
   </head>
-  <body>
+  <body class="workspace-app">
     <header class="topbar">
       <div class="frame topbar-inner">
         <div class="wordmark">
@@ -148,8 +148,8 @@
             <button type="button" id="draw-delete" aria-label="ลบเส้นที่เลือก" title="ลบเส้นที่เลือก"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 5h12M8 5V3h4v2M6 5l1 12h6l1-12m-5 3v6m2-6v6"/></svg></button>
             <button type="button" id="draw-cancel" hidden>ยกเลิก</button>
           </div>
-          <span id="drawing-help" class="drawing-help" role="status"></span>
         </div>
+        <span id="drawing-help" class="drawing-help" role="status"></span>
 
         <div class="chart-content">
         <dl class="legend" aria-label="ข้อมูลแท่งเทียนที่เลือก">
@@ -161,6 +161,7 @@
           <div data-ohlcv><dt>Vol</dt><dd id="candle-volume">—</dd></div>
         </dl>
 
+        <div class="study-readouts" role="region" aria-label="ค่าอินดิเคเตอร์ เลื่อนแนวนอนเพื่อดูเพิ่ม" tabindex="0">
         <div id="indicator-legend" class="indicator-legend" hidden>
           <span id="ema-values" hidden><span class="ema-fast">EMA 20 <strong id="ema20">—</strong></span><span class="ema-slow">EMA 50 <strong id="ema50">—</strong></span></span>
           <span id="rsi-values" hidden>RSI 14 <strong id="rsi14">—</strong></span>
@@ -189,6 +190,7 @@
           <span id="vp-hover"></span>
         </div>
         <div id="pine-legend" class="indicator-legend advanced-legend" hidden></div>
+        </div>
         <div id="compare-status" class="compare-status" hidden role="status"></div>
         <div id="chart-panes-grid" class="chart-panes-grid">
         <div class="chart-stage">

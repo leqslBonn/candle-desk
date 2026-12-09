@@ -24,7 +24,7 @@ Live · [Vercel](https://candle-desk-kappa.vercel.app/) production `dpl_EQkt6AoQ
 
 ## Vercel migration
 
-- `leqslbonn/candle-desk` serves the public chart and install page on `candle-desk-kappa.vercel.app`. Vercel Standard Protection covers the team alias and generated deployment URLs. Share the `kappa` address.
+- `leqslbonn/candle-desk` serves the public chart and install page on `candle-desk-kappa.vercel.app`. Vercel Standard Protection covers the team alias and generated deployment URLs. On 9 Dec, Vercel rejected `candle-desk.vercel.app` because it belongs to another project. Share the `kappa` address.
 - Google Cloud project `Candle Desk` (`custom-library-517213-f8`) has the `Candle Desk Web` OAuth client with both Vercel callbacks. Audience is External/Testing, and Auth.js requested only `openid profile email` in the live flow. Vercel Production holds the OAuth credentials and session secret as sensitive variables.
 - Neon Free `candle-desk-db` is linked to Vercel Production only, in `iad1` to match the default Vercel Function region. The one-time protected build `dpl_2LMFMoTC1oG5nhQ1bDELV6TRAjCa` applied `server/desk-schema.sql`. The live build uses the regular build command. Email verification is only needed for the Neon Console account.
 - `src/account.ts` starts Google directly through Auth.js with its CSRF protection. `server/vercel.ts` validates the session and strips request-supplied identity. `npm run build:vercel` bundles the Vercel Function, and `npm run build` packages the Sites Worker.

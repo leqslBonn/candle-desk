@@ -1,6 +1,8 @@
 # Candle Desk
 
-Last agent · Codex · 2026-12-09 (Bangkok) · Public ChatGPT Site v22 · Release `e910cd60a7ce31e30f701740da7b6546935a3ed9` (app changes through `6bb2df9`).
+Last agent · Codex · 2026-12-09 (Bangkok) · Local app commit `4178e5f`.
+
+Live · [Vercel](https://candle-desk-kappa.vercel.app/) production `dpl_EQkt6AoQSQxDDKcSM1qY9QzJ6tcU` · [ChatGPT Site](https://candle-desk-bonn.leqslbonn.chatgpt.site) v22, release `e910cd60a7ce31e30f701740da7b6546935a3ed9`.
 
 ## Done
 
@@ -22,12 +24,12 @@ Last agent · Codex · 2026-12-09 (Bangkok) · Public ChatGPT Site v22 · Releas
 
 ## Vercel migration
 
-- The user chose Google login. Vercel project `leqslbonn/candle-desk` has a [protected staging deployment](https://candle-desk-djbrx2f8j-leqslbonn.vercel.app) (`dpl_ED2A2AFtY3QuDqmEtr4DgQFPefoB`). Keep staging until Google OAuth and storage are ready.
-- Google Cloud project `Candle Desk` (`custom-library-517213-f8`) has its OAuth consent screen configured. The Web application client form is prepared for `https://candle-desk-leqslbonn.vercel.app/api/auth/callback/google`. Creating the client and storing its credentials in Vercel await owner confirmation.
-- `npm run build:vercel` bundles the server Function for Vercel. `npm run build` still packages the Sites Worker. `worker/api.ts` shares app routes. Vercel validates the Auth.js Google session and strips caller-supplied Sites identity headers. `server/desk-schema.sql` defines the Postgres tables.
-- TypeScript, both builds, and 27 local tests passed. Browser testing reproduced the immobile price axis and verified vertical pan, horizontal pan, and reset after the fix. Staging served the matching chart bundle. Google sign-in and storage health still need live configuration.
-- Connect a dedicated Postgres database (Neon on Vercel is the intended option) and apply the schema. Enter `DATABASE_URL`, `AUTH_SECRET`, `GOOGLE_CLIENT_ID`, and `GOOGLE_CLIENT_SECRET` directly in Vercel settings. Register the final domain's `/api/auth/callback/google` in Google Cloud. The Vercel dashboard Storage page requires owner sign-in.
-- Personal data remains in Sites D1. Its site-scoped ChatGPT IDs differ from Google IDs. Prepare a verified account-by-account transfer for drawings, history, layouts, and favorites before switching. Migrate CoinGecko samples separately. Verify Google login, persistence, account separation, and alert delivery before promotion.
+- `leqslbonn/candle-desk` serves the public chart and install page on `candle-desk-kappa.vercel.app`. Vercel Standard Protection covers the team alias and generated deployment URLs. Share the `kappa` address.
+- Google Cloud project `Candle Desk` (`custom-library-517213-f8`) has the `Candle Desk Web` OAuth client with both Vercel callbacks. Audience is External/Testing, and Auth.js requested only `openid profile email` in the live flow. Vercel Production holds the OAuth credentials and session secret as sensitive variables.
+- Neon Free `candle-desk-db` is linked to Vercel Production only, in `iad1` to match the default Vercel Function region. The one-time protected build `dpl_2LMFMoTC1oG5nhQ1bDELV6TRAjCa` applied `server/desk-schema.sql`. The live build uses the regular build command. Email verification is only needed for the Neon Console account.
+- `src/account.ts` starts Google directly through Auth.js with its CSRF protection. `server/vercel.ts` validates the session and strips request-supplied identity. `npm run build:vercel` bundles the Vercel Function, and `npm run build` packages the Sites Worker.
+- Live Chrome Google sign-in returned to Candle Desk with `ซิงก์แล้ว`. Anonymous checks returned 200 for the chart, install page and `/api/ready`, and 401 for `/api/state` and `/api/drawing-history`. TypeScript, both builds and all 27 local tests passed, including Postgres account isolation.
+- Personal data remains in Sites D1. A verified account-by-account transfer would be needed for previous drawings, history, layouts and favorites. Move CoinGecko samples separately. A second live Google account and alert delivery have not been tested.
 
 ## Next
 

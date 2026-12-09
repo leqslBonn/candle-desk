@@ -123,7 +123,7 @@ export function bindPriceAlerts(desk: DeskState, market: () => Market) {
     try {
       await desk.sync();
       const response = await requestAlertCheck({ plan: true });
-      if (response.status === 401) { feedback.textContent = 'ลงชื่อเข้าใช้ด้วยบัญชี ChatGPT ก่อนตรวจย้อนหลัง'; return; }
+      if (response.status === 401) { feedback.textContent = 'ลงชื่อเข้าใช้ก่อนตรวจย้อนหลัง'; return; }
       if (!response.ok) throw new Error('Alert scan failed');
       const plan: { markets: AlertRange[]; pending: number } = await response.json();
       const result: AlertCheck = { found: [], checked: 0, unavailable: [] };

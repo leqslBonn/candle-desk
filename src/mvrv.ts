@@ -51,9 +51,9 @@ export async function loadMvrv(): Promise<MvrvObservation[]> {
   while (url) {
     if (seen.has(url.href)) throw new Error('Repeated BTC metric page');
     seen.add(url.href);
-    const response = await fetch(url, { signal: AbortSignal.timeout(14_000), credentials: 'omit' });
+    const response: Response = await fetch(url, { signal: AbortSignal.timeout(14_000), credentials: 'omit' });
     if (!response.ok) throw new Error('BTC on-chain source unavailable');
-    const data = await response.json();
+    const data: { data?: MetricRow[]; next_page_url?: unknown } | null = await response.json();
     if (!Array.isArray(data?.data)) throw new Error('Invalid BTC metric response');
     rows.push(...data.data);
     url = undefined;

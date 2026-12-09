@@ -7,12 +7,17 @@
     "dev": "vite --host 127.0.0.1",
     "check": "tsc --noEmit",
     "build": "vite build && node scripts/build-worker.mjs",
+    "build:vercel": "vite build --mode vercel && node scripts/build-vercel.mjs",
     "preview": "vite preview --host 127.0.0.1"
   },
   "dependencies": {
-    "lightweight-charts": "5.0.9"
+    "@auth/core": "0.41.3",
+    "lightweight-charts": "5.0.9",
+    "postgres": "3.4.11"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.6.3",
+    "@types/node": "24.19.4",
     "typescript": "^5.9.3",
     "vite": "^7.3.0"
   }

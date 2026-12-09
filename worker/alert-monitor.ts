@@ -26,10 +26,11 @@ const active = `
   FROM desk_operations AS entry
   JOIN (
     SELECT max(seq) AS seq FROM desk_operations
-    WHERE owner = ? AND item_key GLOB 'alert:*' GROUP BY item_key
+    WHERE owner = ? AND item_key LIKE 'alert:%' GROUP BY item_key
   ) AS newest ON newest.seq = entry.seq
   LEFT JOIN desk_alert_checkpoints AS cp ON cp.owner = entry.owner AND cp.item_key = entry.item_key
-  WHERE json_extract(entry.payload, '$.background') = 1 AND json_extract(entry.payload, '$.firedAt') IS NULL`;
+  WHERE CAST(json_extract(entry.payload, '$.background') AS TEXT) IN ('1', 'true')
+    AND json_extract(entry.payload, '$.firedAt') IS NULL`;
 const checkpoint = `
   INSERT INTO desk_alert_checkpoints (owner, item_key, next_minute, closing_price)
   SELECT ?, ?, ?, ? WHERE (SELECT max(seq) FROM desk_operations WHERE owner = ? AND item_key = ?) = ?
@@ -40,9 +41,9 @@ const fired = `
   SELECT ?, ?, ?, ? WHERE (SELECT max(seq) FROM desk_operations WHERE owner = ? AND item_key = ?) = ?
   ON CONFLICT(owner, op_id) DO NOTHING`;
 const confirmed = `
-  SELECT 1 FROM desk_operations AS current
+  SELECT 1 FROM desk_operations AS current_op
   WHERE owner = ? AND op_id = ?
-  AND seq = (SELECT max(seq) FROM desk_operations WHERE owner = current.owner AND item_key = current.item_key)`;
+  AND seq = (SELECT max(seq) FROM desk_operations WHERE owner = current_op.owner AND item_key = current_op.item_key)`;
 
 export function showsCrossing(bar: AlertMinute, prior: number | undefined,
     rule: Pick<PriceAlert, 'price' | 'direction'>) {

@@ -3,3 +3,8 @@ dist/
 *.tgz
 *.tar
 *.log
+.vercel/
+server/vercel-handler.mjs
+.env
+.env.*
+!.env.example

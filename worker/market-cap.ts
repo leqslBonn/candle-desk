@@ -4,7 +4,8 @@ import type { Database } from './alert-monitor';
 /** CoinGecko refreshes `/global` every few minutes. Ten minutes keeps calls light and bars useful. */
 export const sampleGapSeconds = 600;
 export const pageSize = 5_000;
-const insert = `INSERT OR IGNORE INTO market_cap_samples (observed_at, total_usd, btc_share, eth_share) VALUES (?, ?, ?, ?)`;
+const insert = `INSERT INTO market_cap_samples (observed_at, total_usd, btc_share, eth_share)
+  VALUES (?, ?, ?, ?) ON CONFLICT (observed_at) DO NOTHING`;
 
 export async function latestSampleTime(db: Database) {
   const { results } = await db.prepare('SELECT max(observed_at) AS time FROM market_cap_samples').all<{ time: number | null }>();

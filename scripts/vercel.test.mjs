@@ -1,0 +1,78 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { register } from 'node:module';
+import { test } from 'node:test';
+import { encode } from '@auth/core/jwt';
+import { PGlite } from '@electric-sql/pglite';
+
+register('./ts-resolve-hook.mjs', import.meta.url);
+const [{ default: vercel }, { postgresQuery }, { handleDeskApi }] = await Promise.all([
+  import('../server/vercel.ts'), import('../server/postgres.ts'), import('../worker/api.ts'),
+]);
+const origin = 'https://candle.example';
+
+test('Vercel derives the account from the signed Google session rather than request headers', async (t) => {
+  const secret = 'local-test-secret-used-only-for-this-test';
+  const config = { AUTH_SECRET: secret, GOOGLE_CLIENT_ID: 'local-test-client', GOOGLE_CLIENT_SECRET: 'local-test-client-secret' };
+  const previous = Object.fromEntries(Object.keys(config).map((key) => [key, process.env[key]]));
+  Object.assign(process.env, config);
+  t.after(() => {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  });
+  const claimedIdentity = { 'oai-authenticated-user-id': 'fake', 'oai-authenticated-user-email': 'fake@example.test' };
+  const address = `${origin}/api/candle?deskPath=account`;
+  const unauthenticated = await vercel.fetch(new Request(address, { headers: claimedIdentity }));
+  assert.equal(unauthenticated.status, 401);
+
+  const salt = '__Secure-authjs.session-token';
+  const cookie = await encode({ secret, salt, token: { sub: 'google:123', email: 'account@example.test' } });
+  const authenticated = await vercel.fetch(new Request(address, {
+    headers: { ...claimedIdentity, cookie: `${salt}=${cookie}` },
+  }));
+  assert.equal(authenticated.status, 200);
+  assert.deepEqual(await authenticated.json(), { owner: 'google:123', email: 'account@example.test' });
+});
+
+test('the shared Desk queries run on Postgres with isolated accounts, history, and alert checkpoints', async (t) => {
+  const db = new PGlite();
+  const errors = [];
+  t.after(() => db.close());
+  await db.exec(await readFile(new URL('../server/desk-schema.sql', import.meta.url), 'utf8'));
+  function statement(query, values = []) {
+    return {
+      bind: (...parameters) => statement(query, parameters),
+      async all() {
+        try { return { results: (await db.query(query, values)).rows }; }
+        catch (error) { errors.push(error.message); throw error; }
+      },
+      run: (connection) => connection.query(query, values),
+    };
+  }
+  const DB = {
+    prepare: (query) => statement(postgresQuery(query)),
+    batch: (statements) => db.transaction(async (connection) => {
+      for (const item of statements) await item.run(connection);
+    }),
+  };
+  const request = (path, owner, body) => handleDeskApi(new Request(origin + path, {
+    headers: { Origin: origin, 'Content-Type': 'application/json', 'oai-authenticated-user-id': owner },
+    method: body ? 'POST' : 'GET', body: body && JSON.stringify(body),
+  }), { DB });
+  assert.equal((await request('/api/ready', 'google:1')).status, 200);
+  const result = await request('/api/state', 'google:1', {
+    owner: 'google:1', operations: [{ id: crypto.randomUUID(), key: 'favorite:BTCUSDT', value: true }],
+  });
+  assert.equal(result.status, 200);
+  assert.equal((await result.json()).items['favorite:BTCUSDT'], true);
+  assert.deepEqual((await (await request('/api/state', 'google:2')).json()).items, {});
+  const history = await request('/api/drawing-history', 'google:1');
+  assert.equal(history.status, 200, errors.join('\n'));
+  assert.deepEqual((await history.json()).entries, []);
+  const plan = await request('/api/alerts/check', 'google:1', { plan: true });
+  assert.equal(plan.status, 200, errors.join('\n'));
+  assert.deepEqual((await plan.json()).markets, []);
+  assert.equal((await request('/api/market-cap?before=1', 'google:1')).status, 200);
+});

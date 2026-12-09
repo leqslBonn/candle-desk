@@ -31,11 +31,19 @@ export function bindAccount(desk: DeskState) {
   let historyOwner: string | undefined;
   let profile: { owner: string; email: string | null } | undefined;
   let loader: AbortController | undefined;
+  const vercel = import.meta.env.MODE === 'vercel';
+  if (vercel) {
+    signIn.href = '/api/auth/signin';
+    signIn.textContent = 'เข้าสู่ระบบด้วย Google';
+    signOut.href = '/api/auth/signout';
+    document.getElementById('account-share-note')!.textContent = 'ข้อมูลที่ซิงก์จะผูกกับบัญชี Google ของแต่ละคน';
+    status.textContent = 'เส้น รายการเหรียญ และ Layout ซิงก์เมื่อใช้บัญชี Google เดิม';
+  }
 
   function showAccount() {
     if (!account.open) return;
     const signedIn = Boolean(desk.owner);
-    name.textContent = signedIn ? (profile?.owner === desk.owner && profile?.email) || 'เข้าสู่ระบบด้วย ChatGPT แล้ว'
+    name.textContent = signedIn ? (profile?.owner === desk.owner && profile?.email) || 'เข้าสู่ระบบแล้ว'
       : 'ยังไม่ได้เข้าสู่ระบบ';
     signIn.hidden = signedIn;
     signOut.hidden = !signedIn;

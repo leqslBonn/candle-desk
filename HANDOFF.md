@@ -1,6 +1,6 @@
 # Candle Desk
 
-Last agent · Codex · 2026-12-09 (Bangkok) · Live Site v22 · Release `e910cd60a7ce31e30f701740da7b6546935a3ed9` (app changes through `6bb2df9`).
+Last agent · Codex · 2026-12-09 (Bangkok) · Public ChatGPT Site v22 · Release `e910cd60a7ce31e30f701740da7b6546935a3ed9` (app changes through `6bb2df9`).
 
 ## Done
 
@@ -18,6 +18,14 @@ Last agent · Codex · 2026-12-09 (Bangkok) · Live Site v22 · Release `e910cd6
 - On v22, the stock tab displayed NVDA quotes and the commodity tab listed gold, silver, and WTI. NVDA and NVDA/QQQ displayed ราคาสด, which the feed sets only after it has history and receives a valid WebSocket candle. The chart reported synced.
 - The deployed chart fit a narrow phone-width viewport without horizontal overflow. Claude's synthetic touch test at 375 px verified axis stretching and unaffected candle-area swipes. A physical phone check is still pending.
 - After the access change, the chart home returned HTTP 200 without sign-in. `/api/state` returned HTTP 401 without sign-in and returned saved items in the existing signed-in session.
+
+## Vercel migration
+
+- The user chose Google login. Vercel project `leqslbonn/candle-desk` has a [protected staging deployment](https://candle-desk-ec4kiiy0s-leqslbonn.vercel.app) (`dpl_4CqTvdfcGMATHrju3YJgdw41GtCp`). The first deployment used the production target by default and had an ESM module resolution failure. Keep the corrected build in staging until ready to switch.
+- `npm run build:vercel` bundles the server Function for Vercel. `npm run build` still packages the Sites Worker. `worker/api.ts` shares app routes. Vercel validates the Auth.js Google session and strips caller-supplied Sites identity headers. `server/desk-schema.sql` defines the Postgres tables.
+- TypeScript, both builds, and 27 local tests passed. The staging chart returned HTTP 200. The guest state API returned HTTP 401. Google sign-in and storage health return HTTP 503 pending configuration.
+- Connect a dedicated Postgres database (Neon on Vercel is the intended option) and apply the schema. Enter `DATABASE_URL`, `AUTH_SECRET`, `GOOGLE_CLIENT_ID`, and `GOOGLE_CLIENT_SECRET` directly in Vercel settings. Register the final domain's `/api/auth/callback/google` in Google Cloud. The Vercel dashboard Storage page requires owner sign-in.
+- Personal data remains in Sites D1. Its site-scoped ChatGPT IDs differ from Google IDs. Prepare a verified account-by-account transfer for drawings, history, layouts, and favorites before switching. Migrate CoinGecko samples separately. Verify Google login, persistence, account separation, and alert delivery before promotion.
 
 ## Next
 

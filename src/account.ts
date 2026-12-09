@@ -31,6 +31,7 @@ export function bindAccount(desk: DeskState) {
   let historyOwner: string | undefined;
   let profile: { owner: string; email: string | null } | undefined;
   let loader: AbortController | undefined;
+  let openingGoogle = false;
   const vercel = import.meta.env.MODE === 'vercel';
   if (vercel) {
     signIn.href = '/api/auth/signin';
@@ -38,16 +39,49 @@ export function bindAccount(desk: DeskState) {
     signOut.href = '/api/auth/signout';
     document.getElementById('account-share-note')!.textContent = 'ข้อมูลที่ซิงก์จะผูกกับบัญชี Google ของแต่ละคน';
     status.textContent = 'เส้น รายการเหรียญ และ Layout ซิงก์เมื่อใช้บัญชี Google เดิม';
+
+    signIn.addEventListener('click', async (event) => {
+      if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      if (openingGoogle) return;
+      openingGoogle = true;
+      try {
+        const response = await fetch('/api/auth/csrf', { cache: 'no-store', signal: AbortSignal.timeout(6_000) });
+        if (!response.ok) throw new Error('Cannot start Google sign-in');
+        const { csrfToken } = await response.json();
+        if (typeof csrfToken !== 'string' || !csrfToken) throw new Error('Missing sign-in token');
+
+        const form = document.createElement('form');
+        form.method = 'post';
+        form.action = '/api/auth/signin/google';
+        form.hidden = true;
+        for (const [name, value] of Object.entries({ csrfToken, callbackUrl: location.href })) {
+          const input = document.createElement('input');
+          input.type = 'hidden';
+          input.name = name;
+          input.value = value;
+          form.append(input);
+        }
+        document.body.append(form);
+        form.submit();
+      } catch {
+        location.assign(signIn.href);
+      } finally {
+        openingGoogle = false;
+      }
+    });
   }
 
   function showAccount() {
     if (!account.open) return;
-    const signedIn = Boolean(desk.owner);
-    name.textContent = signedIn ? (profile?.owner === desk.owner && profile?.email) || 'เข้าสู่ระบบแล้ว'
+    const owner = vercel && profile ? profile.owner : desk.owner;
+    const signedIn = Boolean(owner);
+    name.textContent = signedIn ? (profile?.owner === owner && profile?.email) || 'เข้าสู่ระบบแล้ว'
       : 'ยังไม่ได้เข้าสู่ระบบ';
     signIn.hidden = signedIn;
     signOut.hidden = !signedIn;
-    status.textContent = desk.status === 'pending' ? 'มีรายการรอซิงก์'
+    status.textContent = vercel && signedIn && desk.owner !== owner ? 'เข้าสู่ระบบแล้ว กำลังเชื่อมต่อข้อมูลที่บันทึก'
+      : desk.status === 'pending' ? 'มีรายการรอซิงก์'
       : signedIn ? 'เส้น รายการเหรียญ และ Layout ผูกกับบัญชีนี้' : 'เข้าสู่ระบบเพื่อใช้ข้อมูลเดิมข้ามเครื่อง';
   }
 
@@ -64,7 +98,10 @@ export function bindAccount(desk: DeskState) {
     } catch { /* Keep the state shown by the current verified session. */ }
   });
 
-  signOut.addEventListener('click', () => desk.clearAccount());
+  signOut.addEventListener('click', () => {
+    profile = undefined;
+    desk.clearAccount();
+  });
   document.getElementById('account-copy-link')!.addEventListener('click', async () => {
     try {
       await navigator.clipboard.writeText(share.value);

@@ -31,17 +31,11 @@ Verified live release · `5260fd1` on the [existing private ChatGPT Site](https:
 ## Verification (local)
 
 - `npm run check`, `npm run build` and `node --test scripts/*.test.mjs` all pass (25/25). New tests: `scripts/futures.test.mjs`, using `scripts/ts-resolve-hook.mjs`.
-- Vite preview:
-  - The stocks tab shows 39 Tech rows and the commodities tab shows 8.
-  - NVDA is live with volume and VRVP, and reloading `?symbol=NVDAUSDT.P` stays on NVDA.
-  - BTC vs QQQ compare works.
-  - NVDA/QQQ and BTC/QQQ open from search and Enter, and show ราคาสด.
-  - ⚙/✕ work on readout lines.
-  - At 375 wide, a synthetic touch drag on the axis stretched the scale (45.6k–48.4k became 44.8k–48.8k), and a vertical swipe on the candles left the chart unchanged.
+- Vite preview: the stocks tab shows 39 Tech rows and commodities show 8. NVDA is live with volume and VRVP, and a reload stays on NVDA. BTC vs QQQ compare works. NVDA/QQQ and BTC/QQQ open from search and show ราคาสด. ⚙/✕ work on readout lines.
+- At 375 wide, a synthetic touch drag on the axis stretched the scale (45.6k–48.4k became 44.8k–48.8k), and a vertical swipe on the candles left the chart unchanged.
 
 ## Next
 
 - Codex: deploy `6bb2df9` to the same Site, then do the live checks above, and drag the price axis on a phone.
-- Access: a friend got a 403 "You don't have access to this site", because the Site is private. The owner must add the friend's ChatGPT email to the Site's access list.
+- Access: a friend got a 403 because the Site is private. The owner must add the friend's ChatGPT email to the Site's access list; no invitations have been sent yet.
 - Ideas: an eye toggle to hide a readout line; stock alerts (Worker alert-monitor would need fapi); TOTAL legs such as `TOTAL3/BTCUSDT`; confirm unattended CoinGecko sampling.
-- Open: no friend invitation emails have been sent.

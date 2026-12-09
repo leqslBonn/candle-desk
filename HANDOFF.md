@@ -24,4 +24,4 @@ Last agent · Codex · 2026-12-09 (Bangkok) · Live Site v22 · Release `e910cd6
 
 ## Open questions
 
-- A friend reported a 403 on the private Site. The owner needs the friend's ChatGPT account email to grant access. No invitations have been sent.
+- After a friend reported a 403, the owner added one external viewer to the private Site on 9 Dec. The viewer grant is confirmed. The friend should sign in with the invited account.

@@ -10,6 +10,7 @@ Last agent · Codex · 2026-12-09 (Bangkok) · Public ChatGPT Site v22 · Releas
 - Ratios support stock and commodity legs such as `NVDA/QQQ` and `BTC/QQQ`. Compare supports BTC vs QQQ. Alerts and watchlist ordering stay crypto-only. See `src/ratio.ts`, `src/comparison.ts`, and `src/state-schema.ts`.
 - Indicator readouts overlay the top left of the chart in 11px. The chevron collapses them, and each line has settings and remove controls. See `src/readout-toggle.ts`, `src/readout-actions.ts`, and `src/advanced-studies.ts`.
 - A one-finger drag on a phone price axis stretches the scale. Vertical swipes over candles still scroll the page. See `src/touch-price-scale.ts`.
+- Desktop left-drag on the candle pane now pans vertically as well as horizontally. `src/mouse-price-pan.ts` unlocks the price scale for native panning and restores auto scale after a horizontal-only gesture. Both charts use it.
 - Previous BTC On-chain, Volume Profile, and TOTAL charts remain in the app. TOTAL uses CoinGecko samples collected since launch. The browser fallback was verified in v21.
 
 ## Verification
@@ -21,9 +22,9 @@ Last agent · Codex · 2026-12-09 (Bangkok) · Public ChatGPT Site v22 · Releas
 
 ## Vercel migration
 
-- The user chose Google login. Vercel project `leqslbonn/candle-desk` has a [protected staging deployment](https://candle-desk-ec4kiiy0s-leqslbonn.vercel.app) (`dpl_4CqTvdfcGMATHrju3YJgdw41GtCp`). The first deployment used the production target by default and had an ESM module resolution failure. Keep the corrected build in staging until ready to switch.
+- The user chose Google login. Vercel project `leqslbonn/candle-desk` has a [protected staging deployment](https://candle-desk-djbrx2f8j-leqslbonn.vercel.app) (`dpl_ED2A2AFtY3QuDqmEtr4DgQFPefoB`). Keep staging until Google OAuth and storage are ready.
 - `npm run build:vercel` bundles the server Function for Vercel. `npm run build` still packages the Sites Worker. `worker/api.ts` shares app routes. Vercel validates the Auth.js Google session and strips caller-supplied Sites identity headers. `server/desk-schema.sql` defines the Postgres tables.
-- TypeScript, both builds, and 27 local tests passed. The staging chart returned HTTP 200. The guest state API returned HTTP 401. Google sign-in and storage health return HTTP 503 pending configuration.
+- TypeScript, both builds, and 27 local tests passed. Browser testing reproduced the immobile price axis and verified vertical pan, horizontal pan, and reset after the fix. Staging served the matching chart bundle. Google sign-in and storage health still need live configuration.
 - Connect a dedicated Postgres database (Neon on Vercel is the intended option) and apply the schema. Enter `DATABASE_URL`, `AUTH_SECRET`, `GOOGLE_CLIENT_ID`, and `GOOGLE_CLIENT_SECRET` directly in Vercel settings. Register the final domain's `/api/auth/callback/google` in Google Cloud. The Vercel dashboard Storage page requires owner sign-in.
 - Personal data remains in Sites D1. Its site-scoped ChatGPT IDs differ from Google IDs. Prepare a verified account-by-account transfer for drawings, history, layouts, and favorites before switching. Migrate CoinGecko samples separately. Verify Google login, persistence, account separation, and alert delivery before promotion.
 

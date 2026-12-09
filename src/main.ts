@@ -41,6 +41,7 @@ import { bindSecondChart } from './second-chart';
 import { bindLayouts } from './layouts';
 import { bindAccount } from './account';
 import { enableTouchPriceScale } from './touch-price-scale';
+import { enableMousePricePan } from './mouse-price-pan';
 import './style.css';
 
 function element<T extends HTMLElement = HTMLElement>(id: string) {
@@ -97,6 +98,7 @@ const chart = createChart(chartElement, {
   ).format(asDate(time)) },
 });
 enableTouchPriceScale(chart);
+enableMousePricePan(chart, () => !chartElement.classList.contains('is-drawing'));
 
 const priceSeries = chart.addSeries(CandlestickSeries, {
   upColor: chartColors.up,

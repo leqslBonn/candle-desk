@@ -7,6 +7,7 @@ import { isForex, pairName } from './fx-markets';
 import { isInterval, quickIntervals } from './timeframes';
 import type { LayoutChart } from './state-schema';
 import { enableTouchPriceScale } from './touch-price-scale';
+import { enableMousePricePan } from './mouse-price-pan';
 
 export function bindSecondChart(actions: { primary(): Market; find(symbol: string): Market | undefined }) {
   const button = document.querySelector<HTMLButtonElement>('#second-toggle')!;
@@ -77,6 +78,7 @@ export function bindSecondChart(actions: { primary(): Market; find(symbol: strin
         timeScale: { ...appearance.timeScale, lockVisibleTimeRangeOnResize: true },
       });
       enableTouchPriceScale(chart);
+      enableMousePricePan(chart);
       series = chart.addSeries(CandlestickSeries, {
         upColor: chartColors.up, downColor: chartColors.down, borderVisible: false,
         wickUpColor: chartColors.up, wickDownColor: chartColors.down,
@@ -88,6 +90,7 @@ export function bindSecondChart(actions: { primary(): Market; find(symbol: strin
     const { market, interval } = next;
     series?.applyOptions({ priceFormat: { type: 'price', precision: market.digits, minMove: market.tick } });
     series?.setData([]);
+    chart.priceScale('right').setAutoScale(true);
     chart.timeScale().resetTimeScale();
     chart.timeScale().applyOptions({ timeVisible: interval.endsWith('m') || interval.endsWith('h'), secondsVisible: false });
     plot.setAttribute('aria-label', `กราฟที่สอง ${pairName(market)} ${interval}`);

@@ -40,6 +40,7 @@ import { bindStudyPresets } from './study-presets';
 import { bindSecondChart } from './second-chart';
 import { bindLayouts } from './layouts';
 import { bindAccount } from './account';
+import { enableTouchPriceScale } from './touch-price-scale';
 import './style.css';
 
 function element<T extends HTMLElement = HTMLElement>(id: string) {
@@ -95,6 +96,7 @@ const chart = createChart(chartElement, {
       : document.body.dataset.marketSource === 'ecb' ? dateOnly : fullDate
   ).format(asDate(time)) },
 });
+enableTouchPriceScale(chart);
 
 const priceSeries = chart.addSeries(CandlestickSeries, {
   upColor: chartColors.up,

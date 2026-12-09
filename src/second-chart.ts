@@ -6,6 +6,7 @@ import { bitcoin, hasBinanceBars, type Market } from './markets';
 import { isForex, pairName } from './fx-markets';
 import { isInterval, quickIntervals } from './timeframes';
 import type { LayoutChart } from './state-schema';
+import { enableTouchPriceScale } from './touch-price-scale';
 
 export function bindSecondChart(actions: { primary(): Market; find(symbol: string): Market | undefined }) {
   const button = document.querySelector<HTMLButtonElement>('#second-toggle')!;
@@ -75,6 +76,7 @@ export function bindSecondChart(actions: { primary(): Market; find(symbol: strin
         layout: { ...appearance.layout, attributionLogo: false },
         timeScale: { ...appearance.timeScale, lockVisibleTimeRangeOnResize: true },
       });
+      enableTouchPriceScale(chart);
       series = chart.addSeries(CandlestickSeries, {
         upColor: chartColors.up, downColor: chartColors.down, borderVisible: false,
         wickUpColor: chartColors.up, wickDownColor: chartColors.down,

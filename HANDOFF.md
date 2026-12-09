@@ -23,6 +23,7 @@ Last agent · Codex · 2026-12-09 (Bangkok) · Public ChatGPT Site v22 · Releas
 ## Vercel migration
 
 - The user chose Google login. Vercel project `leqslbonn/candle-desk` has a [protected staging deployment](https://candle-desk-djbrx2f8j-leqslbonn.vercel.app) (`dpl_ED2A2AFtY3QuDqmEtr4DgQFPefoB`). Keep staging until Google OAuth and storage are ready.
+- Created the dedicated Google Cloud project `Candle Desk` (`custom-library-517213-f8`). The Auth Platform branding form has the app name and is waiting for the owner to choose the public support email. The OAuth client and Vercel environment variables are pending.
 - `npm run build:vercel` bundles the server Function for Vercel. `npm run build` still packages the Sites Worker. `worker/api.ts` shares app routes. Vercel validates the Auth.js Google session and strips caller-supplied Sites identity headers. `server/desk-schema.sql` defines the Postgres tables.
 - TypeScript, both builds, and 27 local tests passed. Browser testing reproduced the immobile price axis and verified vertical pan, horizontal pan, and reset after the fix. Staging served the matching chart bundle. Google sign-in and storage health still need live configuration.
 - Connect a dedicated Postgres database (Neon on Vercel is the intended option) and apply the schema. Enter `DATABASE_URL`, `AUTH_SECRET`, `GOOGLE_CLIENT_ID`, and `GOOGLE_CLIENT_SECRET` directly in Vercel settings. Register the final domain's `/api/auth/callback/google` in Google Cloud. The Vercel dashboard Storage page requires owner sign-in.

@@ -406,6 +406,11 @@ export function bindDrawingTools(chart: IChartApi, series: ISeriesApi<'Candlesti
   plot.addEventListener('pointerup', finishDrag, true);
   plot.addEventListener('pointercancel', finishDrag, true);
   plot.addEventListener('lostpointercapture', finishDrag, true);
+  plot.addEventListener('touchmove', (event) => {
+    if (!drag) return;
+    event.preventDefault();
+    event.stopPropagation();
+  }, { capture: true, passive: false });
 
   for (const button of buttons) {
     const kind = button.dataset.draw as Mode;
@@ -449,6 +454,7 @@ export function bindDrawingTools(chart: IChartApi, series: ISeriesApi<'Candlesti
   redraw();
 
   return {
+    canPanPrice: () => mode === 'cursor' && !drag,
     setContext(pair: string, interval: Interval, seconds: number) {
       symbol = pair;
       scope = `${pair}:${interval}:`;

@@ -40,8 +40,7 @@ import { bindStudyPresets } from './study-presets';
 import { bindSecondChart } from './second-chart';
 import { bindLayouts } from './layouts';
 import { bindAccount } from './account';
-import { enableTouchPriceScale } from './touch-price-scale';
-import { enableMousePricePan } from './mouse-price-pan';
+import { enablePricePan } from './price-pan';
 import './style.css';
 
 function element<T extends HTMLElement = HTMLElement>(id: string) {
@@ -69,7 +68,7 @@ const appearance = chartAppearance();
 const chart = createChart(chartElement, {
   ...appearance,
   autoSize: true,
-  handleScroll: { vertTouchDrag: false },
+  handleScroll: { vertTouchDrag: true },
   layout: {
     ...appearance.layout,
     fontFamily: 'Segoe UI, system-ui, sans-serif',
@@ -97,8 +96,6 @@ const chart = createChart(chartElement, {
       : document.body.dataset.marketSource === 'ecb' ? dateOnly : fullDate
   ).format(asDate(time)) },
 });
-enableTouchPriceScale(chart);
-enableMousePricePan(chart, () => !chartElement.classList.contains('is-drawing'));
 
 const priceSeries = chart.addSeries(CandlestickSeries, {
   upColor: chartColors.up,
@@ -158,6 +155,7 @@ let lastForexInterval: Interval = initialInterval === '1y' && forexMarket(desire
 const desk = new DeskState();
 bindAccount(desk);
 const drawings = bindDrawingTools(chart, priceSeries, chartElement, desk);
+enablePricePan(chart, drawings.canPanPrice);
 const indicators = bindIndicators(chart, (value) => formatPrice(value, currentMarket.digits));
 const pine = bindPineChart(chart, (value) => formatPrice(value, currentMarket.digits));
 const favoriteButton = element<HTMLButtonElement>('favorite-toggle');

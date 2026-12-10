@@ -1,8 +1,8 @@
-# Candle Desk
+# Candle Wolf (Candle Desk)
 
-Last agent · Codex · 2026-12-09 (Bangkok) · Local app commit `4178e5f`.
+Last agent · Codex · 2026-12-10 (Bangkok) · App commit `0fcc7ce`.
 
-Live · [Vercel](https://candle-desk-kappa.vercel.app/) production `dpl_EQkt6AoQSQxDDKcSM1qY9QzJ6tcU` · [ChatGPT Site](https://candle-desk-bonn.leqslbonn.chatgpt.site) v22, release `e910cd60a7ce31e30f701740da7b6546935a3ed9`.
+Live · [Candle Wolf on Vercel](https://candle-wolf.vercel.app/) production `dpl_5CVLEaThHw7ALkbWdWEf6eb6NAHb` · [ChatGPT Site](https://candle-desk-bonn.leqslbonn.chatgpt.site) v22, release `e910cd60a7ce31e30f701740da7b6546935a3ed9`.
 
 ## Done
 
@@ -24,11 +24,12 @@ Live · [Vercel](https://candle-desk-kappa.vercel.app/) production `dpl_EQkt6AoQ
 
 ## Vercel migration
 
-- `leqslbonn/candle-desk` serves the public chart and install page on `candle-desk-kappa.vercel.app`. Vercel Standard Protection covers the team alias and generated deployment URLs. On 9 Dec, Vercel rejected `candle-desk.vercel.app` because it belongs to another project. Share the `kappa` address.
-- Google Cloud project `Candle Desk` (`custom-library-517213-f8`) has the `Candle Desk Web` OAuth client with both Vercel callbacks. Audience is External/Testing, and Auth.js requested only `openid profile email` in the live flow. Vercel Production holds the OAuth credentials and session secret as sensitive variables.
+- `leqslbonn/candle-desk` serves the public chart and install page on `candle-wolf.vercel.app`; the existing `candle-desk-kappa.vercel.app` public alias still serves the same release. Vercel Standard Protection covers the team alias and generated deployment URLs. `candle-desk.vercel.app` belongs to another project.
+- The chart, install page, roadmap, favicon and PWA icons use the gold wolf and candle mark. `public/wolf.ico` serves the new `Candle Wolf.lnk` desktop shortcut; existing Chrome shortcuts were preserved. The Sites build now packages ICO as a binary asset.
+- Google Cloud project `Candle Desk` (`custom-library-517213-f8`) has the `Candle Desk Web` OAuth client with callbacks for Candle Wolf and both prior Vercel aliases. Audience remains External/Testing. Auth.js requests only `openid profile email`. Production holds the credentials and session secret as sensitive variables.
 - Neon Free `candle-desk-db` is linked to Vercel Production only, in `iad1` to match the default Vercel Function region. The one-time protected build `dpl_2LMFMoTC1oG5nhQ1bDELV6TRAjCa` applied `server/desk-schema.sql`. The live build uses the regular build command. Email verification is only needed for the Neon Console account.
 - `src/account.ts` starts Google directly through Auth.js with its CSRF protection. `server/vercel.ts` validates the session and strips request-supplied identity. `npm run build:vercel` bundles the Vercel Function, and `npm run build` packages the Sites Worker.
-- Live Chrome Google sign-in returned to Candle Desk with `ซิงก์แล้ว`. Anonymous checks returned 200 for the chart, install page and `/api/ready`, and 401 for `/api/state` and `/api/drawing-history`. TypeScript, both builds and all 27 local tests passed, including Postgres account isolation.
+- Live Chrome Google sign-in returned to Candle Wolf with `ซิงก์แล้ว`. The new header logo loaded at its expected size. Anonymous checks returned 200 for the chart, install page, manifest, app icon and `/api/ready`, and 401 for `/api/state`. TypeScript, both builds and all 27 local tests passed, including Postgres account isolation.
 - Personal data remains in Sites D1. A verified account-by-account transfer would be needed for previous drawings, history, layouts and favorites. Move CoinGecko samples separately. A second live Google account and alert delivery have not been tested.
 
 ## Next

@@ -10,6 +10,7 @@ const contentTypes = {
   '.txt': 'text/plain; charset=utf-8',
   '.webmanifest': 'application/manifest+json; charset=utf-8',
   '.png': 'image/png',
+  '.ico': 'image/vnd.microsoft.icon',
 };
 
 async function collect(directory) {
@@ -20,7 +21,7 @@ async function collect(directory) {
     } else {
       const mime = contentTypes[path.extname(entry.name)];
       if (!mime) throw new Error(`Unsupported Worker asset: ${relative}`);
-      const binary = mime === 'image/png';
+      const binary = mime.startsWith('image/');
       const body = (await readFile(path.join('dist', relative))).toString(binary ? 'base64' : 'utf8');
       staticFiles[relative === 'index.html' ? '/' : `/${relative}`] = { body, mime, binary };
     }

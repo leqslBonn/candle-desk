@@ -358,7 +358,7 @@ const feedView: FeedView = {
       empty.textContent = status === 'error' || status === 'offline'
         ? 'ยังโหลดกราฟไม่ได้ ลองตรวจการเชื่อมต่อแล้วกดเชื่อมต่อใหม่'
         : isForex(currentMarket) ? 'กำลังโหลดอัตราอ้างอิงจาก ECB…'
-          : isCap(currentMarket) ? 'กำลังโหลดมูลค่าตลาดที่ Candle Desk เก็บจาก CoinGecko…' : 'กำลังโหลดแท่งเทียนจาก Binance…';
+          : isCap(currentMarket) ? 'กำลังโหลดมูลค่าตลาดที่ Candle Wolf เก็บจาก CoinGecko…' : 'กำลังโหลดแท่งเทียนจาก Binance…';
     }
   },
   history(candles, receivedAt) {
@@ -482,7 +482,7 @@ function selectMarket(market: Market, interval: Interval) {
   const pair = pairName(market);
   document.body.dataset.marketSource = market.source ?? 'binance';
   document.body.dataset.marketPeriod = interval;
-  document.title = `Candle Desk · ${pair}`;
+  document.title = `Candle Wolf · ${pair}`;
   element('market-base').textContent = market.base;
   element('market-quote').textContent = market.quote ?? 'USDT';
   element('market-currency').textContent = cap ? 'พันล้าน USD' : market.quote ?? 'USDT';
@@ -512,7 +512,7 @@ function selectMarket(market: Market, interval: Interval) {
   }
   chartElement.setAttribute('aria-label', forex ? `กราฟอัตราอ้างอิง ${pair} ของ ECB ช่วง ${label}`
     : ratio ? `กราฟอัตราส่วน ${market.name} ช่วง ${label} สูงต่ำเป็นค่าประมาณ`
-    : cap ? `กราฟ${market.name} หน่วยพันล้าน USD ช่วง ${label} จากค่าที่ Candle Desk เก็บจาก CoinGecko`
+    : cap ? `กราฟ${market.name} หน่วยพันล้าน USD ช่วง ${label} จากค่าที่ Candle Wolf เก็บจาก CoinGecko`
     : futures ? `กราฟสัญญา Perp ${market.base} บน Binance Futures ช่วง ${label} และปริมาณซื้อขาย`
     : `กราฟราคา ${pair} ช่วง ${label} และปริมาณซื้อขาย`);
   change.setAttribute('aria-label', forex ? 'เปลี่ยนแปลงจากอัตราอ้างอิงวันทำการก่อน' : 'เปลี่ยนแปลงจากราคาเปิดของแท่งล่าสุด');

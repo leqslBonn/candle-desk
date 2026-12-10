@@ -6,34 +6,26 @@
     <meta name="theme-color" content="#080808">
     <meta name="candle-account" content="">
     <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
-    <link rel="apple-touch-icon" href="/app-icon-180.png">
+    <link rel="icon" href="/wolf-icon-64.png" type="image/png" sizes="64x64">
+    <link rel="apple-touch-icon" href="/wolf-icon-180.png">
     <meta name="description" content="ดูกราฟแท่งเทียนและปริมาณซื้อขายของ 100 คู่ USDT จาก Binance Spot">
-    <title>Candle Desk · BTC/USDT</title>
+    <title>Candle Wolf · BTC/USDT</title>
   </head>
   <body class="workspace-app">
     <header class="topbar">
       <div class="frame topbar-inner">
         <div class="wordmark">
-          <svg class="brand-icon" viewBox="0 0 36 36" aria-hidden="true">
-            <defs>
-              <symbol id="candle-desk-mark" viewBox="0 0 36 36">
-                <rect width="36" height="36" rx="10" fill="currentColor"/>
-                <path d="M11 11v14m7-17v17m7-13v15" stroke="var(--mark-detail, #181818)" stroke-width="1.5" stroke-linecap="round"/>
-                <path d="M11 17v5m7-10v6m7 1v5" stroke="var(--mark-detail, #181818)" stroke-width="4" stroke-linecap="round"/>
-              </symbol>
-            </defs>
-            <use href="#candle-desk-mark"/>
-          </svg>
-          <span>Candle<span class="wordmark-accent">Desk</span></span>
+          <img class="brand-icon" src="/wolf-icon-64.png" width="34" height="34" alt="">
+          <span>Candle <span class="wordmark-accent">Wolf</span></span>
         </div>
         <div class="topbar-actions">
           <a class="source" id="source" href="https://www.binance.com/en/trade/BTC_USDT" target="_blank" rel="noopener">
             <span class="source-icon" aria-hidden="true">◇</span><span id="source-name">Binance Spot</span>
           </a>
-          <button class="account-open" type="button" id="account-open" aria-haspopup="dialog" aria-label="บัญชี Candle Desk" title="บัญชี Candle Desk">
+          <button class="account-open" type="button" id="account-open" aria-haspopup="dialog" aria-label="บัญชี Candle Wolf" title="บัญชี Candle Wolf">
             <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="6.5" r="3"/><path d="M4 16c0-3 2.5-5 6-5s6 2 6 5"/></svg>
           </button>
-          <a class="app-install-link" href="/install.html" aria-label="ติดตั้ง Candle Desk" title="ติดตั้ง Candle Desk">
+          <a class="app-install-link" href="/install.html" aria-label="ติดตั้ง Candle Wolf" title="ติดตั้ง Candle Wolf">
             <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="5" y="2" width="10" height="16" rx="2"/><path d="M10 6v6m-2-2 2 2 2-2m-3 5h2"/></svg><span>ติดตั้ง</span>
           </a>
           <button class="theme-toggle" id="theme-toggle" type="button" aria-label="ธีมขาว" aria-pressed="false" title="สลับธีมดำและขาว">
@@ -165,8 +157,8 @@
         <div id="chart-panes-grid" class="chart-panes-grid">
         <div class="chart-stage">
           <div class="chart-brand" aria-hidden="true">
-            <svg viewBox="0 0 36 36"><use href="#candle-desk-mark"/></svg>
-            <span>Candle Desk</span>
+            <img src="/wolf-icon-64.png" width="24" height="24" alt="">
+            <span>Candle Wolf</span>
           </div>
           <div id="chart" tabindex="0" role="region" aria-keyshortcuts="Shift+F10" aria-label="กราฟราคา BTC/USDT รายชั่วโมงและปริมาณซื้อขาย"></div>
           <div class="study-readouts" role="region" aria-label="ค่าอินดิเคเตอร์">
@@ -373,7 +365,7 @@
       </form>
     </dialog>
     <dialog class="desk-dialog" id="account-dialog" aria-labelledby="account-title">
-      <header><h2 id="account-title">บัญชี Candle Desk</h2><form method="dialog"><button type="submit" aria-label="ปิดบัญชี Candle Desk">ปิด</button></form></header>
+      <header><h2 id="account-title">บัญชี Candle Wolf</h2><form method="dialog"><button type="submit" aria-label="ปิดบัญชี Candle Wolf">ปิด</button></form></header>
       <div class="desk-form">
         <strong id="account-name">กำลังตรวจสอบบัญชี</strong>
         <span class="desk-hint" id="account-sync-status">เส้น รายการเหรียญ และ Layout ซิงก์เมื่อใช้บัญชี ChatGPT เดิม</span>

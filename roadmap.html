@@ -4,15 +4,16 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#080808">
-    <meta name="description" content="ติดตามสถานะการพัฒนา Candle Desk ทั้ง 7 ช่วง">
-    <title>สถานะการพัฒนา · Candle Desk</title>
+    <link rel="icon" href="/wolf-icon-64.png" type="image/png" sizes="64x64">
+    <meta name="description" content="ติดตามสถานะการพัฒนา Candle Wolf ทั้ง 7 ช่วง">
+    <title>สถานะการพัฒนา · Candle Wolf</title>
   </head>
   <body class="roadmap">
     <header class="roadmap-header">
       <div class="roadmap-frame roadmap-header-inner">
         <a class="wordmark roadmap-home" href="/">
-          <svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="currentColor"/><path d="M11 11v14m7-17v17m7-13v15" class="roadmap-logo-wicks" stroke-width="1.5" stroke-linecap="round"/><path d="M11 17v5m7-10v6m7 1v5" class="roadmap-logo-wicks" stroke-width="4" stroke-linecap="round"/></svg>
-          <span>Candle<span class="wordmark-accent">Desk</span></span>
+          <img class="brand-icon" src="/wolf-icon-64.png" width="34" height="34" alt="">
+          <span>Candle <span class="wordmark-accent">Wolf</span></span>
         </a>
         <div class="roadmap-header-actions">
           <button class="theme-toggle" id="theme-toggle" type="button" aria-label="ธีมขาว" aria-pressed="false" title="สลับธีมดำและขาว">
@@ -27,7 +28,7 @@
       <div class="roadmap-intro">
         <p class="roadmap-updated">อัปเดต <time datetime="2026-12-07">7 ธ.ค. 2026</time></p>
         <h1>สถานะการพัฒนา</h1>
-        <p>เป้าหมายคือใช้ Candle Desk วิเคราะห์กราฟคริปโตประจำวันได้คล่อง ตั้งแต่ค้นหาเหรียญและตีเส้น ไปจนถึงเปิด Layout เดิมข้ามอุปกรณ์</p>
+        <p>เป้าหมายคือใช้ Candle Wolf วิเคราะห์กราฟคริปโตประจำวันได้คล่อง ตั้งแต่ค้นหาเหรียญและตีเส้น ไปจนถึงเปิด Layout เดิมข้ามอุปกรณ์</p>
       </div>
       <div class="roadmap-overview">
         <section class="roadmap-summary" aria-labelledby="roadmap-progress-label">
@@ -42,7 +43,7 @@
           <p>กฎที่เปิดตรวจย้อนหลังในบัญชีเจ้าของจะถูกเช็กจากแท่ง Binance ที่ปิดแล้ว และแจ้งผ่าน ChatGPT เมื่อพบรายการใหม่</p>
           <p class="roadmap-muted">งานเบื้องหลังอ่านแท่งจริงและส่งข้อความทดสอบสำเร็จ การแจ้งเตือนบนมือถือขึ้นอยู่กับการตั้งค่าของ ChatGPT บนเครื่องนั้น</p>
           <a href="/?symbol=BTCUSDT&amp;interval=1h">ลองบนกราฟ BTC/USDT</a>
-          <a href="/install.html">ติดตั้ง Candle Desk บนมือถือ</a>
+          <a href="/install.html">ติดตั้ง Candle Wolf บนมือถือ</a>
         </section>
       </div>
       <section class="roadmap-phases" aria-labelledby="phase-heading">
@@ -55,7 +56,7 @@
             <details>
               <summary><span class="phase-number" aria-hidden="true"></span><span class="phase-name">วัดจากงานจริง<small>Baseline บนคู่ Binance BTC/USDT และ ETH/USDT</small></span><span class="phase-status">เสร็จ</span><span class="phase-caret" aria-hidden="true"></span></summary>
               <div class="phase-detail">
-                <p>บันทึกเส้นทางสลับคู่และ Timeframe บนสองแอป ตรวจเครื่องมือวาดและแก้เส้นของ Candle Desk และระบุช่องว่างของการจัดการเส้น อินดิเคเตอร์ และ Layout</p>
+                <p>บันทึกเส้นทางสลับคู่และ Timeframe บนสองแอป ตรวจเครื่องมือวาดและแก้เส้นของ Candle Wolf และระบุช่องว่างของการจัดการเส้น อินดิเคเตอร์ และ Layout</p>
                 <a href="#benchmark">ดูผลเทียบรอบแรก</a>
               </div>
             </details>
@@ -87,7 +88,7 @@
                 <p><strong>BTC On-chain</strong> แสดง MVRV Ratio และ Z-Score จาก Coin Metrics ในแผงเดียว พร้อมระดับ 7 และ 0.1 รวมกับ True Market Mean และ Realized Price ของ STH/LTH จาก Bitview เฉพาะกราฟ BTC</p>
                 <p><strong>Volume Profile</strong> แสดงวอลุ่มตามราคาในช่วงที่มองเห็นและอัปเดตตามการเลื่อนหรือซูม พร้อม POC และขอบ Value Area</p>
                 <p><strong>อัตราส่วน</strong> พิมพ์ <kbd>ETH/BTC</kbd> หรือ <kbd>ETHUSDT/BTCUSDT</kbd> ในช่องค้นหา กราฟหารสองคู่ USDT ของ Binance ตามเวลาแท่งเดียวกันและอัปเดตสด ราคาเปิดและปิดตรง ส่วน H~ และ L~ เป็นค่าประมาณ บันทึกเป็นรายการโปรด วาดเส้น และใส่ใน Layout ได้</p>
-                <p><strong>TOTAL</strong> พิมพ์ <kbd>TOTAL</kbd>, <kbd>TOTAL2</kbd> (ไม่รวม BTC) หรือ <kbd>TOTAL3</kbd> (ไม่รวม BTC และ ETH) หน่วยพันล้าน USD จากค่าที่ Candle Desk เก็บจาก CoinGecko ทุกเหรียญที่ติดตาม ทุก 10 นาทีขึ้นไป กราฟเริ่มมีข้อมูลตั้งแต่วันที่เปิดใช้ และตัวเลขต่างจาก TradingView ที่นับ 125 เหรียญแรก</p>
+                <p><strong>TOTAL</strong> พิมพ์ <kbd>TOTAL</kbd>, <kbd>TOTAL2</kbd> (ไม่รวม BTC) หรือ <kbd>TOTAL3</kbd> (ไม่รวม BTC และ ETH) หน่วยพันล้าน USD จากค่าที่ Candle Wolf เก็บจาก CoinGecko ทุกเหรียญที่ติดตาม ทุก 10 นาทีขึ้นไป กราฟเริ่มมีข้อมูลตั้งแต่วันที่เปิดใช้ และตัวเลขต่างจาก TradingView ที่นับ 125 เหรียญแรก</p>
                 <p><strong>หุ้น ทอง น้ำมัน</strong> แท็บ <kbd>หุ้น</kbd> และ <kbd>ทอง·น้ำมัน</kbd> ในรายการแยกจากคริปโต ใช้สัญญา Perp ของ Binance Futures เช่น NVDA, AAPL, QQQ, ทองคำ XAU และน้ำมัน CL ซื้อขายตลอด 24 ชม. ราคาจึงใกล้แต่ไม่เท่าราคาตลาดหุ้นจริง และย้อนหลังได้ตั้งแต่วันที่ Binance เปิดสัญญา (ส่วนใหญ่ปี 2026) อินดิเคเตอร์ วอลุ่ม เส้น รายการโปรด และเปรียบเทียบใช้ได้ แจ้งเตือนราคายังใช้กับคริปโตเท่านั้น</p>
                 <p><strong>ทดสอบแล้ว</strong> เปิดชุดอินดิเคเตอร์เดิมและเห็นลำดับเหรียญเดียวกันจากอีกเบราว์เซอร์ด้วยบัญชีทดสอบเดียวกัน</p>
                 <p><strong>แถบย่อ</strong> เดสก์ท็อปเริ่มที่ 204–246 พิกเซล ใช้ปุ่มลูกศรในแถบเพื่อกางตารางเต็ม และปุ่มปิดเพื่อคืนพื้นที่ทั้งหมดให้กราฟ</p>
@@ -129,9 +130,9 @@
       </section>
       <section class="roadmap-benchmark" id="benchmark" aria-labelledby="benchmark-title">
         <div class="roadmap-section-heading"><h2 id="benchmark-title">ผลเทียบการใช้งาน</h2></div>
-        <p class="benchmark-method">จับเวลาตั้งแต่เริ่มกดจนกราฟ Candle Desk มีข้อมูลครบ ใช้ค่ามัธยฐานสามรอบใน Chrome แต่ละขนาดหน้าจอ ส่วน TradingView บันทึกจำนวนคลิกจากรอบแรกและอ้างอิงคู่มือสำหรับการเซฟ Layout</p>
+        <p class="benchmark-method">จับเวลาตั้งแต่เริ่มกดจนกราฟ Candle Wolf มีข้อมูลครบ ใช้ค่ามัธยฐานสามรอบใน Chrome แต่ละขนาดหน้าจอ ส่วน TradingView บันทึกจำนวนคลิกจากรอบแรกและอ้างอิงคู่มือสำหรับการเซฟ Layout</p>
         <table class="benchmark-table">
-          <thead><tr><th scope="col">งานที่ทดสอบ</th><th scope="col">Candle Desk</th><th scope="col">TradingView</th></tr></thead>
+          <thead><tr><th scope="col">งานที่ทดสอบ</th><th scope="col">Candle Wolf</th><th scope="col">TradingView</th></tr></thead>
           <tbody>
             <tr><th scope="row">เปลี่ยนคู่ BTC → ETH</th><td>2 ครั้งและพิมพ์ชื่อคู่ · เดสก์ท็อป 0.24 วินาที · มือถือจำลอง 0.28 วินาที</td><td>กดชื่อคู่ พิมพ์ชื่อ แล้วเลือก Binance Spot ในหน้าที่ทดสอบ</td></tr>
             <tr><th scope="row">เปลี่ยน 1H → 1D → 1W</th><td>2 ครั้ง · เดสก์ท็อป 0.36 วินาที · มือถือจำลอง 0.45 วินาที</td><td>4 คลิกผ่านเมนู Timeframe ในหน้าที่ทดสอบ</td></tr>

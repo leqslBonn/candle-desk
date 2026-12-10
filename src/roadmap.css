@@ -10,8 +10,7 @@
 .roadmap-header { border-bottom: 1px solid var(--rule); }
 .roadmap-header-inner, .roadmap-header-actions { display: flex; align-items: center; gap: 12px; }
 .roadmap-header-inner { justify-content: space-between; min-height: 62px; }
-.roadmap-home svg { width: 32px; height: 32px; color: var(--gold); }
-.roadmap-logo-wicks { stroke: var(--on-gold); }
+.roadmap-home .brand-icon { width: 32px; height: 32px; }
 .roadmap-chart-link { border: 1px solid var(--rule); border-radius: 8px; background: var(--control); padding: 8px 13px; font-size: .875rem; font-weight: 650; }
 .roadmap-chart-link:hover { background: var(--hover); }
 

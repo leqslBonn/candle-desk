@@ -19,7 +19,7 @@ function installed() {
   return standalone.matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
 }
 
-if (installed()) showMessage('ตอนนี้เปิด Candle Desk ในโหมดแอปแล้ว');
+if (installed()) showMessage('ตอนนี้เปิด Candle Wolf ในโหมดแอปแล้ว');
 window.addEventListener('beforeinstallprompt', (event) => {
   if (installed()) return;
   event.preventDefault();
@@ -34,7 +34,7 @@ button.addEventListener('click', async () => {
   try {
     const result = await current.prompt();
     const { outcome } = result ?? await current.userChoice;
-    showMessage(outcome === 'accepted' ? 'ใช้ไอคอน Candle Desk บนหน้าจอหลักเพื่อเปิดกราฟ'
+    showMessage(outcome === 'accepted' ? 'ใช้ไอคอน Candle Wolf บนหน้าจอหลักเพื่อเปิดกราฟ'
       : 'ติดตั้งอีกครั้งได้จากเมนูของ Chrome');
   } catch {
     showMessage('เปิดเมนู Chrome แล้วเลือกติดตั้งแอป');
@@ -42,5 +42,5 @@ button.addEventListener('click', async () => {
 });
 window.addEventListener('appinstalled', () => {
   button.hidden = true;
-  showMessage('ติดตั้ง Candle Desk แล้ว');
+  showMessage('ติดตั้ง Candle Wolf แล้ว');
 });

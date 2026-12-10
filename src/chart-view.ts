@@ -103,7 +103,7 @@ export function bindChartView(chart: IChartApi, primary: ISeriesApi<'Candlestick
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `CandleDesk-${state.market.symbol}-${state.interval}.${suffix}`;
+    link.download = `CandleWolf-${state.market.symbol}-${state.interval}.${suffix}`;
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 2_000);
   }

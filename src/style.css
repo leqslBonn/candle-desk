@@ -85,7 +85,7 @@ button { font: inherit; cursor: pointer; }
 .topbar-inner { min-height: 66px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .wordmark { display: flex; align-items: center; gap: 11px; font-size: 1.24rem; font-weight: 760; letter-spacing: -.055em; }
 .wordmark-accent { color: var(--gold); }
-.brand-icon { width: 34px; height: 34px; color: var(--gold); --mark-detail: var(--on-gold); }
+.brand-icon { width: 34px; height: 34px; flex: none; border-radius: 7px; }
 .source { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font-size: .875rem; }
 .source-icon { color: var(--gold); font-size: 1.25rem; line-height: 1; }
 .workspace {
@@ -253,8 +253,8 @@ h2 { font-size: 1rem; font-weight: 650; margin: 0; }
 .chart-menu [role="menuitemcheckbox"]::after { content: ''; width: 12px; height: 12px; border: 1px solid var(--border-strong); border-radius: 3px; }
 .chart-menu [aria-checked="true"]::after { background: var(--active); border-color: var(--active); }
 .chart-menu [role="separator"] { border-top: 1px solid var(--rule); margin: 3px 4px; }
-.chart-brand { position: absolute; z-index: 1; left: 10px; bottom: 34px; display: flex; align-items: center; gap: 5px; pointer-events: none; color: var(--muted); --mark-detail: var(--chart-bg); padding: 3px 5px; border-radius: 5px; background: var(--chart-bg); font-size: .8125rem; font-weight: 650; }
-.chart-brand svg { width: 18px; height: 18px; }
+.chart-brand { position: absolute; z-index: 1; left: 10px; bottom: 34px; display: flex; align-items: center; gap: 5px; pointer-events: none; color: var(--muted); padding: 3px 5px; border-radius: 5px; background: var(--chart-bg); font-size: .8125rem; font-weight: 650; }
+.chart-brand img { width: 20px; height: 20px; border-radius: 4px; }
 .chart-empty { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; color: var(--muted); padding-inline: 15px; pointer-events: none; }
 .older-tools { position: absolute; z-index: 3; top: 8px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 9px; background: var(--control); border: 1px solid var(--rule); border-radius: 7px; padding: 4px 9px; color: var(--text); font-size: .875rem; }
 .older-tools button { background: transparent; border: 0; padding: 3px 0; color: var(--gold); }

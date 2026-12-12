@@ -35,5 +35,6 @@ Live · [Candle Wolf on Vercel](https://candle-wolf.vercel.app/) production `dpl
 
 ## Next
 
-- Confirm chart gestures on a physical phone and add automatic indicator preference sync. Native Thai candles need a source that permits public display. DataCedar Explorer covers SET for private research and its terms restrict sharing raw or substantially similar data.
+- Native SET candles for all visitors still need a public-display license. [DataCedar Explorer](https://datacedar.com/terms) limits use to internal research, [Twelve Data](https://twelvedata.com/exchanges) lists XBKK under Pro/Venture, and [SET's official daily API](https://www.set.or.th/app/online-data/oaq-data?lang=en) lists redistribution separately. No qualifying free API was verified and no app release was made. Keep the Thai Stocks links until a provider grants public display. Start with daily OHLCV for the existing 24 symbols when a provider is selected.
+- Confirm chart gestures on a physical phone and add automatic indicator preference sync.
 - TOTAL legs such as `TOTAL3/BTCUSDT` and unattended CoinGecko sampling stay open. Stock alerts would need a Binance Futures path.

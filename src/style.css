@@ -623,6 +623,7 @@ body[data-market-source="ecb"] .legend #close { color: var(--gold); }
 }
 @media (max-width: 340px) {
   .account-open { width: 29px; }
+  .topbar .source { display: none; }
 }
 
 .workspace-app .frame { width: calc(100% - 24px); }

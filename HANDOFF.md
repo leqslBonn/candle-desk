@@ -1,6 +1,6 @@
 # Candle Wolf (Candle Desk)
 
-Last agent · Claude · 2026-12-13 Bangkok · audit only, no app code changed. App commit is still `102a6a1`; the report is in local commit `00b5893`.
+Last agent · Claude · 2026-12-13 Bangkok · audit only, no app code changed. App commit is still `102a6a1`.
 Live · [Candle Wolf on Vercel](https://candle-wolf.vercel.app/) production `dpl_7ch1jy9279hVRk3N2GQpofMQaob5` (app commit `102a6a1`). Previous production `dpl_EBR69Qy4wrwKV96cPGAXX492eEti`, commit `e280681`. The [ChatGPT Site](https://candle-desk-bonn.leqslbonn.chatgpt.site) is on v22, release `e910cd60a7ce31e30f701740da7b6546935a3ed9`. Nothing was pushed or deployed on 13 Dec.
 
 ## Done
@@ -11,7 +11,7 @@ Live · [Candle Wolf on Vercel](https://candle-wolf.vercel.app/) production `dpl
 
 - OHLC, volume, RSI, Bollinger Bands, VWAP, and the EMA button matched TradingView on every bar compared (BTC, ETH, SOL, BTC perp, NVDA perp, ETH/BTC ratio; 15m to 1y). MACD matched on long histories.
 - TypeScript and all 30 tests passed. The tests need `npm run build` first; without `dist/server/index.js` two files crash.
-- Not verified: 3D bar anchoring, Volume Profile against TradingView on screen, real phones, TradingView's own load speed, histories over 5,000 bars.
+- Not verified: 3D bar anchoring (TradingView sells 3D as a paid custom interval), Volume Profile against TradingView on screen, real phones, TradingView's own load speed, histories over 5,000 bars.
 
 ## Next (audit fixes, in order; none started)
 

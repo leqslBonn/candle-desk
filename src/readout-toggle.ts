@@ -1,3 +1,4 @@
+import { uiText } from './language';
 const storageKey = 'candle-desk.readouts.v1';
 // One row per indicator line, matching the stacked overlay in style.css.
 const rowSelector = ':is(#ema-values, #rsi-values, .study-line), :scope > .indicator-legend:not(#indicator-legend, #advanced-legend)';
@@ -16,7 +17,7 @@ export function bindReadoutToggle(region: HTMLElement, button: HTMLButtonElement
   // Writes only on change: the count sits inside the observed region, so a blind write would re-trigger the observer.
   function label() {
     const shown = String(rows());
-    const text = collapsed ? `แสดงค่าอินดิเคเตอร์ (${shown})` : 'ซ่อนค่าอินดิเคเตอร์';
+    const text = collapsed ? uiText(`แสดงค่าอินดิเคเตอร์ (${shown})`, `Show indicator values (${shown})`) : uiText('ซ่อนค่าอินดิเคเตอร์', "Hide indicator values");
     if (button.title !== text) { button.title = text; button.setAttribute('aria-label', text); }
     if (collapsed && count.textContent !== shown) count.textContent = shown;
   }

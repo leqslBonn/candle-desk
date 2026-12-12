@@ -1,3 +1,4 @@
+import { uiText } from './language';
 import { drawingColor, extensionLevels, fibLevels } from './drawing-geometry';
 import { validFibLevels, type Drawing, type DrawingKind, type DrawingStyle } from './state-schema';
 
@@ -49,7 +50,7 @@ export function bindDrawingPanel(actions: {
     const next = entries.find(({ drawing }) => drawing.id === requested) ?? entries[0];
     const options = entries.map(({ drawing, style }, index) => {
       const label = style?.name || `${actions.name(drawing.kind)} · ${index + 1}`;
-      return new Option(label + (style?.hidden ? ' · ซ่อน' : '') + (style?.locked ? ' · ล็อก' : ''), drawing.id);
+      return new Option(label + (style?.hidden ? uiText(' · ซ่อน', " · Hidden") : '') + (style?.locked ? uiText(' · ล็อก', " · Locked") : ''), drawing.id);
     });
     list.replaceChildren(...options);
     list.disabled = !next;
@@ -107,7 +108,7 @@ export function bindDrawingPanel(actions: {
       const ratios = levels.value.trim().split(/[\s,]+/).filter(Boolean)
         .map((item) => item.endsWith('%') ? Number(item.slice(0, -1)) / 100 : Number(item));
       if (!validFibLevels(ratios)) {
-        status.textContent = 'ใส่ระดับที่ไม่ซ้ำ 1–16 ค่า เช่น 0, 0.5, 61.8%, 1';
+        status.textContent = uiText('ใส่ระดับที่ไม่ซ้ำ 1–16 ค่า เช่น 0, 0.5, 61.8%, 1', "Enter 1–16 distinct levels, such as 0, 0.5, 61.8%, 1.");
         levels.focus();
         return;
       }
@@ -116,7 +117,7 @@ export function bindDrawingPanel(actions: {
     dirty = false;
     actions.select(next.drawingId);
     actions.update(next);
-    status.textContent = 'บันทึกรูปแบบแล้ว';
+    status.textContent = uiText('บันทึกรูปแบบแล้ว', "Style saved");
   });
   return { refresh };
 }

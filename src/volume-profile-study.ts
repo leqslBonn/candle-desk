@@ -1,3 +1,4 @@
+import { dateLocale, uiText } from './language';
 import type { IChartApi, IPrimitivePaneView, ISeriesApi, ISeriesPrimitive } from 'lightweight-charts';
 import type { Candle } from './binance';
 import { hasBinanceBars, type Market } from './markets';
@@ -7,7 +8,7 @@ import { buildVolumeProfile, defaultVolumeProfile, validVolumeProfile, type Prof
 
 const key = 'candle-desk.volume-profile.v1';
 const refreshMs = 20_000;
-const date = new Intl.DateTimeFormat('th-TH', { day: 'numeric', month: 'short', timeZone: 'Asia/Bangkok' });
+const date = new Intl.DateTimeFormat(dateLocale, { day: 'numeric', month: 'short', timeZone: 'Asia/Bangkok' });
 const quantity = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 2 });
 
 export function bindVolumeProfile(chart: IChartApi, series: ISeriesApi<'Candlestick'>,
@@ -108,11 +109,6 @@ export function bindVolumeProfile(chart: IChartApi, series: ISeriesApi<'Candlest
     linesInput.checked = config.levels;
   }
 
-  function save() {
-    try { localStorage.setItem(key, JSON.stringify({ enabled, settings: config })); }
-    catch { /* Keep settings for the active page. */ }
-  }
-
   function cancelLoad() {
     clearTimeout(fetchTimer);
     queued = '';
@@ -159,7 +155,7 @@ export function bindVolumeProfile(chart: IChartApi, series: ISeriesApi<'Candlest
       desired = '';
       cancelLoad();
       profile = undefined;
-      source.textContent = 'รอแท่งเทียนในช่วงที่มองเห็น';
+      source.textContent = uiText('รอแท่งเทียนในช่วงที่มองเห็น', "Waiting for candles in the visible range");
       levels.textContent = '';
       hover.textContent = '';
       requestUpdate();
@@ -184,7 +180,7 @@ export function bindVolumeProfile(chart: IChartApi, series: ISeriesApi<'Candlest
     }
     profile = buildVolumeProfile(available, state.market.tick, config);
     const span = `${date.format(first * 1_000)} – ${date.format(last * 1_000)}`;
-    source.textContent = `${span} · แท่ง ${intervals[resolution].label} · วอลุ่มตามระดับราคาโดยประมาณ`;
+    source.textContent = uiText(`${span} · แท่ง ${intervals[resolution].label} · วอลุ่มตามระดับราคาโดยประมาณ`, `${span} · ${intervals[resolution].label} candles · Estimated volume by price`);
     if (profile && config.levels) {
       const { rows, peak, valueLow, valueHigh } = profile;
       levels.textContent = `POC ${format((rows[peak].low + rows[peak].high) / 2)} · VAH ${format(rows[valueHigh].high)} · VAL ${format(rows[valueLow].low)}`;
@@ -201,11 +197,10 @@ export function bindVolumeProfile(chart: IChartApi, series: ISeriesApi<'Candlest
     });
   }
 
-  function apply(value?: VolumeProfileSettings) {
+  function apply(value?: VolumeProfileSettings, inactiveSettings = config) {
     enabled = value !== undefined;
-    if (value) config = { ...value };
+    config = { ...(value ?? inactiveSettings) };
     paintSettings(hasBinanceBars(current().market));
-    save();
     refresh();
   }
 
@@ -229,13 +224,14 @@ export function bindVolumeProfile(chart: IChartApi, series: ISeriesApi<'Candlest
     const price = series.coordinateToPrice(point.y);
     const row = price === null ? undefined : profile.rows.find((item) => price >= item.low && price <= item.high);
     const text = row && row.up + row.down > 0
-      ? `${format(row.low)}–${format(row.high)} · ขึ้น ${quantity.format(row.up)} · ลง ${quantity.format(row.down)}` : '';
+      ? uiText(`${format(row.low)}–${format(row.high)} · ขึ้น ${quantity.format(row.up)} · ลง ${quantity.format(row.down)}`, `${format(row.low)}–${format(row.high)} · Up ${quantity.format(row.up)} · Down ${quantity.format(row.down)}`) : '';
     if (hover.textContent !== text) hover.textContent = text;
   });
   window.addEventListener('online', () => { failed = undefined; refresh(); });
 
   return {
     setup: () => enabled ? { ...config } : undefined,
+    settings: () => ({ ...config }),
     apply,
     refresh() { if (enabled) refresh(); },
     setMarket(market: Market) {

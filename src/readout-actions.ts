@@ -1,3 +1,4 @@
+import { uiText } from './language';
 const svg = 'http://www.w3.org/2000/svg';
 const icons = {
   settings: 'M6 1.8v1.4M6 8.8v1.4M1.8 6h1.4M8.8 6h1.4M3 3l1 1m4 4 1 1M9 3 8 4M4 8 3 9M7.6 6a1.6 1.6 0 1 1-3.2 0 1.6 1.6 0 0 1 3.2 0Z',
@@ -28,7 +29,7 @@ function iconButton(kind: keyof typeof icons, label: string, run: () => void) {
 export function readoutActions(label: string, actions: { settings: () => void; remove: () => void }) {
   const wrap = document.createElement('span');
   wrap.className = 'readout-actions';
-  wrap.append(iconButton('settings', `ตั้งค่า ${label}`, actions.settings), iconButton('remove', `เอา ${label} ออก`, actions.remove));
+  wrap.append(iconButton('settings', uiText(`ตั้งค่า ${label}`, `Configure ${label}`), actions.settings), iconButton('remove', uiText(`เอา ${label} ออก`, `Remove ${label}`), actions.remove));
   return wrap;
 }
 
@@ -54,7 +55,7 @@ export function bindStaticReadoutActions() {
     ['ema-values', 'EMA', ['study-ema']],
     ['rsi-values', 'RSI', ['study-rsi']],
     ['mvrv-legend', 'MVRV', ['study-mvrv']],
-    ['btc-cost-legend', 'ต้นทุน BTC', ['study-btc-mean', 'study-btc-sth', 'study-btc-lth']],
+    ['btc-cost-legend', uiText('ต้นทุน BTC', "BTC cost basis"), ['study-btc-mean', 'study-btc-sth', 'study-btc-lth']],
     ['volume-profile-legend', 'Volume Profile', ['study-vp'], 'vp-rows'],
   ];
   for (const [id, label, studies, focus] of rows) {

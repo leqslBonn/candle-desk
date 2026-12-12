@@ -1,12 +1,13 @@
+import { uiText } from './language';
 import type { Candle } from './binance';
 
 export const zones = {
-  green: { name: 'เขียว', color: '#38d887' },
-  yellow: { name: 'เหลือง', color: '#f5d45f' },
-  orange: { name: 'ส้ม', color: '#f19a50' },
-  red: { name: 'แดง', color: '#f36a75' },
-  aqua: { name: 'ฟ้าอ่อน', color: '#5bdce8' },
-  blue: { name: 'น้ำเงิน', color: '#658fff' },
+  green: { name: uiText('เขียว', "Green"), color: '#38d887' },
+  yellow: { name: uiText('เหลือง', "Yellow"), color: '#f5d45f' },
+  orange: { name: uiText('ส้ม', "Orange"), color: '#f19a50' },
+  red: { name: uiText('แดง', "Red"), color: '#f36a75' },
+  aqua: { name: uiText('ฟ้าอ่อน', "Aqua"), color: '#5bdce8' },
+  blue: { name: uiText('น้ำเงิน', "Blue"), color: '#658fff' },
 } as const;
 type Zone = keyof typeof zones;
 type CdcSignal = 'buy' | 'sell';

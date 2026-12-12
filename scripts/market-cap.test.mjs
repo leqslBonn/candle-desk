@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { register } from 'node:module';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
-import { bucketStart, capCandles, capMarket, capValue, parseGlobal, parseRows, searchCaps } from '../src/market-cap.ts';
 import worker from '../dist/server/index.js';
+
+register('./ts-resolve-hook.mjs', import.meta.url);
+const { bucketStart, capCandles, capMarket, capValue, parseGlobal, parseRows, searchCaps } = await import('../src/market-cap.ts');
 
 const hour = 3_600;
 const day = 86_400;

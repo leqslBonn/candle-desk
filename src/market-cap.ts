@@ -1,3 +1,4 @@
+import { uiText } from './language';
 import type { Candle } from './binance';
 import type { Market } from './markets';
 import type { Interval } from './timeframes';
@@ -12,9 +13,9 @@ export const marketCapChartsUrl = 'https://www.coingecko.com/en/global-charts';
 export const marketCapIntervals: readonly Interval[] = ['1h', '2h', '4h', '6h', '8h', '12h', '1d', '3d', '1w', '1y'];
 
 const capNames = {
-  TOTAL: 'มูลค่าตลาดคริปโตรวม',
-  TOTAL2: 'มูลค่าตลาดรวม ไม่รวม BTC',
-  TOTAL3: 'มูลค่าตลาดรวม ไม่รวม BTC และ ETH',
+  TOTAL: uiText('มูลค่าตลาดคริปโตรวม', "Total crypto market cap"),
+  TOTAL2: uiText('มูลค่าตลาดรวม ไม่รวม BTC', "Market cap excluding BTC"),
+  TOTAL3: uiText('มูลค่าตลาดรวม ไม่รวม BTC และ ETH', "Market cap excluding BTC and ETH"),
 } as const;
 export type CapSymbol = keyof typeof capNames;
 

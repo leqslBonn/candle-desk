@@ -1,3 +1,4 @@
+import { uiText } from './language';
 import { CandlestickSeries, createChart, type IChartApi, type ISeriesApi } from 'lightweight-charts';
 import { BinanceFeed, type Interval } from './binance';
 import { chartAppearance, chartColors } from './chart-theme';
@@ -24,7 +25,7 @@ export function bindSecondChart(actions: { primary(): Market; find(symbol: strin
   const feed = new BinanceFeed({
     status(value) {
       if (value === 'loading' || value === 'error' || value === 'offline') {
-        quote.textContent = value === 'loading' ? 'กำลังโหลดกราฟที่สอง…' : 'กราฟที่สองกำลังรอข้อมูล';
+        quote.textContent = value === 'loading' ? uiText('กำลังโหลดกราฟที่สอง…', "Loading the second chart…") : uiText('กราฟที่สองกำลังรอข้อมูล', "Waiting for second chart data");
       }
     },
     history(candles) {
@@ -91,7 +92,7 @@ export function bindSecondChart(actions: { primary(): Market; find(symbol: strin
     chart.priceScale('right').setAutoScale(true);
     chart.timeScale().resetTimeScale();
     chart.timeScale().applyOptions({ timeVisible: interval.endsWith('m') || interval.endsWith('h'), secondsVisible: false });
-    plot.setAttribute('aria-label', `กราฟที่สอง ${pairName(market)} ${interval}`);
+    plot.setAttribute('aria-label', uiText(`กราฟที่สอง ${pairName(market)} ${interval}`, `${pairName(market)} ${interval} second chart`));
     if (!paused) feed.select(market.symbol, interval);
   }
 
@@ -104,7 +105,7 @@ export function bindSecondChart(actions: { primary(): Market; find(symbol: strin
     event.preventDefault();
     const symbol = input.value.trim().toUpperCase().replace(/[\s/_-]/g, '');
     const market = symbol === bitcoin.symbol || symbol === bitcoin.base ? bitcoin : actions.find(symbol);
-    if (!market || isForex(market)) { quote.textContent = 'ไม่พบคู่ Binance Spot ที่เลือก'; return; }
+    if (!market || isForex(market)) { quote.textContent = uiText('ไม่พบคู่ Binance Spot ที่เลือก', "Binance Spot pair not found."); return; }
     if (isInterval(period.value)) set({ market, interval: period.value });
   });
   window.addEventListener('online', () => { if (selected && !paused) feed.reconnect(); });

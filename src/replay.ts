@@ -1,3 +1,4 @@
+import { uiText } from './language';
 import type { IChartApi } from 'lightweight-charts';
 import type { Candle } from './binance';
 
@@ -29,9 +30,9 @@ export function bindReplay(chart: IChartApi, live: () => readonly Candle[], call
     toggle.setAttribute('aria-pressed', String(mode !== 'live'));
     play.disabled = step.disabled = mode !== 'replay' || complete;
     previous.disabled = restart.disabled = mode !== 'replay' || cursor <= start;
-    play.textContent = timer === undefined ? 'เล่น' : 'หยุดชั่วคราว';
-    status.textContent = mode === 'pick' ? 'เลือกแท่งที่จะเริ่มเล่น'
-      : complete ? 'ถึงแท่งสุดท้ายแล้ว' : `เล่นย้อนหลัง · แท่งที่ ${cursor - start + 1}`;
+    play.textContent = timer === undefined ? uiText('เล่น', "Play") : uiText('หยุดชั่วคราว', "Pause");
+    status.textContent = mode === 'pick' ? uiText('เลือกแท่งที่จะเริ่มเล่น', "Choose the starting bar")
+      : complete ? uiText('ถึงแท่งสุดท้ายแล้ว', "Last bar reached") : uiText(`เล่นย้อนหลัง · แท่งที่ ${cursor - start + 1}`, `Replay · Bar ${cursor - start + 1}`);
   }
   function pause() {
     clearInterval(timer);
@@ -70,7 +71,7 @@ export function bindReplay(chart: IChartApi, live: () => readonly Candle[], call
     const rows = live();
     const index = rows.findIndex(({ time }) => time === selected);
     if (index < 0 || index >= rows.length - 1) {
-      status.textContent = 'เลือกแท่งก่อนแท่งล่าสุด';
+      status.textContent = uiText('เลือกแท่งก่อนแท่งล่าสุด', "Choose a candle before the latest bar.");
       return;
     }
     saved = callbacks.lastIsOpen?.() === false ? [...rows] : rows.slice(0, -1);

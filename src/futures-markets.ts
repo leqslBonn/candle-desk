@@ -1,3 +1,4 @@
+import { uiText } from './language';
 import { fetchFuturesData, futuresSuffix, type Market, type MarketTicker } from './markets';
 
 /** Binance Futures lists stocks, ETFs and commodities as USDT perpetuals that trade around the clock. */
@@ -26,8 +27,8 @@ const names: Record<string, string> = {
   SOXX: 'iShares Semiconductor', IGV: 'iShares Software', XLE: 'Energy Select Sector', GDX: 'VanEck Gold Miners',
   IBIT: 'iShares Bitcoin Trust', BITO: 'ProShares Bitcoin Strategy', TQQQ: 'ProShares UltraPro QQQ',
   SQQQ: 'ProShares UltraPro Short QQQ', SOXL: 'Direxion Semiconductor Bull 3x', SOXS: 'Direxion Semiconductor Bear 3x',
-  XAU: 'ทองคำ (Gold)', XAG: 'เงิน (Silver)', XPT: 'แพลทินัม (Platinum)', XPD: 'แพลเลเดียม (Palladium)',
-  COPPER: 'ทองแดง (Copper)', CL: 'น้ำมันดิบ WTI', BZ: 'น้ำมันดิบเบรนต์', NATGAS: 'ก๊าซธรรมชาติ',
+  XAU: uiText('ทองคำ (Gold)', "Gold"), XAG: uiText('เงิน (Silver)', "Silver"), XPT: uiText('แพลทินัม (Platinum)', "Platinum"), XPD: uiText('แพลเลเดียม (Palladium)', "Palladium"),
+  COPPER: uiText('ทองแดง (Copper)', "Copper"), CL: uiText('น้ำมันดิบ WTI', "WTI crude oil"), BZ: uiText('น้ำมันดิบเบรนต์', "Brent crude oil"), NATGAS: uiText('ก๊าซธรรมชาติ', "Natural gas"),
   SAMSUNG: 'Samsung Electronics', SKHYNIX: 'SK hynix', TENCENT: 'Tencent', XIAOMI: 'Xiaomi',
   MEDIATEK: 'MediaTek', FOXCONN: 'Foxconn',
 };
@@ -135,7 +136,7 @@ export function stockRows(markets: readonly MarketTicker[], group: StockGroup) {
 }
 
 export function assetLabel(market: Market) {
-  if (market.asset === 'commodity') return 'สินค้าโภคภัณฑ์';
+  if (market.asset === 'commodity') return uiText('สินค้าโภคภัณฑ์', "Commodity");
   if (market.asset !== 'stock') return '';
-  return etfs.has(market.base) ? `ETF ${market.region ?? ''}`.trim() : `หุ้น ${market.region ?? ''}`.trim();
+  return etfs.has(market.base) ? `ETF ${market.region ?? ''}`.trim() : uiText(`หุ้น ${market.region ?? ''}`, `Stock ${market.region ?? ''}`).trim();
 }

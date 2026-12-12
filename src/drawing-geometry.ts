@@ -1,9 +1,10 @@
+import { uiText } from './language';
 import type { DrawingKind } from './state-schema';
 
 export const drawingNames: Record<DrawingKind, string> = {
-  trend: 'เส้นแนวโน้ม', horizontal: 'เส้นแนวนอน', vertical: 'เส้นแนวตั้ง',
-  ray: 'เส้นรังสี', rectangle: 'กรอบราคา', fibonacci: 'Fibonacci',
-  channel: 'ช่องแนวโน้ม', extension: 'Fibonacci Extension', measure: 'วัดราคาและเวลา',
+  trend: uiText('เส้นแนวโน้ม', "Trend line"), horizontal: uiText('เส้นแนวนอน', "Horizontal line"), vertical: uiText('เส้นแนวตั้ง', "Vertical line"),
+  ray: uiText('เส้นรังสี', "Ray"), rectangle: uiText('กรอบราคา', "Price range box"), fibonacci: 'Fibonacci',
+  channel: uiText('ช่องแนวโน้ม', "Trend channel"), extension: 'Fibonacci Extension', measure: uiText('วัดราคาและเวลา', "Measure price and time"),
 };
 
 export interface PlotPoint { x: number; y: number }

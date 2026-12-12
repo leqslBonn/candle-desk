@@ -34,6 +34,11 @@ test('Vercel derives the account from the signed Google session rather than requ
   }));
   assert.equal(authenticated.status, 200);
   assert.deepEqual(await authenticated.json(), { owner: 'google:123', email: 'account@example.test' });
+  const secondCookie = await encode({ secret, salt, token: { sub: 'google:456', email: 'other@example.test' } });
+  const secondAccount = await vercel.fetch(new Request(address, {
+    headers: { ...claimedIdentity, cookie: `${salt}=${secondCookie}` },
+  }));
+  assert.deepEqual(await secondAccount.json(), { owner: 'google:456', email: 'other@example.test' });
 });
 
 test('the shared Desk queries run on Postgres with isolated accounts, history, and alert checkpoints', async (t) => {
@@ -63,11 +68,37 @@ test('the shared Desk queries run on Postgres with isolated accounts, history, a
   }), { DB });
   assert.equal((await request('/api/ready', 'google:1')).status, 200);
   const result = await request('/api/state', 'google:1', {
-    owner: 'google:1', operations: [{ id: crypto.randomUUID(), key: 'favorite:BTCUSDT', value: true }],
+    owner: 'google:1',
+    operations: [{ id: crypto.randomUUID(), key: 'favorite:BTCUSDT', value: true }],
   });
   assert.equal(result.status, 200);
   assert.equal((await result.json()).items['favorite:BTCUSDT'], true);
   assert.deepEqual((await (await request('/api/state', 'google:2')).json()).items, {});
+  const stateKey = 'studies:active';
+  const first = {
+    studies: { ema: true, rsi: false, enabled: ['cdc'], settings: { fast: 10, slow: 35, source: 'hl2' }, markers: false },
+    volume: true, script: { source: 'plot(close)', active: true },
+  };
+  const second = { studies: { ...first.studies, ema: false, rsi: true, enabled: [] }, volume: false };
+  const preference = (value) => ({ id: crypto.randomUUID(), key: stateKey, value });
+  assert.equal((await request('/api/state', 'google:1', {
+    owner: 'google:1', operations: [preference(first)],
+  })).status, 200);
+  assert.equal((await request('/api/state', 'google:2', {
+    owner: 'google:1', operations: [preference(first)],
+  })).status, 409);
+  assert.equal((await request('/api/state', 'google:2', {
+    owner: 'google:2', operations: [preference(second)],
+  })).status, 200);
+  assert.equal((await request('/api/state', 'google:1', {
+    owner: 'google:1', operations: [preference({ ...first, script: { source: 'x'.repeat(8_001), active: true } })],
+  })).status, 400);
+  for (const [owner, settings] of [['google:1', first], ['google:2', second]]) {
+    const response = await request('/api/state', owner);
+    const { items } = await response.json();
+    assert.deepEqual(items[stateKey], settings);
+    assert.equal(items['favorite:BTCUSDT'], owner === 'google:1' ? true : undefined);
+  }
   const history = await request('/api/drawing-history', 'google:1');
   assert.equal(history.status, 200, errors.join('\n'));
   assert.deepEqual((await history.json()).entries, []);

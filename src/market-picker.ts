@@ -1,3 +1,4 @@
+import { uiText } from './language';
 import { isFutures, isFuturesSymbol, loadDirectory, loadRankedMarkets, type Market, type MarketTicker } from './markets';
 import { loadFuturesDirectory, loadFuturesTickers, stockRows, type FuturesAsset, type StockGroup } from './futures-markets';
 import { forexMarkets, pairName } from './fx-markets';
@@ -22,17 +23,17 @@ const sectionKey = 'candle-desk.market-section.v1';
 const stockGroupKey = 'candle-desk.stock-group.v1';
 const orderKey = 'watchlist:config';
 type Group = keyof WatchlistOrder;
-const groupNames: Record<Group, string> = { bigcap: 'Big Cap', fast: 'ซิ่ง' };
+const groupNames: Record<Group, string> = { bigcap: 'Big Cap', fast: uiText('ซิ่ง', "Movers") };
 /** Crypto, stocks and commodities never share one list: each section has its own rows, search and filters. */
 type Section = 'crypto' | FuturesAsset;
 const sections: Section[] = ['crypto', 'stock', 'commodity'];
 const sectionText: Record<Section, { title: string; column: string; search: string; label: string; noun: string }> = {
-  crypto: { title: 'ตลาดคริปโต', column: 'คู่ USDT', search: 'ค้นหา เช่น ETH, SOL หรือ ETH/BTC', label: 'คริปโต', noun: 'คู่' },
-  stock: { title: 'หุ้น · Binance Futures', column: 'หุ้น · Perp', search: 'ค้นหาหุ้น เช่น NVDA, AAPL หรือ QQQ', label: 'หุ้น', noun: 'ตัว' },
-  commodity: { title: 'ทอง น้ำมัน และโลหะ', column: 'สินค้า · Perp', search: 'ค้นหา เช่น XAU หรือ CL', label: 'ทอง·น้ำมัน', noun: 'ตัว' },
+  crypto: { title: uiText('ตลาดคริปโต', "Crypto market"), column: uiText('คู่ USDT', "USDT pair"), search: uiText('ค้นหา เช่น ETH, SOL หรือ ETH/BTC', "Search e.g. ETH, SOL, or ETH/BTC"), label: uiText('คริปโต', "Crypto"), noun: uiText('คู่', "pairs") },
+  stock: { title: uiText('หุ้น · Binance Futures', "Stocks · Binance Futures"), column: uiText('หุ้น · Perp', "Stock · Perp"), search: uiText('ค้นหาหุ้น เช่น NVDA, AAPL หรือ QQQ', "Search stocks e.g. NVDA, AAPL, or QQQ"), label: uiText('หุ้น', "Stocks"), noun: uiText('ตัว', "markets") },
+  commodity: { title: uiText('ทอง น้ำมัน และโลหะ', "Gold, oil, and metals"), column: uiText('สินค้า · Perp', "Commodity · Perp"), search: uiText('ค้นหา เช่น XAU หรือ CL', "Search e.g. XAU or CL"), label: uiText('ทอง·น้ำมัน', "Gold & Oil"), noun: uiText('ตัว', "markets") },
 };
 const stockGroupText: Record<StockGroup, string> = {
-  tech: 'หุ้นเทคโนโลยีรายใหญ่', etf: 'ETF และกองทุนดัชนี', all: 'เรียงตามมูลค่าซื้อขาย 24 ชม.',
+  tech: uiText('หุ้นเทคโนโลยีรายใหญ่', "Major technology stocks"), etf: uiText('ETF และกองทุนดัชนี', "ETFs and index funds"), all: uiText('เรียงตามมูลค่าซื้อขาย 24 ชม.', "Sorted by 24h trading value"),
 };
 export const percent = new Intl.NumberFormat('en-US', {
   style: 'percent', minimumFractionDigits: 2, maximumFractionDigits: 2, signDisplay: 'exceptZero',
@@ -188,7 +189,7 @@ export function bindMarketPicker(
     button.className = 'market-row ratio-row';
     button.type = 'button';
     button.dataset.symbol = market.symbol;
-    button.setAttribute('aria-label', isRatio(market) ? `อัตราส่วน ${pairName(market)}` : market.name);
+    button.setAttribute('aria-label', isRatio(market) ? uiText(`อัตราส่วน ${pairName(market)}`, `${pairName(market)} ratio`) : market.name);
     button.setAttribute('aria-current', String(market.symbol === activeSymbol));
     const name = document.createElement('span');
     const badge = document.createElement('span');
@@ -209,15 +210,15 @@ export function bindMarketPicker(
       const bottom = tickerPrice(market.legs[1].symbol);
       const ratio = top && bottom ? top / bottom : undefined;
       value.textContent = ratio === undefined ? '—' : formatPrice(ratio, ratioDigits(ratio));
-      value.title = `${market.name} จากราคาล่าสุด`;
+      value.title = uiText(`${market.name} จากราคาล่าสุด`, `${market.name} based on the latest prices`);
       kind.textContent = 'Ratio';
-      kind.title = market.legs.some(isFutures) ? 'คำนวณจากราคาบน Binance Spot และ Futures' : 'คำนวณจากสองคู่ USDT บน Binance Spot';
+      kind.title = market.legs.some(isFutures) ? uiText('คำนวณจากราคาบน Binance Spot และ Futures', "Calculated from Binance Spot and Futures prices") : uiText('คำนวณจากสองคู่ USDT บน Binance Spot', "Calculated from two Binance Spot USDT pairs");
     } else {
       text.textContent = market.symbol;
-      value.textContent = 'มูลค่าตลาด';
+      value.textContent = uiText('มูลค่าตลาด', "Market cap");
       value.title = market.name;
       kind.textContent = 'Cap';
-      kind.title = 'เก็บจาก CoinGecko ทุกเหรียญที่ติดตาม';
+      kind.title = uiText('เก็บจาก CoinGecko ทุกเหรียญที่ติดตาม', "Collected from tracked CoinGecko coins");
     }
     button.append(name, value, kind);
     return button;
@@ -306,7 +307,7 @@ export function bindMarketPicker(
     elsewhere.hidden = !best;
     if (best) {
       elsewhere.dataset.section = best[0];
-      elsewhere.textContent = `พบใน${sectionText[best[0]].label} ${best[1].count} รายการ`;
+      elsewhere.textContent = uiText(`พบใน${sectionText[best[0]].label} ${best[1].count} รายการ`, `${best[1].count} results in ${sectionText[best[0]].label}`);
     }
   }
 
@@ -338,16 +339,16 @@ export function bindMarketPicker(
     list.replaceChildren(fragment);
     nextFocus?.focus({ preventScroll: true });
     const text = sectionText[asset];
-    summary.textContent = searchedRatio ? `อัตราส่วน ${searchedRatio.name}`
-      : query ? `${rows.length} ผลการค้นหาใน${favoritesOnly ? 'รายการโปรด' : text.label}`
-      : favoritesOnly ? `${rows.length + ratios.length} ${text.noun}โปรด`
-        : pool.length ? `${rows.length} ${text.noun} · ${asset === 'stock' ? stockGroupText[stockGroup] : 'เรียงตามมูลค่าซื้อขาย 24 ชม.'} · ราคา Perp`
-          : 'กำลังจัดรายการ';
+    summary.textContent = searchedRatio ? uiText(`อัตราส่วน ${searchedRatio.name}`, `${searchedRatio.name} ratio`)
+      : query ? uiText(`${rows.length} ผลการค้นหาใน${favoritesOnly ? uiText('รายการโปรด', "Favorites") : text.label}`, `${rows.length} search results in ${favoritesOnly ? uiText('รายการโปรด', "Favorites") : text.label}`)
+      : favoritesOnly ? uiText(`${rows.length + ratios.length} ${text.noun}โปรด`, `${rows.length + ratios.length} favorite ${text.noun}`)
+        : pool.length ? uiText(`${rows.length} ${text.noun} · ${asset === 'stock' ? stockGroupText[stockGroup] : uiText('เรียงตามมูลค่าซื้อขาย 24 ชม.', "Sorted by 24h trading value")} · ราคา Perp`, `${rows.length} ${text.noun} · ${asset === 'stock' ? stockGroupText[stockGroup] : uiText('เรียงตามมูลค่าซื้อขาย 24 ชม.', "Sorted by 24h trading value")} · Perpetual prices`)
+          : uiText('กำลังจัดรายการ', "Preparing markets…");
     summary.classList.toggle('is-searching', Boolean(query));
-    note.textContent = futuresFailed && !pool.length ? 'อัปเดตรายการจาก Binance Futures ไม่ได้'
-      : !pool.length ? 'กำลังโหลดรายการจาก Binance Futures…'
-        : favoritesOnly && !rows.length && !ratios.length && !query ? 'กดดาวที่หัวกราฟเพื่อบันทึกตัวโปรด'
-          : !rows.length && !ratios.length ? (search.value.includes('/') ? 'ไม่พบอัตราส่วนนี้ ลองพิมพ์แบบ NVDA/QQQ' : 'ไม่พบในหมวดนี้') : '';
+    note.textContent = futuresFailed && !pool.length ? uiText('อัปเดตรายการจาก Binance Futures ไม่ได้', "Could not refresh the Binance Futures watchlist.")
+      : !pool.length ? uiText('กำลังโหลดรายการจาก Binance Futures…', "Loading markets from Binance Futures…")
+        : favoritesOnly && !rows.length && !ratios.length && !query ? uiText('กดดาวที่หัวกราฟเพื่อบันทึกตัวโปรด', "Use the star above the chart to save a favorite.")
+          : !rows.length && !ratios.length ? (search.value.includes('/') ? uiText('ไม่พบอัตราส่วนนี้ ลองพิมพ์แบบ NVDA/QQQ', "Ratio not found. Try NVDA/QQQ.") : uiText('ไม่พบในหมวดนี้', "No matches in this category")) : '';
     note.hidden = !note.textContent;
     retry.hidden = !futuresFailed;
     paintElsewhere(query, [...rows, ...ratios]);
@@ -384,17 +385,17 @@ export function bindMarketPicker(
     }
     list.replaceChildren(fragment);
     nextFocus?.focus({ preventScroll: true });
-    summary.textContent = searchedRatio ? `อัตราส่วน ${pairName(searchedRatio)} · ${rows.length} คู่ที่ตรงด้วย`
-      : query ? `${rows.length + ratios.length} ผลการค้นหาใน${favoritesOnly ? 'รายการโปรด' : 'คริปโต'}`
-      : favoritesOnly ? `${visible.length + ratios.length} คู่โปรดในกลุ่ม`
-      : markets.length ? `${visible.length} คู่ · ${saved[group].length ? 'จัดลำดับเอง' : group === 'fast' ? 'เรียงตามขนาดการเปลี่ยนแปลง 24 ชม.' : 'เรียงตามมูลค่าซื้อขาย 24 ชม.'}`
-        : 'กำลังจัดรายการคู่';
+    summary.textContent = searchedRatio ? uiText(`อัตราส่วน ${pairName(searchedRatio)} · ${rows.length} คู่ที่ตรงด้วย`, `${pairName(searchedRatio)} ratio · ${rows.length} other matching pairs`)
+      : query ? uiText(`${rows.length + ratios.length} ผลการค้นหาใน${favoritesOnly ? uiText('รายการโปรด', "Favorites") : uiText('คริปโต', "Crypto")}`, `${rows.length + ratios.length} search results in ${favoritesOnly ? uiText('รายการโปรด', "Favorites") : uiText('คริปโต', "Crypto")}`)
+      : favoritesOnly ? uiText(`${visible.length + ratios.length} คู่โปรดในกลุ่ม`, `${visible.length + ratios.length} favorites in this group`)
+      : markets.length ? uiText(`${visible.length} คู่ · ${saved[group].length ? uiText('จัดลำดับเอง', "Custom order") : group === 'fast' ? uiText('เรียงตามขนาดการเปลี่ยนแปลง 24 ชม.', "Sorted by 24h price change") : uiText('เรียงตามมูลค่าซื้อขาย 24 ชม.', "Sorted by 24h trading value")}`, `${visible.length} pairs · ${saved[group].length ? uiText('จัดลำดับเอง', "Custom order") : group === 'fast' ? uiText('เรียงตามขนาดการเปลี่ยนแปลง 24 ชม.', "Sorted by 24h price change") : uiText('เรียงตามมูลค่าซื้อขาย 24 ชม.', "Sorted by 24h trading value")}`)
+        : uiText('กำลังจัดรายการคู่', "Preparing pairs…");
     summary.classList.toggle('is-searching', Boolean(query));
-    note.textContent = failed ? 'อัปเดตรายการจาก Binance ไม่ได้'
-      : !markets.length ? 'กำลังโหลดรายการจาก Binance…'
-        : favoritesOnly && !visible.length && !ratios.length ? 'กดดาวที่หัวกราฟเพื่อบันทึกคู่โปรด'
+    note.textContent = failed ? uiText('อัปเดตรายการจาก Binance ไม่ได้', "Could not refresh the Binance watchlist.")
+      : !markets.length ? uiText('กำลังโหลดรายการจาก Binance…', "Loading pairs from Binance…")
+        : favoritesOnly && !visible.length && !ratios.length ? uiText('กดดาวที่หัวกราฟเพื่อบันทึกคู่โปรด', "Use the star above the chart to save a favorite.")
           : !rows.length && !ratios.length
-            ? search.value.includes('/') ? 'ไม่พบอัตราส่วนนี้ ลองพิมพ์แบบ ETH/BTC (ทั้งสองขาต้องมีคู่ USDT)' : 'ไม่พบคู่ที่ค้นหา'
+            ? search.value.includes('/') ? uiText('ไม่พบอัตราส่วนนี้ ลองพิมพ์แบบ ETH/BTC (ทั้งสองขาต้องมีคู่ USDT)', "Ratio not found. Try ETH/BTC. Both assets need a USDT pair.") : uiText('ไม่พบคู่ที่ค้นหา', "No matching pairs")
             : '';
     note.hidden = !note.textContent;
     retry.hidden = !failed;
@@ -412,12 +413,12 @@ export function bindMarketPicker(
     up.disabled = editorPair.selectedIndex <= 0;
     down.disabled = editorPair.selectedIndex < 0 || editorPair.selectedIndex >= rows.length - 1;
     move.disabled = !rows.length;
-    move.textContent = `ย้ายไป ${groupNames[otherGroup()]}`;
+    move.textContent = uiText(`ย้ายไป ${groupNames[otherGroup()]}`, `Move to ${groupNames[otherGroup()]}`);
   }
 
   function saveOrder(next: WatchlistOrder, message: string) {
     if (next.bigcap.length + next.fast.length > 200) {
-      editorStatus.textContent = 'รายการที่จัดเองเต็มแล้ว';
+      editorStatus.textContent = uiText('รายการที่จัดเองเต็มแล้ว', "The custom list is full.");
       return;
     }
     state.write(orderKey, next);
@@ -432,11 +433,11 @@ export function bindMarketPicker(
     if (at < 0 || to < 0 || to >= rows.length) return;
     [rows[at], rows[to]] = [rows[to], rows[at]];
     const orderForGroup = new Set(rows);
-    saveOrder({ ...saved, [group]: [...rows, ...saved[group].filter((symbol) => !orderForGroup.has(symbol))] }, 'บันทึกลำดับแล้ว');
+    saveOrder({ ...saved, [group]: [...rows, ...saved[group].filter((symbol) => !orderForGroup.has(symbol))] }, uiText('บันทึกลำดับแล้ว', "Order saved"));
   }
 
   document.getElementById('watchlist-edit')!.addEventListener('click', () => {
-    document.getElementById('watchlist-editor-title')!.textContent = `จัดรายการ ${groupNames[group]}`;
+    document.getElementById('watchlist-editor-title')!.textContent = uiText(`จัดรายการ ${groupNames[group]}`, `Manage ${groupNames[group]}`);
     editorStatus.textContent = '';
     editor.showModal();
     paintEditor(activeSymbol);
@@ -450,7 +451,7 @@ export function bindMarketPicker(
     const next = otherGroup();
     const saved = order();
     saveOrder({ ...saved, [group]: saved[group].filter((symbol) => symbol !== pair),
-      [next]: [...saved[next], pair] }, `ย้าย ${pair} ไป ${groupNames[next]} แล้ว`);
+      [next]: [...saved[next], pair] }, uiText(`ย้าย ${pair} ไป ${groupNames[next]} แล้ว`, `Moved ${pair} to ${groupNames[next]}.`));
   });
 
   /** Stock and commodity contracts: the directory always (URLs and favorites need it), prices only while shown. */
@@ -545,9 +546,9 @@ export function bindMarketPicker(
     title.textContent = text.title;
     columnName.textContent = text.column;
     search.placeholder = text.search;
-    search.setAttribute('aria-label', section === 'crypto' ? 'ค้นหาคู่คริปโต หรือพิมพ์อัตราส่วน เช่น ETH/BTC' : `ค้นหาใน${text.label}`);
-    list.setAttribute('aria-label', `รายการ${text.label}`);
-    favoritesButton.title = `เฉพาะตัวโปรดใน${text.label}`;
+    search.setAttribute('aria-label', section === 'crypto' ? uiText('ค้นหาคู่คริปโต หรือพิมพ์อัตราส่วน เช่น ETH/BTC', "Search crypto pairs or type a ratio such as ETH/BTC") : uiText(`ค้นหาใน${text.label}`, `Search ${text.label}`));
+    list.setAttribute('aria-label', uiText(`รายการ${text.label}`, `${text.label} watchlist`));
+    favoritesButton.title = uiText(`เฉพาะตัวโปรดใน${text.label}`, `Favorites in ${text.label} only`);
   }
   function setSection(next: Section, keepQuery = false) {
     section = next;
@@ -657,7 +658,7 @@ export function bindMarketPicker(
     else workspace.style.setProperty('--watchlist-width', `${custom}px`);
     workspace.classList.toggle('watchlist-wide', wide);
     size.setAttribute('aria-pressed', String(wide));
-    size.title = wide ? 'ย่อรายการเหรียญ' : 'ขยายตารางเหรียญ';
+    size.title = wide ? uiText('ย่อรายการเหรียญ', "Collapse watchlist") : uiText('ขยายตารางเหรียญ', "Expand watchlist");
     if (mobile.matches || !watchlistOpen) return;
     resize.setAttribute('aria-valuemin', String(minimumWatchlistWidth));
     resize.setAttribute('aria-valuemax', String(widthLimit()));

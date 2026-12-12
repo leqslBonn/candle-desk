@@ -1,3 +1,4 @@
+import { uiText } from './language';
 import type { DeskState } from './state-store';
 import { isSavedLayout, type SavedLayout } from './state-schema';
 
@@ -22,7 +23,7 @@ export function bindLayouts(desk: DeskState, workspace: { current(): Workspace; 
     const layouts = list();
     select.replaceChildren(...(layouts.length
       ? layouts.map(({ name, symbol, interval, layoutId }) => new Option(`${name} · ${symbol} ${interval}`, layoutId))
-      : [new Option('ยังไม่มี Layout ที่บันทึก', '')]));
+      : [new Option(uiText('ยังไม่มี Layout ที่บันทึก', "No saved layouts yet"), '')]));
     if (layouts.some(({ layoutId }) => layoutId === preferred)) select.value = preferred;
     apply.disabled = remove.disabled = select.disabled = !select.value;
   }
@@ -41,18 +42,18 @@ export function bindLayouts(desk: DeskState, workspace: { current(): Workspace; 
     desk.write(prefix + layoutId, { ...workspace.current(), layoutId, name: title });
     render(layoutId);
     name.value = '';
-    status.textContent = `บันทึก Layout ${title} แล้ว`;
+    status.textContent = uiText(`บันทึก Layout ${title} แล้ว`, `Saved layout ${title}.`);
   });
   apply.addEventListener('click', () => {
     const layout = list().find(({ layoutId }) => layoutId === select.value);
     if (!layout) return;
     if (workspace.apply(layout)) dialog.close();
-    else status.textContent = 'ยังเปิดคู่ใน Layout นี้ไม่ได้ ลองรอข้อมูลตลาดแล้วเปิดใหม่';
+    else status.textContent = uiText('ยังเปิดคู่ใน Layout นี้ไม่ได้ ลองรอข้อมูลตลาดแล้วเปิดใหม่', "This layout's symbol is unavailable. Wait for market data and try again.");
   });
   remove.addEventListener('click', () => {
     if (!select.value) return;
     desk.write(prefix + select.value, null);
-    status.textContent = 'ลบ Layout แล้ว';
+    status.textContent = uiText('ลบ Layout แล้ว', "Layout deleted");
   });
   desk.subscribe(() => render());
 }

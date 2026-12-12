@@ -1,3 +1,4 @@
+import { uiText } from './language';
 import { LineSeries, LineType, type IChartApi, type ISeriesApi, type Time } from 'lightweight-charts';
 import type { Candle } from './binance';
 import { btcCostKeys, loadBtcCosts, parseBtcCosts, type BtcCostKey, type BtcCosts } from './btc-costs';
@@ -59,8 +60,8 @@ export function bindBtcCosts(chart: IChartApi) {
       if (control.value.textContent !== price) control.value.textContent = price;
       if (control.date.textContent !== day) control.date.textContent = day;
     }
-    const note = failed ? (points ? 'กำลังแสดงข้อมูลที่บันทึกไว้' : 'โหลดข้อมูล Bitview ไม่ได้')
-      : loading && !points ? 'กำลังโหลดข้อมูลรายวัน…' : '';
+    const note = failed ? (points ? uiText('กำลังแสดงข้อมูลที่บันทึกไว้', "Showing cached data") : uiText('โหลดข้อมูล Bitview ไม่ได้', "Could not load Bitview data."))
+      : loading && !points ? uiText('กำลังโหลดข้อมูลรายวัน…', "Loading daily data…") : '';
     if (status.textContent !== note) status.textContent = note;
     retry.hidden = !failed || loading;
   }
@@ -130,8 +131,6 @@ export function bindBtcCosts(chart: IChartApi) {
 
   function apply(keys: BtcCostKey[] = []) {
     selected = new Set(keys);
-    try { localStorage.setItem(settingsKey, JSON.stringify([...selected])); }
-    catch { /* Keep the selection for this page. */ }
     updateLines();
   }
 

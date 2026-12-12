@@ -48,6 +48,13 @@ export interface StudySetup {
   markers: boolean;
 }
 export interface StudyPreset extends StudySetup { presetId: string; name: string }
+export interface ActiveStudies {
+  studies: StudySetup;
+  volume: boolean;
+  volumeProfileSettings?: VolumeProfileSettings;
+  script?: { source: string; active: boolean };
+}
+export const activeStudiesKey = 'studies:active';
 export interface ChartPreferences {
   style: 'candles' | 'bars' | 'line' | 'area';
   scale: 'normal' | 'log' | 'percent';
@@ -63,7 +70,7 @@ export interface SavedLayout extends LayoutChart {
   volume: boolean;
   second?: LayoutChart;
 }
-export type StateValue = Drawing | DrawingStyle | PriceAlert | WatchlistOrder | StudyPreset | SavedLayout | true;
+export type StateValue = Drawing | DrawingStyle | PriceAlert | WatchlistOrder | StudyPreset | ActiveStudies | SavedLayout | true;
 export interface Operation { id: string; key: string; value: StateValue | null }
 export interface StateSnapshot { owner: string; items: Record<string, StateValue> }
 
@@ -129,6 +136,15 @@ function validStudySetup(value: unknown): value is StudySetup {
     && enabled.every((study) => advancedStudyKeys.includes(study)) && validCdcSettings(settings);
 }
 
+export function validActiveStudies(value: unknown): value is ActiveStudies {
+  if (!value || typeof value !== 'object') return false;
+  const { studies, volume, volumeProfileSettings, script } = value as ActiveStudies;
+  return validStudySetup(studies) && typeof volume === 'boolean'
+    && (volumeProfileSettings === undefined || validVolumeProfile(volumeProfileSettings))
+    && (script === undefined || (script !== null && typeof script.source === 'string'
+      && script.source.length <= 8_000 && typeof script.active === 'boolean'));
+}
+
 export function validChartPreferences(value: unknown): value is ChartPreferences {
   if (!value || typeof value !== 'object') return false;
   const { style, scale, grid, inverted } = value as ChartPreferences;
@@ -148,6 +164,7 @@ export function validOperation(op: unknown): op is Operation {
   if (!op || typeof op !== 'object') return false;
   const { id, key, value } = op as Partial<Operation>;
   if (typeof id !== 'string' || !uuid.test(id) || typeof key !== 'string' || key.length > 112) return false;
+  if (key === activeStudiesKey) return validActiveStudies(value);
   if (key === 'watchlist:config') {
     if (value === null) return true;
     if (!value || !isWatchlistOrder(value) || !Array.isArray(value.bigcap) || !Array.isArray(value.fast)) return false;

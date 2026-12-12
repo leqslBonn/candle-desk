@@ -1,3 +1,4 @@
+import { uiText } from './language';
 import { LineSeries, type IChartApi, type ISeriesApi } from 'lightweight-charts';
 import { BinanceFeed, type Candle, type Interval } from './binance';
 import { hasBinanceBars, type Market } from './markets';
@@ -45,13 +46,13 @@ export function bindComparison(chart: IChartApi, picker: {
     status.hidden = !selected || !supported;
     if (!selected || now.replay || !supported) {
       clearPane();
-      status.textContent = selected ? 'พักกราฟเปรียบเทียบระหว่างเล่นย้อนหลัง' : '';
+      status.textContent = selected ? uiText('พักกราฟเปรียบเทียบระหว่างเล่นย้อนหลัง', "Comparison is paused during Replay.") : '';
       return;
     }
     const data = relativeCloses(now.visible, candles);
     if (!data.primary.length) {
       clearPane();
-      status.textContent = failed ? `โหลด ${selected.base} ไม่ได้` : `กำลังรอแท่งที่เทียบกับ ${selected.base}`;
+      status.textContent = failed ? uiText(`โหลด ${selected.base} ไม่ได้`, `Could not load ${selected.base}.`) : uiText(`กำลังรอแท่งที่เทียบกับ ${selected.base}`, `Waiting for candles to compare with ${selected.base}.`);
       return;
     }
     if (!first || !second) {
@@ -92,7 +93,7 @@ export function bindComparison(chart: IChartApi, picker: {
     event.preventDefault();
     const market = picker.find(input.value);
     if (!market || market.symbol === current().market.symbol) {
-      feedback.textContent = market ? 'เลือกตัวที่ต่างจากกราฟหลัก' : 'ไม่พบเหรียญหรือหุ้นนี้บน Binance';
+      feedback.textContent = market ? uiText('เลือกตัวที่ต่างจากกราฟหลัก', "Choose a different symbol from the main chart.") : uiText('ไม่พบเหรียญหรือหุ้นนี้บน Binance', "This symbol was not found on Binance.");
       return;
     }
     selected = market;

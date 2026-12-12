@@ -3,6 +3,7 @@ import { type Operation, type StateSnapshot, type StateValue, validOperation } f
 const cacheKey = 'candle-desk.snapshot.v1';
 const queuePrefix = 'candle-desk.operation.v1.';
 const batchSize = 50;
+const batchBytes = 60_000;
 type SyncState = 'local' | 'syncing' | 'synced' | 'pending';
 type Pending = Operation & { at: number; owner?: string };
 
@@ -13,6 +14,7 @@ export class DeskState {
   private readonly queue = new Map<string, Pending>();
   private readonly listeners = new Set<() => void>();
   private syncing = false;
+  private sessionGeneration = 0;
   private retryTimer?: ReturnType<typeof setTimeout>;
   private lastAt = 0;
   status: SyncState = 'local';
@@ -41,7 +43,7 @@ export class DeskState {
     window.addEventListener('offline', () => this.setStatus('pending'));
     window.addEventListener('pageshow', (event) => { if (event.persisted) location.reload(); });
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible') void this.sync();
+      if (document.visibilityState === 'visible' || (this.account && this.pending().length)) void this.sync();
     });
     setInterval(() => {
       if (document.visibilityState === 'visible') void this.sync();
@@ -64,6 +66,7 @@ export class DeskState {
   get owner() { return this.account; }
 
   clearAccount() {
+    this.sessionGeneration++;
     this.account = undefined;
     this.save(undefined);
     this.setStatus('local');
@@ -94,6 +97,8 @@ export class DeskState {
         fetched = true;
       }
       const pending = this.pending().slice(0, batchSize);
+      const size = (operations: Operation[]) => new TextEncoder().encode(this.requestBody(operations)).length;
+      while (pending.length > 1 && size(pending) > batchBytes) pending.length = Math.ceil(pending.length / 2);
       if (pending.length) {
         this.setStatus('syncing');
       }
@@ -113,14 +118,24 @@ export class DeskState {
     }
   }
 
+  private requestBody(operations: Operation[]) {
+    return JSON.stringify({
+      owner: this.snapshot?.owner,
+      operations: operations.map(({ id, key, value }) => ({ id, key, value })),
+    });
+  }
+
   private async request(operations: Operation[] = []) {
+    const generation = this.sessionGeneration;
     const response = await fetch('/api/state', {
       method: operations.length ? 'POST' : 'GET',
       cache: 'no-store',
       signal: AbortSignal.timeout(7_000),
+      keepalive: operations.length > 0,
       headers: operations.length ? { 'Content-Type': 'application/json' } : undefined,
-      body: operations.length ? JSON.stringify({ owner: this.snapshot?.owner, operations }) : undefined,
+      body: operations.length ? this.requestBody(operations) : undefined,
     });
+    if (generation !== this.sessionGeneration) return;
     if (response.status === 409) {
       this.clearAccount();
       this.retryTimer = setTimeout(() => void this.sync(), 300);
@@ -133,6 +148,7 @@ export class DeskState {
     }
     if (!response.ok) throw new Error(`Sync HTTP ${response.status}`);
     const snapshot = await response.json() as StateSnapshot;
+    if (generation !== this.sessionGeneration) return;
     if (!snapshot.owner || !snapshot.items) throw new Error('Invalid sync response');
     return snapshot;
   }

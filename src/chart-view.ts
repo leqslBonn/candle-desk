@@ -1,3 +1,4 @@
+import { uiText } from './language';
 import { AreaSeries, BarSeries, ColorType, LineSeries, PriceScaleMode, createSeriesMarkers, type AutoscaleInfo, type IChartApi, type ISeriesApi, type SeriesMarker, type Time } from 'lightweight-charts';
 import type { Candle } from './binance';
 import type { Market } from './markets';
@@ -96,7 +97,7 @@ export function bindChartView(chart: IChartApi, primary: ISeriesApi<'Candlestick
     typeMenu.value = forex ? 'line' : cryptoStyle;
     if (typeMenu.value !== style) setStyle(typeMenu.value as Style);
     else setPriceFormat(market);
-    document.getElementById('export-csv')!.textContent = forex ? 'ดาวน์โหลดอัตราอ้างอิง CSV' : 'ดาวน์โหลด OHLCV CSV';
+    document.getElementById('export-csv')!.textContent = forex ? uiText('ดาวน์โหลดอัตราอ้างอิง CSV', "Download reference rates CSV") : uiText('ดาวน์โหลด OHLCV CSV', "Download OHLCV CSV");
   }
   function download(blob: Blob, suffix: string) {
     const state = current();

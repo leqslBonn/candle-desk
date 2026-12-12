@@ -1,3 +1,4 @@
+import { uiText } from './language';
 import {
   CandlestickSeries,
   CrosshairMode,
@@ -14,10 +15,12 @@ import { assetLabel, futuresTradeUrl } from './futures-markets';
 import { DeskState } from './state-store';
 import { bindDrawingTools } from './drawing-tools';
 import { bindIndicators } from './indicators';
-import { bindAdvancedStudies } from './advanced-studies';
+import { bindAdvancedStudies, defaultCdcSettings } from './advanced-studies';
 import { bindMvrvStudy } from './mvrv-study';
 import { bindBtcCosts } from './btc-cost-study';
 import { bindVolumeProfile } from './volume-profile-study';
+import { defaultVolumeProfile } from './volume-profile';
+import { bindActiveStudies } from './active-studies';
 import type { StudySetup } from './state-schema';
 import { bindChartView } from './chart-view';
 import { bindComparison } from './comparison';
@@ -33,6 +36,7 @@ import { ecbReferenceUrl, forexMarket, isForex, pairName } from './fx-markets';
 import { bindPineChart } from './pine-chart';
 import { chartAppearance, chartColors } from './chart-theme';
 import { bindTheme } from './theme-preference';
+import { bindLanguage } from './language-picker';
 import { bindReadoutToggle } from './readout-toggle';
 import { bindStaticReadoutActions } from './readout-actions';
 import { bindChartMenu, bindIntervalPicker } from './chart-controls';
@@ -58,6 +62,7 @@ const day = new Intl.DateTimeFormat('en-GB', { ...zone, day: 'numeric', month: '
 const year = new Intl.DateTimeFormat('en-GB', { ...zone, year: 'numeric' });
 
 const chartElement = element('chart');
+bindLanguage(element<HTMLButtonElement>('language-toggle'));
 bindTheme(element<HTMLButtonElement>('theme-toggle'), () => {
   chart.applyOptions(chartAppearance());
   second.applyTheme();
@@ -161,7 +166,7 @@ element('copy-chart-link').addEventListener('click', async () => {
   const link = chartLink(new URL('/', origin)).href;
   try {
     await navigator.clipboard.writeText(link);
-    chartShareStatus.textContent = 'คัดลอกแล้ว';
+    chartShareStatus.textContent = uiText('คัดลอกแล้ว', "Copied");
     chartShareTimer = setTimeout(() => { chartShareStatus.textContent = ''; }, 2500);
   } catch {
     const dialog = element<HTMLDialogElement>('chart-share-dialog');
@@ -181,11 +186,11 @@ element('donate-open').addEventListener('click', () => element<HTMLDialogElement
 const drawings = bindDrawingTools(chart, priceSeries, chartElement, desk);
 enablePricePan(chart, drawings.canPanPrice);
 const indicators = bindIndicators(chart, (value) => formatPrice(value, currentMarket.digits));
-const pine = bindPineChart(chart, (value) => formatPrice(value, currentMarket.digits));
+const pine = bindPineChart(chart, (value) => formatPrice(value, currentMarket.digits), () => rememberStudies());
 const favoriteButton = element<HTMLButtonElement>('favorite-toggle');
 const syncButton = element<HTMLButtonElement>('sync-status');
 const syncLabels = {
-  local: 'บันทึกบนเครื่องนี้', syncing: 'กำลังซิงก์', synced: 'ซิงก์แล้ว', pending: 'รอซิงก์',
+  local: uiText('บันทึกบนเครื่องนี้', "Saved on this device"), syncing: uiText('กำลังซิงก์', "Syncing"), synced: uiText('ซิงก์แล้ว', "Synced"), pending: uiText('รอซิงก์', "Waiting to sync"),
 };
 
 function favoriteKey() { return `favorite:${currentMarket.symbol}`; }
@@ -193,11 +198,11 @@ function favoriteKey() { return `favorite:${currentMarket.symbol}`; }
 function updateSavedState() {
   const favorite = desk.items()[favoriteKey()] === true;
   favoriteButton.setAttribute('aria-pressed', String(favorite));
-  favoriteButton.setAttribute('aria-label', favorite ? 'นำออกจากรายการโปรด' : 'เพิ่มรายการโปรด');
+  favoriteButton.setAttribute('aria-label', favorite ? uiText('นำออกจากรายการโปรด', "Remove from favorites") : uiText('เพิ่มรายการโปรด', "Add to favorites"));
   favoriteButton.title = favoriteButton.getAttribute('aria-label')!;
   syncButton.dataset.status = desk.status;
   syncButton.textContent = syncLabels[desk.status];
-  syncButton.title = 'ซิงก์เส้น รายการโปรด และแจ้งเตือน';
+  syncButton.title = uiText('ซิงก์เส้น อินดิเคเตอร์ รายการโปรด และแจ้งเตือน', 'Sync drawings, indicators, favorites, and alerts');
 }
 
 desk.subscribe(updateSavedState);
@@ -284,7 +289,7 @@ function showQuote(candle: Candle, receivedAt?: number) {
   change.textContent = relativeChange === undefined ? '—' : percent.format(relativeChange);
   change.dataset.direction = relativeChange === undefined ? 'flat' : direction(relativeChange);
   updated.textContent = forex ? (currentInterval === '1y' ? year : dateOnly).format(asDate(candle.time))
-    : receivedAt === undefined ? 'ข้อมูล ณ แท่งที่เล่นถึง' : `อัปเดต ${clockSeconds.format(receivedAt)}`;
+    : receivedAt === undefined ? uiText('ข้อมูล ณ แท่งที่เล่นถึง', "Data as of the current replay bar") : uiText(`อัปเดต ${clockSeconds.format(receivedAt)}`, `Updated ${clockSeconds.format(receivedAt)}`);
   showCandle((selectedTime && history.get(selectedTime)) || candle);
 }
 
@@ -310,13 +315,13 @@ function showRecentRange() {
 }
 
 const statuses: Record<FeedStatus, string> = {
-  loading: 'กำลังโหลดข้อมูล',
-  polling: 'อัปเดตเป็นช่วง',
-  live: 'ราคาสด',
-  reference: 'ECB · รายวัน',
-  reconnecting: 'กำลังเชื่อมต่อใหม่',
-  offline: 'ออฟไลน์',
-  error: 'โหลดข้อมูลตลาดไม่ได้',
+  loading: uiText('กำลังโหลดข้อมูล', "Loading data"),
+  polling: uiText('อัปเดตเป็นช่วง', "Periodic updates"),
+  live: uiText('ราคาสด', "Live"),
+  reference: uiText('ECB · รายวัน', "ECB · Daily"),
+  reconnecting: uiText('กำลังเชื่อมต่อใหม่', "Reconnecting"),
+  offline: uiText('ออฟไลน์', "Offline"),
+  error: uiText('โหลดข้อมูลตลาดไม่ได้', "Could not load market data"),
 };
 
 function paintConnection() {
@@ -325,8 +330,8 @@ function paintConnection() {
   const label = playing ? 'replay' : liveStatus;
   if (connection.dataset.status !== label) {
     connection.dataset.status = label;
-    statusLabel.textContent = playing ? 'เล่นย้อนหลัง'
-      : liveStatus === 'reference' && currentInterval === '1y' ? 'ECB · สิ้นปี' : statuses[liveStatus];
+    statusLabel.textContent = playing ? uiText('เล่นย้อนหลัง', "Replay")
+      : liveStatus === 'reference' && currentInterval === '1y' ? uiText('ECB · สิ้นปี', "ECB · Year-end") : statuses[liveStatus];
   }
   retry.hidden = playing || !['offline', 'error', 'reconnecting'].includes(liveStatus);
 }
@@ -378,9 +383,9 @@ const feedView: FeedView = {
     paintConnection();
     if (!last) {
       empty.textContent = status === 'error' || status === 'offline'
-        ? 'ยังโหลดกราฟไม่ได้ ลองตรวจการเชื่อมต่อแล้วกดเชื่อมต่อใหม่'
-        : isForex(currentMarket) ? 'กำลังโหลดอัตราอ้างอิงจาก ECB…'
-          : isCap(currentMarket) ? 'กำลังโหลดมูลค่าตลาดที่ Candle Wolf เก็บจาก CoinGecko…' : 'กำลังโหลดแท่งเทียนจาก Binance…';
+        ? uiText('ยังโหลดกราฟไม่ได้ ลองตรวจการเชื่อมต่อแล้วกดเชื่อมต่อใหม่', "Could not load the chart. Check your connection and try reconnecting.")
+        : isForex(currentMarket) ? uiText('กำลังโหลดอัตราอ้างอิงจาก ECB…', "Loading ECB reference rates…")
+          : isCap(currentMarket) ? uiText('กำลังโหลดมูลค่าตลาดที่ Candle Wolf เก็บจาก CoinGecko…', "Loading market cap data collected from CoinGecko…") : uiText('กำลังโหลดแท่งเทียนจาก Binance…', "Loading candles from Binance…");
     }
   },
   history(candles, receivedAt) {
@@ -398,9 +403,9 @@ const feedView: FeedView = {
   historyStatus(status) {
     olderTools.hidden = replay.active() || status === 'idle';
     olderRetry.hidden = status !== 'error';
-    olderStatus.textContent = status === 'loading' ? 'กำลังโหลดแท่งก่อนหน้า…'
-      : status === 'error' ? 'โหลดแท่งก่อนหน้าไม่ได้'
-        : status === 'end' ? 'ถึงแท่งแรกที่มีข้อมูลแล้ว' : '';
+    olderStatus.textContent = status === 'loading' ? uiText('กำลังโหลดแท่งก่อนหน้า…', "Loading earlier candles…")
+      : status === 'error' ? uiText('โหลดแท่งก่อนหน้าไม่ได้', "Could not load earlier candles")
+        : status === 'end' ? uiText('ถึงแท่งแรกที่มีข้อมูลแล้ว', "First available candle reached") : '';
   },
   candle(candle, receivedAt) {
     liveReceivedAt = receivedAt;
@@ -460,6 +465,7 @@ bindLayouts(desk, {
     studySetup.applySetup(layout.studies);
     volumeToggle.setAttribute('aria-pressed', String(layout.volume));
     updateVolumeView();
+    rememberStudies();
     second.set(layout.second && secondary ? { market: secondary, interval: layout.second.interval } : undefined);
     return true;
   },
@@ -510,8 +516,8 @@ function selectMarket(market: Market, interval: Interval) {
   document.title = `Candle Wolf · ${pair}`;
   element('market-base').textContent = market.base;
   element('market-quote').textContent = market.quote ?? 'USDT';
-  element('market-currency').textContent = cap ? 'พันล้าน USD' : market.quote ?? 'USDT';
-  element('market-name').textContent = ratio ? `อัตราส่วน ${market.name}` : cap ? `${market.name} · CoinGecko`
+  element('market-currency').textContent = cap ? uiText('พันล้าน USD', "Billion USD") : market.quote ?? 'USDT';
+  element('market-name').textContent = ratio ? uiText(`อัตราส่วน ${market.name}`, `${market.name} ratio`) : cap ? `${market.name} · CoinGecko`
     : futures ? `${market.name === market.base ? '' : `${market.name} · `}${assetLabel(market)} · Perp`
     : market.name === market.base ? 'Binance Spot' : market.name;
   setMarketLogo(element('coin'), market, true);
@@ -520,27 +526,27 @@ function selectMarket(market: Market, interval: Interval) {
   const lead = ratio ? market.legs[0] : market;
   if (isFutures(lead)) element<HTMLAnchorElement>('source').href = `${futuresTradeUrl}${encodeURIComponent(lead.symbol.replace('.P', ''))}`;
   const futuresRatio = ratio && market.legs.some(isFutures);
-  element('source-name').textContent = forex ? 'ECB' : ratio ? (futuresRatio ? 'Binance · คำนวณ' : 'Binance Spot · คำนวณ') : cap ? 'CoinGecko'
+  element('source-name').textContent = forex ? 'ECB' : ratio ? (futuresRatio ? uiText('Binance · คำนวณ', "Binance · Calculated") : uiText('Binance Spot · คำนวณ', "Binance Spot · Calculated")) : cap ? 'CoinGecko'
     : futures ? 'Binance Futures' : 'Binance Spot';
-  element('quote-caption').textContent = forex ? (interval === '1y' ? 'อัตราอ้างอิงสิ้นปี ECB' : 'อัตราอ้างอิง ECB')
-    : ratio ? 'อัตราส่วนล่าสุด' : cap ? 'มูลค่าตลาดล่าสุด' : futures ? 'ราคาสัญญา Perp ล่าสุด' : 'ราคาล่าสุด';
-  element('change-caption').textContent = forex ? (interval === '1y' ? 'เทียบสิ้นปีก่อน (%)' : 'เทียบวันทำการก่อนหน้า (%)') : 'การเปลี่ยนแปลงในแท่ง';
+  element('quote-caption').textContent = forex ? (interval === '1y' ? uiText('อัตราอ้างอิงสิ้นปี ECB', "ECB year-end reference rate") : uiText('อัตราอ้างอิง ECB', "ECB reference rate"))
+    : ratio ? uiText('อัตราส่วนล่าสุด', "Latest ratio") : cap ? uiText('มูลค่าตลาดล่าสุด', "Latest market cap") : futures ? uiText('ราคาสัญญา Perp ล่าสุด', "Last perpetual price") : uiText('ราคาล่าสุด', "Last price");
+  element('change-caption').textContent = forex ? (interval === '1y' ? uiText('เทียบสิ้นปีก่อน (%)', "Change from the previous year-end (%)") : uiText('เทียบวันทำการก่อนหน้า (%)', "Change from the previous business day (%)")) : uiText('การเปลี่ยนแปลงในแท่ง', "Candle change");
   element('interval-label').textContent = label;
   element('interval-label').hidden = forex;
-  element('chart-clock').textContent = forex ? (interval === '1y' ? 'ข้อมูลสิ้นปี ECB' : 'วันที่อ้างอิง ECB') : 'เวลาไทย UTC+7';
-  element('legend-date-label').textContent = interval === '1y' ? 'ปี' : forex ? 'วันที่' : 'เวลา';
-  element('legend-close-label').textContent = forex ? 'อัตราอ้างอิง' : 'C';
+  element('chart-clock').textContent = forex ? (interval === '1y' ? uiText('ข้อมูลสิ้นปี ECB', "ECB year-end data") : uiText('วันที่อ้างอิง ECB', "ECB reference date")) : uiText('เวลาไทย UTC+7', "Thailand time UTC+7");
+  element('legend-date-label').textContent = interval === '1y' ? uiText('ปี', "Year") : forex ? uiText('วันที่', "Date") : uiText('เวลา', "Time");
+  element('legend-close-label').textContent = forex ? uiText('อัตราอ้างอิง', "Reference rate") : 'C';
   for (const [id, label] of [['legend-high-label', 'H'], ['legend-low-label', 'L']]) {
     const term = element(id);
     term.textContent = ratio ? `${label}~` : label;
-    term.title = ratio ? 'ประมาณจาก high/low ของแต่ละขา ไม่ใช่สูงสุดต่ำสุดจริงของอัตราส่วน' : '';
+    term.title = ratio ? uiText('ประมาณจาก high/low ของแต่ละขา ไม่ใช่สูงสุดต่ำสุดจริงของอัตราส่วน', "Highs and lows are estimated from each leg.") : '';
   }
-  chartElement.setAttribute('aria-label', forex ? `กราฟอัตราอ้างอิง ${pair} ของ ECB ช่วง ${label}`
-    : ratio ? `กราฟอัตราส่วน ${market.name} ช่วง ${label} สูงต่ำเป็นค่าประมาณ`
-    : cap ? `กราฟ${market.name} หน่วยพันล้าน USD ช่วง ${label} จากค่าที่ Candle Wolf เก็บจาก CoinGecko`
-    : futures ? `กราฟสัญญา Perp ${market.base} บน Binance Futures ช่วง ${label} และปริมาณซื้อขาย`
-    : `กราฟราคา ${pair} ช่วง ${label} และปริมาณซื้อขาย`);
-  change.setAttribute('aria-label', forex ? 'เปลี่ยนแปลงจากอัตราอ้างอิงวันทำการก่อน' : 'เปลี่ยนแปลงจากราคาเปิดของแท่งล่าสุด');
+  chartElement.setAttribute('aria-label', forex ? uiText(`กราฟอัตราอ้างอิง ${pair} ของ ECB ช่วง ${label}`, `ECB ${pair} reference rate chart, ${label}`)
+    : ratio ? uiText(`กราฟอัตราส่วน ${market.name} ช่วง ${label} สูงต่ำเป็นค่าประมาณ`, `${market.name} ratio chart, ${label}, with estimated highs and lows`)
+    : cap ? uiText(`กราฟ${market.name} หน่วยพันล้าน USD ช่วง ${label} จากค่าที่ Candle Wolf เก็บจาก CoinGecko`, `${market.name} chart in billions of USD, ${label}, from CoinGecko data collected by Candle Wolf`)
+    : futures ? uiText(`กราฟสัญญา Perp ${market.base} บน Binance Futures ช่วง ${label} และปริมาณซื้อขาย`, `Binance Futures ${market.base} perpetual price and volume chart, ${label}`)
+    : uiText(`กราฟราคา ${pair} ช่วง ${label} และปริมาณซื้อขาย`, `${pair} price and volume chart, ${label}`));
+  change.setAttribute('aria-label', forex ? uiText('เปลี่ยนแปลงจากอัตราอ้างอิงวันทำการก่อน', "Change from the previous business day's reference rate") : uiText('เปลี่ยนแปลงจากราคาเปิดของแท่งล่าสุด', "Change from the latest candle's open"));
   for (const field of document.querySelectorAll<HTMLElement>('[data-ohlcv]')) field.hidden = forex || (!hasBinanceBars(market) && field.hasAttribute('data-volume'));
   element<HTMLButtonElement>('alerts-open').disabled = Boolean(market.source);
   element<HTMLButtonElement>('compare-open').disabled = !hasBinanceBars(market);
@@ -653,15 +659,45 @@ element('range-tools').addEventListener('click', async (event) => {
   const end = visibleBars.length - 1;
   chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, Math.min(first, end - 1)), to: end + 5 });
   rangeStatus.hidden = !seconds || visibleBars[0].time <= start;
-  if (!rangeStatus.hidden) rangeStatus.textContent = 'แสดงเท่าที่มีข้อมูลโหลดไว้';
+  if (!rangeStatus.hidden) rangeStatus.textContent = uiText('แสดงเท่าที่มีข้อมูลโหลดไว้', "Showing all loaded data");
 });
 const initialForex = forexMarket(desiredSymbol);
 const initialFixed = initialForex ?? (capMarket(desiredSymbol)?.symbol === desiredSymbol ? capMarket(desiredSymbol) : undefined);
 if (desiredSymbol === bitcoin.symbol || initialFixed) desiredSymbol = undefined;
 chartView.restore();
 advanced.restore();
-bindStudyPresets(desk, studySetup);
 selectMarket(initialFixed ?? bitcoin, initialForex ? lastForexInterval : currentInterval);
+const rememberStudies = bindActiveStudies(desk, {
+  defaults: {
+    studies: { ema: false, rsi: false, enabled: [], settings: defaultCdcSettings, markers: true },
+    volume: true,
+    volumeProfileSettings: defaultVolumeProfile,
+  },
+  current: () => ({
+    studies: studySetup.setup(),
+    volume: volumeToggle.getAttribute('aria-pressed') === 'true',
+    volumeProfileSettings: volumeProfile.settings(),
+    script: pine.setup(),
+  }),
+  apply(value, accountChanged) {
+    advanced.applySetup(value.studies);
+    mvrv.setEnabled(value.studies.mvrv === true);
+    btcCosts.apply(value.studies.btcCosts);
+    volumeProfile.apply(value.studies.volumeProfile, value.volumeProfileSettings ?? defaultVolumeProfile);
+    pine.apply(value.script, accountChanged);
+    volumeToggle.setAttribute('aria-pressed', String(value.volume));
+    updateVolumeView();
+  },
+});
+bindStudyPresets(desk, {
+  ...studySetup,
+  applySetup(value) {
+    studySetup.applySetup(value);
+    rememberStudies();
+  },
+});
+for (const id of ['ema', 'rsi', 'volume']) element(id).addEventListener('click', rememberStudies);
+element('study-dialog').addEventListener('change', rememberStudies);
 coinLogoEvents.addEventListener('change', () => setMarketLogo(element('coin'), currentMarket, true));
 startCoinLogoRefresh();
 void picker.refresh();

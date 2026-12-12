@@ -1,3 +1,4 @@
+import { uiText } from './language';
 import type { Candle } from './binance';
 
 type Value = number | string | boolean | null;
@@ -37,7 +38,7 @@ function tokenize(source: string) {
   while (offset < source.length) {
     matcher.lastIndex = offset;
     const match = matcher.exec(source);
-    if (!match) throw new Error(`บรรทัด ${line}: อักขระ ${source[offset]} ยังไม่รองรับ`);
+    if (!match) throw new Error(uiText(`บรรทัด ${line}: อักขระ ${source[offset]} ยังไม่รองรับ`, `Line ${line}: Character ${source[offset]} is unsupported.`));
     const [text] = match;
     offset = matcher.lastIndex;
     if (text.includes('\n')) {
@@ -46,11 +47,11 @@ function tokenize(source: string) {
     } else if (!/^\s/.test(text) && !text.startsWith('//')) {
       if (text === '(' || text === '[') depth++;
       if (text === ')' || text === ']') depth--;
-      if (depth < 0 || depth > 20) throw new Error(`บรรทัด ${line}: วงเล็บไม่สมดุล`);
+      if (depth < 0 || depth > 20) throw new Error(uiText(`บรรทัด ${line}: วงเล็บไม่สมดุล`, `Line ${line}: Unbalanced parentheses.`));
       statements.at(-1)!.push({ text, line });
     }
   }
-  if (depth) throw new Error(`บรรทัด ${line}: วงเล็บปิดไม่ครบ`);
+  if (depth) throw new Error(uiText(`บรรทัด ${line}: วงเล็บปิดไม่ครบ`, `Line ${line}: Missing closing parenthesis.`));
   return statements.filter((statement) => statement.length);
 }
 
@@ -59,14 +60,14 @@ function parse(tokens: Token[]): Statement {
   let pos = 0;
   const peek = () => tokens[pos]?.text;
   const take = () => tokens[pos++]?.text;
-  const fail = (message: string): never => { throw new Error(`บรรทัด ${line}: ${message}`); };
-  function expect(text: string) { if (take() !== text) fail(`ต้องการ ${text}`); }
+  const fail = (message: string): never => { throw new Error(uiText(`บรรทัด ${line}: ${message}`, `Line ${line}: ${message}`)); };
+  function expect(text: string) { if (take() !== text) fail(uiText(`ต้องการ ${text}`, `Expected ${text}.`)); }
 
   function read(minimum = 0, depth = 0): Expression {
-    if (depth > 35) return fail('นิพจน์ซ้อนกันมากเกินไป');
+    if (depth > 35) return fail(uiText('นิพจน์ซ้อนกันมากเกินไป', "The expression is nested too deeply."));
     const token = take();
     let node: Expression;
-    if (token === undefined) return fail('นิพจน์ยังไม่ครบ');
+    if (token === undefined) return fail(uiText('นิพจน์ยังไม่ครบ', "Incomplete expression."));
     if (token === '(') { node = read(0, depth + 1); expect(')'); }
     else if (token === '-' || token === '+' || token === 'not') {
       node = { type: 'unary', operator: token, operand: read(7, depth + 1) };
@@ -90,7 +91,7 @@ function parse(tokens: Token[]): Statement {
         expect(')');
         node = { type: 'call', value: token, args };
       }
-    } else return fail(`อ่าน ${token} ไม่ได้`);
+    } else return fail(uiText(`อ่าน ${token} ไม่ได้`, `Could not read ${token}.`));
     while (peek() === '[') { take(); node = { type: 'index', series: node, offset: read(0, depth + 1) }; expect(']'); }
     for (;;) {
       const next = peek();
@@ -110,15 +111,15 @@ function parse(tokens: Token[]): Statement {
   const name = tokens[1]?.text === '=' && /^[a-z_]\w*$/i.test(tokens[0].text) ? take() : undefined;
   if (name) take();
   const expression = read();
-  if (pos < tokens.length) fail(`คำสั่ง ${peek()} ยังไม่รองรับ`);
+  if (pos < tokens.length) fail(uiText(`คำสั่ง ${peek()} ยังไม่รองรับ`, `Command ${peek()} is unsupported.`));
   return { name, expression, line };
 }
 
 export function compilePine(source: string) {
-  if (source.length > 8_000) throw new Error('สคริปต์ยาวเกิน 8,000 ตัวอักษร');
+  if (source.length > 8_000) throw new Error(uiText('สคริปต์ยาวเกิน 8,000 ตัวอักษร', "The script exceeds 8,000 characters."));
   const statements = tokenize(source);
   if (statements.length > 40 || statements.some((statement) => statement.length > 240)) {
-    throw new Error('สคริปต์มีคำสั่งมากเกินไป');
+    throw new Error(uiText('สคริปต์มีคำสั่งมากเกินไป', "The script has too many statements."));
   }
   return statements.map(parse);
 }
@@ -197,7 +198,7 @@ function calculate(kind: string, data: Data, period: number): Data {
 }
 
 export function evaluatePine(program: Statement[], candles: readonly Candle[], referenceRates = false): PineOutput {
-  const output: PineOutput = { title: 'สคริปต์กราฟ', overlay: false, plots: [] };
+  const output: PineOutput = { title: uiText('สคริปต์กราฟ', "Chart script"), overlay: false, plots: [] };
   const size = candles.length;
   const series = new Map<string, Data>();
   const fill = (value: Value) => Array<Value>(size).fill(value);
@@ -223,7 +224,7 @@ export function evaluatePine(program: Statement[], candles: readonly Candle[], r
         if (color) return fill(color);
         if (node.value === 'plot.style_histogram' || node.value === 'plot.style_line') return fill(node.value);
         const values = series.get(node.value);
-        if (!values) throw new Error(`ไม่รู้จักตัวแปร ${node.value}`);
+        if (!values) throw new Error(uiText(`ไม่รู้จักตัวแปร ${node.value}`, `Unknown variable ${node.value}.`));
         return values;
       }
       case 'binary': {
@@ -234,7 +235,7 @@ export function evaluatePine(program: Statement[], candles: readonly Candle[], r
         : numeric(value) === null ? null : (value as number) * (node.operator === '-' ? -1 : 1));
       case 'index': {
         const data = evaluate(node.series), offset = numeric(evaluate(node.offset)[0]);
-        if (offset === null || !Number.isInteger(offset) || offset < 0 || offset > 6_000) throw new Error('ดัชนีแท่งต้องเป็นจำนวนเต็มย้อนหลัง');
+        if (offset === null || !Number.isInteger(offset) || offset < 0 || offset > 6_000) throw new Error(uiText('ดัชนีแท่งต้องเป็นจำนวนเต็มย้อนหลัง', "The bar offset must be a nonnegative integer."));
         return data.map((_, index) => data[index - offset] ?? null);
       }
       case 'condition': {
@@ -255,9 +256,9 @@ export function evaluatePine(program: Statement[], candles: readonly Candle[], r
         }
         if (['plot', 'hline'].includes(value)) {
           if (args.some(({ name }) => name && !['series','price','title','color','linewidth','style'].includes(name))) {
-            throw new Error('plot รองรับ series, title, color, linewidth และ style');
+            throw new Error(uiText('plot รองรับ series, title, color, linewidth และ style', "plot supports series, title, color, linewidth, and style."));
           }
-          if (output.plots.length >= 8) throw new Error('แสดงได้สูงสุด 8 เส้นต่อสคริปต์');
+          if (output.plots.length >= 8) throw new Error(uiText('แสดงได้สูงสุด 8 เส้นต่อสคริปต์', "Each script can show up to eight plots."));
           const values = get(0, value === 'hline' ? 'price' : 'series');
           const colors = get(2, 'color');
           const width = numeric(get(3, 'linewidth')[0]) ?? 1;
@@ -272,7 +273,7 @@ export function evaluatePine(program: Statement[], candles: readonly Candle[], r
         const indicator = lookup.exec(value)?.[1];
         if (indicator) {
           const period = numeric(get(1, 'length')[0]) ?? (indicator === 'change' ? 1 : 0);
-          if (!Number.isInteger(period) || period < 1 || period > 1_000) throw new Error(`${value} ต้องมี period 1–1000`);
+          if (!Number.isInteger(period) || period < 1 || period > 1_000) throw new Error(uiText(`${value} ต้องมี period 1–1000`, `${value} requires a period from 1 to 1,000.`));
           return calculate(indicator, get(0, 'source'), period);
         }
         if (value === 'ta.crossover' || value === 'ta.crossunder') {
@@ -296,7 +297,7 @@ export function evaluatePine(program: Statement[], candles: readonly Candle[], r
           const fallback = get(1, 'replacement');
           return a.map((point, index) => point ?? fallback[index] ?? 0);
         }
-        throw new Error(`ฟังก์ชัน ${value} ยังไม่รองรับ`);
+        throw new Error(uiText(`ฟังก์ชัน ${value} ยังไม่รองรับ`, `Function ${value} is unsupported.`));
       }
     }
   }
@@ -304,13 +305,13 @@ export function evaluatePine(program: Statement[], candles: readonly Candle[], r
     try {
       const data = evaluate(expression);
       if (name) {
-        if (series.has(name)) throw new Error(`ตัวแปร ${name} ถูกประกาศแล้ว`);
+        if (series.has(name)) throw new Error(uiText(`ตัวแปร ${name} ถูกประกาศแล้ว`, `Variable ${name} has already been declared.`));
         series.set(name, data);
       }
     } catch (error) {
-      throw new Error(`บรรทัด ${line}: ${error instanceof Error ? error.message : String(error)}`);
+      throw new Error(uiText(`บรรทัด ${line}: ${error instanceof Error ? error.message : String(error)}`, `Line ${line}: ${error instanceof Error ? error.message : String(error)}`));
     }
   }
-  if (!output.plots.length) throw new Error('เพิ่มคำสั่ง plot หรือ hline อย่างน้อยหนึ่งคำสั่ง');
+  if (!output.plots.length) throw new Error(uiText('เพิ่มคำสั่ง plot หรือ hline อย่างน้อยหนึ่งคำสั่ง', "Add at least one plot or hline."));
   return output;
 }

@@ -1,3 +1,4 @@
+import { uiText } from './language';
 import { BaselineSeries, LineSeries, LineStyle, LineType, type IChartApi, type ISeriesApi, type Time } from 'lightweight-charts';
 import type { Candle } from './binance';
 import { dailyPointAtCandle, loadMvrv, type MvrvObservation } from './mvrv';
@@ -73,9 +74,9 @@ export function bindMvrvStudy(chart: IChartApi) {
     const point = time === undefined ? undefined : mapped.get(time);
     const score = point ? point.value.toFixed(2) : '—';
     const ratio = point ? point.ratio.toFixed(2) : '—';
-    const text = point ? `${date.format(point.day * 1_000)} UTC${failed ? ' · ใช้ข้อมูลที่บันทึกไว้' : ''}`
-      : loading ? 'กำลังโหลดข้อมูลรายวัน…'
-      : failed ? 'โหลดข้อมูล Coin Metrics ไม่ได้' : 'ยังไม่มีข้อมูลสำหรับช่วงเวลานี้';
+    const text = point ? `${date.format(point.day * 1_000)} UTC${failed ? uiText(' · ใช้ข้อมูลที่บันทึกไว้', " · Using cached data") : ''}`
+      : loading ? uiText('กำลังโหลดข้อมูลรายวัน…', "Loading daily data…")
+      : failed ? uiText('โหลดข้อมูล Coin Metrics ไม่ได้', "Could not load Coin Metrics data.") : uiText('ยังไม่มีข้อมูลสำหรับช่วงเวลานี้', "No data for this timeframe");
     if (scoreLabel.textContent !== score) scoreLabel.textContent = score;
     if (ratioLabel.textContent !== ratio) ratioLabel.textContent = ratio;
     if (asOf.textContent !== text) asOf.textContent = text;
@@ -169,7 +170,6 @@ export function bindMvrvStudy(chart: IChartApi) {
   function setEnabled(on: boolean) {
     if (enabled === on) return;
     enabled = on;
-    try { localStorage.setItem(preferenceKey, String(on)); } catch { /* Keep the choice for this session. */ }
     updatePane();
   }
 

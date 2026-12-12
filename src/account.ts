@@ -1,3 +1,4 @@
+import { dateLocale, uiText } from './language';
 import { drawingNames } from './drawing-geometry';
 import { drawingNamespace, type Drawing, type DrawingStyle } from './state-schema';
 import type { DeskState } from './state-store';
@@ -10,8 +11,8 @@ interface HistoryEntry {
   drawing: Drawing;
   style?: DrawingStyle;
 }
-const actions = { created: 'สร้าง', edited: 'แก้ไข', deleted: 'ลบ' };
-const date = new Intl.DateTimeFormat('th-TH-u-ca-gregory', {
+const actions = { created: uiText('สร้าง', "Created"), edited: uiText('แก้ไข', "Edited"), deleted: uiText('ลบ', "Delete") };
+const date = new Intl.DateTimeFormat(dateLocale, {
   timeZone: 'Asia/Bangkok', dateStyle: 'medium', timeStyle: 'short',
 });
 
@@ -35,10 +36,10 @@ export function bindAccount(desk: DeskState) {
   const vercel = import.meta.env.MODE === 'vercel';
   if (vercel) {
     signIn.href = '/api/auth/signin';
-    signIn.textContent = 'เข้าสู่ระบบด้วย Google';
+    signIn.textContent = uiText('เข้าสู่ระบบด้วย Google', "Sign in with Google");
     signOut.href = '/api/auth/signout';
-    document.getElementById('account-share-note')!.textContent = 'ข้อมูลที่ซิงก์จะผูกกับบัญชี Google ของแต่ละคน';
-    status.textContent = 'เส้น รายการเหรียญ และ Layout ซิงก์เมื่อใช้บัญชี Google เดิม';
+    document.getElementById('account-share-note')!.textContent = uiText('ข้อมูลที่ซิงก์จะผูกกับบัญชี Google ของแต่ละคน', "Synced data belongs to each Google account.");
+    status.textContent = uiText('เส้น รายการเหรียญ Layout และอินดิเคเตอร์ซิงก์เมื่อใช้บัญชี Google เดิม', 'Drawings, watchlists, layouts, and indicators sync with the same Google account.');
 
     signIn.addEventListener('click', async (event) => {
       if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
@@ -76,13 +77,14 @@ export function bindAccount(desk: DeskState) {
     if (!account.open) return;
     const owner = vercel && profile ? profile.owner : desk.owner;
     const signedIn = Boolean(owner);
-    name.textContent = signedIn ? (profile?.owner === owner && profile?.email) || 'เข้าสู่ระบบแล้ว'
-      : 'ยังไม่ได้เข้าสู่ระบบ';
+    name.textContent = signedIn ? (profile?.owner === owner && profile?.email) || uiText('เข้าสู่ระบบแล้ว', "Signed in")
+      : uiText('ยังไม่ได้เข้าสู่ระบบ', "Signed out");
     signIn.hidden = signedIn;
     signOut.hidden = !signedIn;
-    status.textContent = vercel && signedIn && desk.owner !== owner ? 'เข้าสู่ระบบแล้ว กำลังเชื่อมต่อข้อมูลที่บันทึก'
-      : desk.status === 'pending' ? 'มีรายการรอซิงก์'
-      : signedIn ? 'เส้น รายการเหรียญ และ Layout ผูกกับบัญชีนี้' : 'เข้าสู่ระบบเพื่อใช้ข้อมูลเดิมข้ามเครื่อง';
+    status.textContent = vercel && signedIn && desk.owner !== owner ? uiText('เข้าสู่ระบบแล้ว กำลังเชื่อมต่อข้อมูลที่บันทึก', "Signed in. Connecting to your saved data…")
+      : desk.status === 'pending' ? uiText('มีรายการรอซิงก์', "Some changes are waiting to sync.")
+      : signedIn ? uiText('เส้น รายการเหรียญ Layout และอินดิเคเตอร์ซิงก์กับบัญชีนี้', 'Drawings, watchlists, layouts, and indicators sync to this account.')
+        : uiText('เข้าสู่ระบบเพื่อใช้ข้อมูลเดิมข้ามเครื่อง', 'Sign in to use your saved data across devices.');
   }
 
   document.getElementById('account-open')!.addEventListener('click', async () => {
@@ -105,11 +107,11 @@ export function bindAccount(desk: DeskState) {
   document.getElementById('account-copy-link')!.addEventListener('click', async () => {
     try {
       await navigator.clipboard.writeText(share.value);
-      copied.textContent = 'คัดลอกลิงก์แล้ว';
+      copied.textContent = uiText('คัดลอกลิงก์แล้ว', "Link copied");
     } catch {
       share.focus();
       share.select();
-      copied.textContent = 'แตะคัดลอกจากช่องลิงก์';
+      copied.textContent = uiText('แตะคัดลอกจากช่องลิงก์', "Select the link and copy it.");
     }
   });
 
@@ -120,18 +122,18 @@ export function bindAccount(desk: DeskState) {
     const detail = document.createElement('span');
     title.textContent = entry.style?.name || drawingNames[entry.drawing.kind];
     detail.textContent = [actions[entry.action], entry.symbol, entry.interval,
-      entry.recordedAt === null ? 'ก่อนเริ่มบันทึกเวลา' : date.format(entry.recordedAt)].join(' · ');
+      entry.recordedAt === null ? uiText('ก่อนเริ่มบันทึกเวลา', "Before timestamps were recorded") : date.format(entry.recordedAt)].join(' · ');
     text.append(title, detail);
     const restore = document.createElement('button');
     restore.type = 'button';
-    restore.textContent = 'กู้เป็นสำเนา';
+    restore.textContent = uiText('กู้เป็นสำเนา', "Restore a copy");
     restore.addEventListener('click', () => {
       if (!historyOwner || historyOwner !== desk.owner) return;
       const id = crypto.randomUUID();
       const { drawing, style, symbol, interval } = entry;
       desk.write(`${drawingNamespace(drawing.kind)}:${symbol}:${interval}:${id}`, { ...drawing, id });
       if (style) desk.write(`drawing-style:${symbol}:${interval}:${id}`, { ...style, drawingId: id });
-      feedback.textContent = `สร้างสำเนาในกราฟ ${symbol} ${interval} แล้ว`;
+      feedback.textContent = uiText(`สร้างสำเนาในกราฟ ${symbol} ${interval} แล้ว`, `Created a copy on ${symbol} ${interval}.`);
     });
     row.append(text, restore);
     return row;
@@ -145,8 +147,8 @@ export function bindAccount(desk: DeskState) {
     historyOwner = owner;
     if (before === null) list.replaceChildren();
     more.hidden = true;
-    if (!owner) { feedback.textContent = 'เข้าสู่ระบบเพื่อเปิดประวัติเส้นของคุณ'; return; }
-    feedback.textContent = 'กำลังโหลดประวัติเส้น';
+    if (!owner) { feedback.textContent = uiText('เข้าสู่ระบบเพื่อเปิดประวัติเส้นของคุณ', "Sign in to view your drawing history."); return; }
+    feedback.textContent = uiText('กำลังโหลดประวัติเส้น', "Loading drawing history");
     try {
       const response = await fetch('/api/drawing-history' + (before ? `?before=${before}` : ''), {
         cache: 'no-store', signal: AbortSignal.any([request.signal, AbortSignal.timeout(7_000)]),
@@ -154,13 +156,13 @@ export function bindAccount(desk: DeskState) {
       if (!response.ok) throw new Error('Unable to load history');
       const data: { owner: string; entries: HistoryEntry[]; before: number | null } = await response.json();
       if (loader !== request || !history.open) return;
-      if (data.owner !== owner || desk.owner !== owner) { list.replaceChildren(); feedback.textContent = 'บัญชีเปลี่ยนแล้ว เปิดประวัติอีกครั้ง'; return; }
+      if (data.owner !== owner || desk.owner !== owner) { list.replaceChildren(); feedback.textContent = uiText('บัญชีเปลี่ยนแล้ว เปิดประวัติอีกครั้ง', "The account changed. Reopen drawing history."); return; }
       list.append(...data.entries.map(historyRow));
       pageBefore = data.before;
       more.hidden = pageBefore === null;
-      feedback.textContent = list.children.length ? 'กู้เป็นสำเนาเพื่อเก็บเส้นเดิมที่กำลังใช้อยู่' : 'ยังไม่มีเส้นที่บันทึก';
+      feedback.textContent = list.children.length ? uiText('กู้เป็นสำเนาเพื่อเก็บเส้นเดิมที่กำลังใช้อยู่', "Restore a copy to keep your current drawings.") : uiText('ยังไม่มีเส้นที่บันทึก', "No saved drawings yet");
     } catch {
-      if (!request.signal.aborted) feedback.textContent = 'โหลดประวัติไม่ได้ ลองเปิดอีกครั้ง';
+      if (!request.signal.aborted) feedback.textContent = uiText('โหลดประวัติไม่ได้ ลองเปิดอีกครั้ง', "Could not load history. Open it again to retry.");
     }
   }
 

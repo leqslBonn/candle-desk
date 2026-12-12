@@ -1,7 +1,9 @@
 import './style.css';
 import './roadmap.css';
 import { bindTheme } from './theme-preference';
+import { bindLanguage } from './language-picker';
 
+bindLanguage(document.querySelector<HTMLButtonElement>('#language-toggle')!);
 bindTheme(document.querySelector<HTMLButtonElement>('#theme-toggle')!);
 
 const stages = Array.from(document.querySelectorAll<HTMLElement>('.phase-list > li'));

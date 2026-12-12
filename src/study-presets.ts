@@ -1,3 +1,4 @@
+import { uiText } from './language';
 import { isStudyPreset, type StudySetup, type StudyPreset } from './state-schema';
 import type { DeskState } from './state-store';
 
@@ -43,7 +44,7 @@ export function bindStudyPresets(desk: DeskState, actions: {
     const entries = presets();
     select.replaceChildren(...(entries.length
       ? entries.map((preset) => new Option(preset.name, preset.presetId))
-      : [new Option('ยังไม่มีชุดที่บันทึก', '')]));
+      : [new Option(uiText('ยังไม่มีชุดที่บันทึก', "No saved presets yet"), '')]));
     if (entries.some((preset) => preset.presetId === preferred)) select.value = preferred;
     select.disabled = apply.disabled = remove.disabled = !select.value;
   }
@@ -65,18 +66,18 @@ export function bindStudyPresets(desk: DeskState, actions: {
     desk.write(prefix + preset.presetId, preset);
     render(preset.presetId);
     name.value = '';
-    status.textContent = `บันทึกชุด ${title} แล้ว`;
+    status.textContent = uiText(`บันทึกชุด ${title} แล้ว`, `Saved preset ${title}.`);
   });
   apply.addEventListener('click', () => {
     const preset = presets().find((item) => item.presetId === select.value);
     if (!preset) return;
     actions.applySetup(preset);
-    status.textContent = `ใช้ชุด ${preset.name} แล้ว`;
+    status.textContent = uiText(`ใช้ชุด ${preset.name} แล้ว`, `Applied preset ${preset.name}.`);
   });
   remove.addEventListener('click', () => {
     if (!select.value) return;
     desk.write(prefix + select.value, null);
-    status.textContent = 'ลบชุดแล้ว';
+    status.textContent = uiText('ลบชุดแล้ว', "Preset deleted");
   });
   desk.subscribe(() => render());
 }

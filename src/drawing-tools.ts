@@ -1,3 +1,4 @@
+import { uiText } from './language';
 import type { IChartApi, IPrimitivePaneView, ISeriesApi, ISeriesPrimitive, Logical, UTCTimestamp } from 'lightweight-charts';
 import { distance, distanceToSegment, drawingColor, drawingNames as names, makeShape, type PlotPoint } from './drawing-geometry';
 import { anchorCount, drawingNamespace, isDrawing, isDrawingStyle, type Anchor, type Drawing, type DrawingKind, type DrawingStyle } from './state-schema';
@@ -116,7 +117,7 @@ export function bindDrawingTools(chart: IChartApi, series: ISeriesApi<'Candlesti
         const price = kind === 'extension' ? c.price + (b.price - a.price) * ratio : b.price + (a.price - b.price) * ratio;
         return price > 0 ? series.priceToCoordinate(price) : null;
       } : undefined;
-    const measurement = kind === 'measure' ? `${((b.price / a.price - 1) * 100).toFixed(2)}% · ${Math.round(Math.abs(b.time - a.time) / step)} แท่ง`
+    const measurement = kind === 'measure' ? uiText(`${((b.price / a.price - 1) * 100).toFixed(2)}% · ${Math.round(Math.abs(b.time - a.time) / step)} แท่ง`, `${((b.price / a.price - 1) * 100).toFixed(2)}% · ${Math.round(Math.abs(b.time - a.time) / step)} bars`)
       : undefined;
     return makeShape(kind, points, size, marks, measurement, levels);
   }
@@ -218,9 +219,9 @@ export function bindDrawingTools(chart: IChartApi, series: ISeriesApi<'Candlesti
     plot.classList.toggle('is-drawing', mode !== 'cursor');
     const style = selected ? styles.get(selected) : undefined;
     plot.classList.toggle('is-editing', Boolean(selected) && mode === 'cursor' && !style?.locked && !style?.hidden);
-    help.textContent = selected && mode === 'cursor' ? style?.hidden ? 'ซ่อนเส้นอยู่' : style?.locked ? 'ล็อกเส้นอยู่' : 'ลากจุดหรือเส้นเพื่อแก้ไข'
-      : mode === 'cursor' ? '' : `${names[mode]} · ${anchorCount(mode) === 1 ? 'แตะกราฟเพื่อวางเส้น'
-        : ['เลือกจุดแรก', 'เลือกจุดที่สอง', 'เลือกจุดที่สาม'][draft.length]}`;
+    help.textContent = selected && mode === 'cursor' ? style?.hidden ? uiText('ซ่อนเส้นอยู่', "Drawing is hidden") : style?.locked ? uiText('ล็อกเส้นอยู่', "Drawing is locked") : uiText('ลากจุดหรือเส้นเพื่อแก้ไข', "Drag a point or the line to edit")
+      : mode === 'cursor' ? '' : `${names[mode]} · ${anchorCount(mode) === 1 ? uiText('แตะกราฟเพื่อวางเส้น', "Tap the chart to place the line")
+        : [uiText('เลือกจุดแรก', "Choose the first point"), uiText('เลือกจุดที่สอง', "Choose the second point"), uiText('เลือกจุดที่สาม', "Choose the third point")][draft.length]}`;
     panel.refresh();
     requestUpdate();
   }

@@ -16,10 +16,11 @@ Live · [Candle Wolf on Vercel](https://candle-wolf.vercel.app/) production `dpl
 - TypeScript, both builds, and all 30 tests passed. Postgres checks covered separate account quotas, atomic exhaustion, `Retry-After`, independent read/write budgets, and window reset. Market tests verify server ingestion, removal of client writes, and retained legacy rows.
 - Chrome with real Auth.js and a test session verified two tabs, sign-out, an in-flight stale response, clearing private snapshot and queued edits, keeping guest data, a 429 retry, daily default, and an explicit 1H URL. The icon has a 27×27 solid mark at 32 px and a transparent background.
 - Public Vercel home serves the locally tested `chart-Dsgqniop.js` and the new ICO matches byte-for-byte. Neon readiness returned 200 and guest state returned 401. In the existing signed-in Chrome session, live daily TOTAL showed a current numeric value, CoinGecko as the source, and Synced.
-- The running desktop app was minimized when checked, so its new taskbar rendering is only verified at the file and shortcut level.
+- On 12 Dec, Codex restored the running Windows Candle Wolf window, confirmed `Synced` on BTC/USDT 1D, closed it at the owner's request, and verified the old window had closed. The owner stopped Windows automation with Esc while Explorer was being used to open the shortcut. At the last observation, Candle Wolf had not reopened and actual taskbar rendering was still unverified.
 
 ## Next
 
+- When the owner asks to resume the desktop check, first see whether Candle Wolf is already open. Launch `C:\Users\wongsakorn.p\Desktop\Candle Wolf.lnk` if needed, then check the actual Windows taskbar against the owner's screenshot. The shortcut points to the verified transparent `public/wolf-taskbar.ico`. A running or installed Chrome app can keep an older icon pending refresh or the Chrome app-update review.
 - Thai stocks remain paused per the owner. The Settrade inquiry concerns free public display of daily OHLCV for 24 stocks. No paid plan requested.
 - Google OAuth remains External/Testing in Cloud project `custom-library-517213-f8`. Auth.js uses production credentials and Neon Free in `iad1`. `COINGECKO_DEMO_API_KEY` is an optional server-only setting. Unattended Vercel sampling remains separate from on-demand fetching.
 - Still open are a physical Android/iPhone pass, two real Google accounts on production, optional account-by-account migration from the original Site, TOTAL ratio legs, Vercel alerts, and CSP from the previous audit.

@@ -3,7 +3,7 @@ import { loadFuturesDirectory, loadFuturesTickers, stockRows, type FuturesAsset,
 import { forexMarkets, pairName } from './fx-markets';
 import type { DeskState } from './state-store';
 import { isWatchlistOrder, type WatchlistOrder } from './state-schema';
-import { coinLogoEvents, setCoinLogo } from './coin-logos';
+import { coinLogoEvents, setMarketLogo } from './coin-logos';
 import { isRatio, parseRatioQuery, ratioDigits, ratioLegs, ratioMarket, type RatioMarket } from './ratio';
 import { capMarket, searchCaps } from './market-cap';
 
@@ -200,7 +200,7 @@ export function bindMarketPicker(
     badge.className = 'ticker-monogram';
     badge.style.setProperty('--ticker-hue', String((market.base.charCodeAt(0) * 29) % 360));
     badge.setAttribute('aria-hidden', 'true');
-    setCoinLogo(badge, market);
+    setMarketLogo(badge, market);
     name.append(badge, text);
     kind.className = 'ratio-kind';
     if (isRatio(market)) {
@@ -247,7 +247,7 @@ export function bindMarketPicker(
     badge.className = 'ticker-monogram';
     badge.style.setProperty('--ticker-hue', String((row.base.charCodeAt(0) * 29) % 360));
     badge.setAttribute('aria-hidden', 'true');
-    setCoinLogo(badge, row);
+    setMarketLogo(badge, row);
     const text = document.createElement('span');
     text.textContent = row.base;
     base.append(badge, text);
@@ -587,7 +587,11 @@ export function bindMarketPicker(
     forexList.replaceChildren(...forexMarkets.map((market) => {
       const button = document.createElement('button');
       button.type = 'button';
-      button.textContent = pairName(market);
+      const badge = document.createElement('span');
+      badge.className = 'ticker-monogram';
+      badge.setAttribute('aria-hidden', 'true');
+      setMarketLogo(badge, market);
+      button.append(badge, pairName(market));
       if (saved[`favorite:${market.symbol}`] === true) {
         const star = document.createElement('span');
         star.textContent = ' ★';
@@ -739,7 +743,7 @@ export function bindMarketPicker(
     for (const button of list.querySelectorAll<HTMLElement>('[data-symbol]')) {
       const market = resolve(button.dataset.symbol!);
       const badge = button.querySelector<HTMLElement>('.ticker-monogram');
-      if (market && badge) setCoinLogo(badge, market);
+      if (market && badge) setMarketLogo(badge, market);
     }
   });
   setInterval(() => {

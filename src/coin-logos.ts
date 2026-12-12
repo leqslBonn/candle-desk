@@ -1,6 +1,7 @@
 import { loadCoinLogoCatalog, validateCoinLogos } from './coin-logo-catalog';
 import snapshot from './coin-logo-snapshot.json';
 import type { Market } from './markets';
+import { commodityMark, flagMark, issuerMark, stockMark } from './market-marks';
 
 const key = 'candle-desk.coin-logos.v1';
 const refreshInterval = 60 * 60_000;
@@ -44,25 +45,44 @@ export function startCoinLogoRefresh() {
   void refresh();
 }
 
-export function setCoinLogo(badge: HTMLElement, target: Market, eager = false) {
+export function setMarketLogo(badge: HTMLElement, target: Market, eager = false) {
   const market = target.legs?.[0] ?? target;
-  const logo = market.source === 'ecb' ? undefined : logos[market.symbol];
-  const image = badge.querySelector('img');
-  if (image && image.getAttribute('src') === logo) return;
-  const fallback = market.source === 'ecb' ? '€' : market.source === 'cap' ? 'Σ' : market.base === 'BTC' ? '₿' : Array.from(market.base)[0] ?? '';
-  badge.classList.remove('has-coin-logo');
-  badge.textContent = fallback;
-  if (!logo) return;
+  const flags = market.source === 'ecb';
+  const stock = market.asset === 'stock';
+  const sources = (flags ? [flagMark(market.base), flagMark(market.quote)]
+    : [stock ? stockMark(market.base, market.region) : market.asset === 'commodity' ? commodityMark(market.base) : logos[market.symbol]])
+    .filter((source): source is string => Boolean(source));
+  const fallback = flags ? '€' : market.source === 'cap' ? 'Σ' : market.base === 'BTC' ? '₿' : Array.from(market.base)[0] ?? '';
+  setBadgeLogo(badge, sources, fallback, eager, stock, flags);
+}
 
-  const icon = document.createElement('img');
-  icon.alt = '';
-  icon.loading = eager ? 'eager' : 'lazy';
-  icon.decoding = 'async';
-  icon.referrerPolicy = 'no-referrer';
-  icon.addEventListener('load', () => {
-    if (icon.parentElement === badge) badge.classList.add('has-coin-logo');
-  }, { once: true });
-  icon.addEventListener('error', () => icon.remove(), { once: true });
-  badge.append(icon);
-  icon.src = logo;
+export function setIssuerLogo(badge: HTMLElement, domain: string, fallback: string, officialImage?: string) {
+  setBadgeLogo(badge, [officialImage ?? issuerMark(domain)], fallback, false, true, false);
+}
+
+function setBadgeLogo(badge: HTMLElement, sources: string[], fallback: string, eager: boolean, stock: boolean, flags: boolean) {
+  const current = badge.querySelectorAll('img');
+  if (sources.length && current.length === sources.length
+      && sources.every((source, index) => current[index].getAttribute('src') === source)) return;
+  badge.classList.remove('has-coin-logo', 'has-stock-logo', 'has-forex-flags');
+  badge.textContent = fallback;
+  if (!sources.length) return;
+
+  let loaded = 0;
+  const icons = sources.map(() => document.createElement('img'));
+  for (const [index, icon] of icons.entries()) {
+    icon.alt = '';
+    icon.loading = eager ? 'eager' : 'lazy';
+    icon.decoding = 'async';
+    icon.referrerPolicy = 'no-referrer';
+    icon.addEventListener('load', () => {
+      if (icon.parentElement !== badge || ++loaded !== sources.length) return;
+      badge.classList.add('has-coin-logo');
+      if (stock) badge.classList.add('has-stock-logo');
+      if (flags && sources.length === 2) badge.classList.add('has-forex-flags');
+    }, { once: true });
+    icon.addEventListener('error', () => icons.forEach((image) => image.remove()), { once: true });
+    badge.append(icon);
+    icon.src = sources[index];
+  }
 }

@@ -98,12 +98,21 @@ button { font: inherit; cursor: pointer; }
 .workspace.watchlist-collapsed { grid-template-columns: minmax(0, 1fr); }
 .topbar { background: var(--page); }
 .topbar-actions { display: flex; align-items: center; gap: 12px; }
+.chart-share { position: relative; flex: none; }
+.chart-share-status { position: absolute; top: calc(100% + 6px); right: 0; z-index: 5; padding: 5px 8px; border: 1px solid var(--rule); border-radius: 6px; background: var(--panel); color: var(--text); font-size: .8125rem; white-space: nowrap; pointer-events: none; }
+.chart-share-status:empty { padding: 0; border: 0; }
+.donate-open { display: inline-flex; align-items: center; gap: 5px; flex: none; min-height: 38px; padding: 0 9px; border: 1px solid var(--gold-border); border-radius: 8px; background: #f4c36a; color: #231704; font-size: .875rem; font-weight: 750; }
+.donate-open:hover { background: #ffda8e; }
+.donate-open svg { width: 16px; height: 16px; fill: currentColor; }
+.donate-details { display: grid; justify-items: center; gap: 12px; padding: 16px; text-align: center; }
+.donate-details p { margin: 0; }
+.donate-details img { display: block; width: min(100%, 310px); height: auto; padding: 14px; border-radius: 8px; background: #fff; image-rendering: crisp-edges; }
 .account-open { display: inline-grid; place-items: center; flex: none; width: 34px; min-height: 38px; padding: 0; border: 1px solid var(--rule); border-radius: 8px; background: var(--control); color: var(--text); }
 .account-open:hover { border-color: var(--border-strong); background: var(--hover); }
 .account-open svg { width: 19px; height: 19px; stroke: currentColor; fill: none; stroke-width: 1.5; stroke-linecap: round; }
-.app-install-link { display: inline-flex; align-items: center; gap: 5px; min-height: 38px; padding: 0 7px; border: 1px solid var(--rule); border-radius: 8px; color: var(--text); background: var(--control); font-size: .875rem; }
-.app-install-link:hover { border-color: var(--border-strong); background: var(--hover); }
-.app-install-link svg { flex: none; width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.app-install-link, .copy-chart-link { display: inline-flex; align-items: center; gap: 5px; min-height: 38px; padding: 0 7px; border: 1px solid var(--rule); border-radius: 8px; color: var(--text); background: var(--control); font-size: .875rem; white-space: nowrap; }
+.app-install-link:hover, .copy-chart-link:hover { border-color: var(--border-strong); background: var(--hover); }
+.app-install-link svg, .copy-chart-link svg { flex: none; width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
 .theme-toggle { flex: none; display: grid; place-items: center; width: 42px; height: 42px; padding: 0; border: 1px solid var(--rule); border-radius: 8px; background: var(--control); color: var(--text); }
 .theme-toggle:hover { border-color: var(--border-strong); background: var(--hover); }
 .theme-toggle svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
@@ -372,6 +381,8 @@ h2 { font-size: 1rem; font-weight: 650; margin: 0; }
 #pine-feedback { color: var(--legend-gold); font-size: .875rem; }
 #pine-feedback:empty { display: none; }
 .forex-pairs { display: grid; padding: 0 15px 14px; gap: 7px; grid-template-columns: 1fr 1fr; }
+.forex-pairs button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+.forex-pairs .ticker-monogram { --ticker-hue: 219; flex-basis: 24px; height: 24px; }
 .forex-pairs button[aria-current="true"] { color: var(--gold); border-color: var(--gold-border); }
 .chart-workspace { min-width: 0; }
 .chart-content { min-width: 0; }
@@ -497,8 +508,18 @@ body[data-market-source="ecb"] .legend #close { color: var(--gold); }
 }
 .has-coin-logo { color: transparent; background: transparent; border-color: transparent; }
 .has-coin-logo img { visibility: visible; }
-.market-source-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: auto; padding: 7px 12px; border-top: 1px solid var(--rule); }
+.has-stock-logo img { background: #fff; padding: 2px; }
+.has-forex-flags img { inset: auto; width: 67%; height: 67%; object-fit: cover; border: 1px solid var(--rule); }
+.has-forex-flags img:first-child { left: 0; top: 0; }
+.has-forex-flags img:last-child { right: 0; bottom: 0; }
+.market-source-switch { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: auto; padding: 7px 12px; border-top: 1px solid var(--rule); }
 .market-source-switch button { width: 100%; border: 1px solid var(--rule); background: var(--control); color: var(--text); border-radius: 6px; min-height: 33px; font-size: .875rem; }
+.thai-stock-list { max-height: min(50dvh, 430px); overflow-y: auto; padding-inline: 15px; margin-bottom: 12px; }
+.thai-stock-row { display: flex; align-items: center; gap: 9px; min-height: 42px; border-bottom: 1px solid var(--rule); }
+.thai-stock-row:hover { background: var(--hover); text-decoration: none; }
+.thai-stock-row .ticker-monogram { --ticker-hue: 217; flex-basis: 24px; height: 24px; }
+.thai-stock-row strong { display: inline-block; min-width: 64px; margin-right: 7px; }
+.thai-stock-row > :last-child { margin-left: auto; color: var(--muted); }
 .study-preset-panel { border-top: 1px solid var(--rule); }
 .study-preset-panel h3 { margin: 0; font-size: 1rem; }
 .study-preset-panel button:disabled { opacity: .48; cursor: default; }
@@ -590,14 +611,18 @@ body[data-market-source="ecb"] .legend #close { color: var(--gold); }
   .frame { width: calc(100% - 24px); }
   .topbar-inner { gap: 6px; }
   .topbar-actions, .wordmark { gap: 6px; }
-  .app-install-link span { display: none; }
+  .app-install-link span, .copy-chart-link span { display: none; }
+  .topbar .source { gap: 0; }
+  .topbar #source-name { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; white-space: nowrap; }
+  .donate-open { padding-inline: 7px; }
   .connection { width: 100%; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; }
   .legend .legend-time { width: 100%; }
 }
+@media (max-width: 375px) {
+  .donate-open svg { display: none; }
+}
 @media (max-width: 340px) {
   .account-open { width: 29px; }
-  .topbar .source { gap: 0; }
-  .topbar #source-name { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; white-space: nowrap; }
 }
 
 .workspace-app .frame { width: calc(100% - 24px); }
@@ -605,7 +630,7 @@ body[data-market-source="ecb"] .legend #close { color: var(--gold); }
 .workspace-app .brand-icon { width: 25px; height: 25px; }
 .workspace-app .wordmark { gap: 7px; font-size: 1rem; }
 .workspace-app .topbar-actions { gap: 6px; }
-.workspace-app .topbar-actions :is(.account-open, .theme-toggle, .app-install-link, .watchlist-toggle) {
+.workspace-app .topbar-actions :is(.account-open, .theme-toggle, .app-install-link, .watchlist-toggle, .copy-chart-link, .donate-open) {
   min-height: 28px;
   height: 29px;
   font-size: .8125rem;

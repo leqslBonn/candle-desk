@@ -8,7 +8,7 @@ import {
 } from 'lightweight-charts';
 import { BinanceFeed, intervals, type Candle, type FeedStatus, type FeedView, type Interval } from './binance';
 import { bindMarketPicker, direction, formatPrice, percent } from './market-picker';
-import { coinLogoEvents, setCoinLogo, startCoinLogoRefresh } from './coin-logos';
+import { coinLogoEvents, setMarketLogo, startCoinLogoRefresh } from './coin-logos';
 import { bitcoin, hasBinanceBars, isFutures, type Market } from './markets';
 import { assetLabel, futuresTradeUrl } from './futures-markets';
 import { DeskState } from './state-store';
@@ -41,6 +41,7 @@ import { bindSecondChart } from './second-chart';
 import { bindLayouts } from './layouts';
 import { bindAccount } from './account';
 import { enablePricePan } from './price-pan';
+import { bindThaiStocks } from './thai-stocks';
 import './style.css';
 
 function element<T extends HTMLElement = HTMLElement>(id: string) {
@@ -150,10 +151,33 @@ const initialInterval = initialParams.get('interval');
 let desiredSymbol = initialParams.get('symbol')?.trim().toUpperCase();
 let currentMarket = bitcoin;
 let currentInterval: Interval = isInterval(initialInterval) ? initialInterval : '1h';
+const chartShareStatus = element('chart-share-status');
+let chartShareTimer: ReturnType<typeof setTimeout> | undefined;
+element('copy-chart-link').addEventListener('click', async () => {
+  clearTimeout(chartShareTimer);
+  chartShareStatus.textContent = '';
+  const origin = import.meta.env.MODE === 'vercel' && location.hostname.endsWith('.vercel.app')
+    ? 'https://candle-wolf.vercel.app' : location.origin;
+  const link = chartLink(new URL('/', origin)).href;
+  try {
+    await navigator.clipboard.writeText(link);
+    chartShareStatus.textContent = 'คัดลอกแล้ว';
+    chartShareTimer = setTimeout(() => { chartShareStatus.textContent = ''; }, 2500);
+  } catch {
+    const dialog = element<HTMLDialogElement>('chart-share-dialog');
+    const input = element<HTMLInputElement>('chart-share-url');
+    input.value = link;
+    if (!dialog.open) dialog.showModal();
+    input.focus();
+    input.select();
+  }
+});
 let lastCryptoInterval: Interval = forexMarket(desiredSymbol) ? '1h' : currentInterval;
 let lastForexInterval: Interval = initialInterval === '1y' && forexMarket(desiredSymbol) ? '1y' : '1d';
 const desk = new DeskState();
 bindAccount(desk);
+bindThaiStocks();
+element('donate-open').addEventListener('click', () => element<HTMLDialogElement>('donate-dialog').showModal());
 const drawings = bindDrawingTools(chart, priceSeries, chartElement, desk);
 enablePricePan(chart, drawings.canPanPrice);
 const indicators = bindIndicators(chart, (value) => formatPrice(value, currentMarket.digits));
@@ -441,11 +465,14 @@ bindLayouts(desk, {
   },
 });
 
-function updateChartLink() {
-  const url = new URL(location.href);
+function chartLink(url: URL) {
   url.searchParams.set('symbol', currentMarket.symbol);
   url.searchParams.set('interval', currentInterval);
-  window.history.replaceState(null, '', url);
+  return url;
+}
+
+function updateChartLink() {
+  window.history.replaceState(null, '', chartLink(new URL(location.href)));
 }
 
 function intervalsFor(market: Market) {
@@ -487,7 +514,7 @@ function selectMarket(market: Market, interval: Interval) {
   element('market-name').textContent = ratio ? `อัตราส่วน ${market.name}` : cap ? `${market.name} · CoinGecko`
     : futures ? `${market.name === market.base ? '' : `${market.name} · `}${assetLabel(market)} · Perp`
     : market.name === market.base ? 'Binance Spot' : market.name;
-  setCoinLogo(element('coin'), market, true);
+  setMarketLogo(element('coin'), market, true);
   element<HTMLAnchorElement>('source').href = forex ? ecbReferenceUrl : `https://www.binance.com/en/trade/${encodeURIComponent(market.base)}_USDT`;
   if (cap) element<HTMLAnchorElement>('source').href = marketCapChartsUrl;
   const lead = ratio ? market.legs[0] : market;
@@ -635,7 +662,7 @@ chartView.restore();
 advanced.restore();
 bindStudyPresets(desk, studySetup);
 selectMarket(initialFixed ?? bitcoin, initialForex ? lastForexInterval : currentInterval);
-coinLogoEvents.addEventListener('change', () => setCoinLogo(element('coin'), currentMarket, true));
+coinLogoEvents.addEventListener('change', () => setMarketLogo(element('coin'), currentMarket, true));
 startCoinLogoRefresh();
 void picker.refresh();
 void desk.sync();

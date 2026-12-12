@@ -19,6 +19,13 @@
           <span>Candle <span class="wordmark-accent">Wolf</span></span>
         </div>
         <div class="topbar-actions">
+          <div class="chart-share">
+            <button class="copy-chart-link" type="button" id="copy-chart-link" aria-label="คัดลอกลิงก์กราฟ" title="คัดลอกลิงก์กราฟ">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a4 4 0 0 0 6 .4l3.5-3.5a4 4 0 0 0-5.7-5.7L12 6m0 12-1.8 1.8a4 4 0 0 1-5.7-5.7L8 10.6a4 4 0 0 1 6 .4"/></svg>
+              <span>คัดลอกลิงก์</span>
+            </button>
+            <span class="chart-share-status" id="chart-share-status" role="status"></span>
+          </div>
           <a class="source" id="source" href="https://www.binance.com/en/trade/BTC_USDT" target="_blank" rel="noopener">
             <span class="source-icon" aria-hidden="true">◇</span><span id="source-name">Binance Spot</span>
           </a>
@@ -35,6 +42,10 @@
           <button class="watchlist-toggle" id="watchlist-toggle" type="button" aria-expanded="true" aria-controls="markets">
             <svg viewBox="0 0 18 18" aria-hidden="true"><rect x="2.5" y="3" width="13" height="12" rx="2"/><path d="M10.5 3v12m2-8h1m-1 3h1"/></svg>
             รายการเหรียญ
+          </button>
+          <button class="donate-open" id="donate-open" type="button" aria-haspopup="dialog" aria-controls="donate-dialog">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 17 3.2 10.8a4.4 4.4 0 0 1 6.3-6.1l.5.6.5-.6a4.4 4.4 0 0 1 6.3 6.1Z"/></svg>
+            Donate
           </button>
         </div>
       </div>
@@ -281,12 +292,28 @@
           </div>
           <div class="market-source-switch">
             <button id="watchlist-edit" type="button" aria-haspopup="dialog">จัดรายการ</button>
-            <button id="markets-forex" type="button" aria-haspopup="dialog">ตลาด Forex</button>
+            <button id="markets-thai-stocks" type="button" aria-haspopup="dialog">หุ้นไทย</button>
+            <button id="markets-forex" type="button" aria-haspopup="dialog" aria-label="ตลาด Forex">Forex</button>
           </div>
         </aside>
       </div>
     </main>
     <dialog class="markets-dialog" id="markets-dialog" aria-labelledby="markets-title"></dialog>
+    <dialog class="desk-dialog donate-dialog" id="donate-dialog" aria-labelledby="donate-title">
+      <header><h2 id="donate-title">สนับสนุน Candle Wolf</h2><form method="dialog"><button type="submit" aria-label="ปิดหน้าสนับสนุน">ปิด</button></form></header>
+      <div class="donate-details">
+        <p>สแกนด้วยกระเป๋า Bitcoin Lightning แล้วเลือกจำนวนที่อยากสนับสนุน</p>
+        <img src="/donate-lightning.png" loading="lazy" width="297" height="291" alt="QR รับเงินสนับสนุนผ่าน Wallet of Satoshi">
+        <a class="account-action" href="/donate-lightning.png" download="candle-wolf-donate.png">บันทึกรูป QR</a>
+      </div>
+    </dialog>
+    <dialog class="desk-dialog" id="thai-stocks-dialog" aria-labelledby="thai-stocks-title">
+      <header><h2 id="thai-stocks-title">หุ้นไทย</h2><form method="dialog"><button type="submit" aria-label="ปิดหุ้นไทย">ปิด</button></form></header>
+      <div class="desk-form"><label>ค้นหาหุ้นไทย <input type="search" id="thai-stock-search" placeholder="เช่น PTT หรือ กสิกรไทย"></label></div>
+      <p class="desk-hint">เลือกหุ้นเพื่อเปิดกราฟ SET บน TradingView</p>
+      <div class="thai-stock-list" id="thai-stock-list"></div>
+      <p class="desk-hint" id="thai-stock-empty" hidden>ไม่พบหุ้นที่ตรงกับคำค้น</p>
+    </dialog>
     <dialog class="desk-dialog" id="forex-markets-dialog" aria-labelledby="forex-markets-title">
       <header><h2 id="forex-markets-title">ตลาด Forex</h2><form method="dialog"><button aria-label="ปิดตลาด Forex">ปิด</button></form></header>
       <p class="desk-hint">อัตราอ้างอิงรายวันและสิ้นปีจาก ECB</p>
@@ -382,6 +409,10 @@
         <div class="drawing-panel-actions"><button id="account-copy-link" type="button">คัดลอกลิงก์</button></div>
         <span class="desk-hint" id="account-copy-status" role="status"></span>
       </div>
+    </dialog>
+    <dialog class="desk-dialog" id="chart-share-dialog" aria-labelledby="chart-share-title">
+      <header><h2 id="chart-share-title">คัดลอกลิงก์กราฟ</h2><form method="dialog"><button type="submit">ปิด</button></form></header>
+      <div class="desk-form"><label>แตะค้างหรือกด Ctrl+C เพื่อคัดลอก <input id="chart-share-url" type="url" readonly></label></div>
     </dialog>
     <dialog class="desk-dialog history-dialog" id="history-dialog" aria-labelledby="history-title">
       <header><h2 id="history-title">ประวัติเส้นของฉัน</h2><form method="dialog"><button type="submit" aria-label="ปิดประวัติเส้น">ปิด</button></form></header>

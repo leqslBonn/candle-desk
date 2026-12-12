@@ -5,6 +5,7 @@
     { "idx": 0, "version": "6", "when": 1796392800000, "tag": "0000_desk_state", "breakpoints": true },
     { "idx": 1, "version": "6", "when": 1796479200000, "tag": "0001_alert_checkpoints", "breakpoints": true },
     { "idx": 2, "version": "6", "when": 1796479260000, "tag": "0002_drawing_history", "breakpoints": true },
-    { "idx": 3, "version": "6", "when": 1796741400000, "tag": "0003_market_cap", "breakpoints": true }
+    { "idx": 3, "version": "6", "when": 1796741400000, "tag": "0003_market_cap", "breakpoints": true },
+    { "idx": 4, "version": "6", "when": 1797080400000, "tag": "0004_secure_sync_market_cap", "breakpoints": true }
   ]
 }

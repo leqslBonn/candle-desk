@@ -44,6 +44,7 @@ export function bindDrawingTools(chart: IChartApi, series: ISeriesApi<'Candlesti
   let height = 0;
   let undo: Edit[] = [];
   let redo: Edit[] = [];
+  let workspaceOwner = state.owner;
   let requestUpdate = () => {};
 
   function xForTime(time: number) {
@@ -227,6 +228,13 @@ export function bindDrawingTools(chart: IChartApi, series: ISeriesApi<'Candlesti
   }
 
   function refresh() {
+    if (workspaceOwner !== state.owner) {
+      workspaceOwner = state.owner;
+      selected = drag = undefined;
+      undo = [];
+      redo = [];
+      switchMode('cursor');
+    }
     const items = state.items();
     drawings = [];
     styles = new Map();

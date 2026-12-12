@@ -1,33 +1,19 @@
 import type { FeedView, HistoryStatus } from './binance';
-import { capCandles, capMarket, marketCapSourceUrl, parseRows, type MarketCapSample } from './market-cap';
+import { capCandles, capMarket, parseRows, type MarketCapSample } from './market-cap';
 import { intervals, type Interval } from './timeframes';
 
 const refreshMs = 300_000;
-const sampleGapMs = 600_000;
+const staleAfterMs = 1_200_000;
 
-interface Page { samples: MarketCapSample[]; end: boolean; captured: boolean }
-
-async function readPage(response: Response): Promise<Page> {
-  if (!response.ok) throw new Error(`Market cap HTTP ${response.status}`);
-  const body = await response.json();
-  return { samples: parseRows(body?.samples), end: body?.end === true, captured: body?.captured === true };
-}
+interface Page { samples: MarketCapSample[]; end: boolean }
 
 async function loadPage(signal: AbortSignal, before?: number): Promise<Page> {
   const url = new URL('/api/market-cap', location.origin);
   if (before !== undefined) url.searchParams.set('before', String(before));
-  return readPage(await fetch(url, { signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]), cache: 'no-store' }));
-}
-
-/** When the Site cannot reach CoinGecko, this browser fetches `/global` and the Worker checks the body before storing it. */
-async function submitBrowserSample(signal: AbortSignal): Promise<Page> {
-  const timeout = AbortSignal.any([signal, AbortSignal.timeout(12_000)]);
-  const source = await fetch(marketCapSourceUrl, { signal: timeout, headers: { Accept: 'application/json' } });
-  if (!source.ok) throw new Error(`CoinGecko HTTP ${source.status}`);
-  const body = JSON.stringify(await source.json());
-  return readPage(await fetch(new URL('/api/market-cap', location.origin), {
-    method: 'POST', signal: timeout, headers: { 'Content-Type': 'application/json' }, body,
-  }));
+  const response = await fetch(url, { signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]), cache: 'no-store' });
+  if (!response.ok) throw new Error(`Market cap HTTP ${response.status}`);
+  const body = await response.json();
+  return { samples: parseRows(body?.samples), end: body?.end === true };
 }
 
 /** TOTAL, TOTAL2 and TOTAL3 bars built from the CoinGecko samples Candle Desk has stored. */
@@ -40,7 +26,6 @@ export class MarketCapFeed {
   private timer?: ReturnType<typeof setInterval>;
   private olderStatus: HistoryStatus = 'idle';
   private checkedAt = 0;
-  private submittedAt = 0;
 
   constructor(private readonly view: FeedView) {}
 
@@ -116,19 +101,15 @@ export class MarketCapFeed {
     this.request = request;
     this.checkedAt = Date.now();
     try {
-      let page = await loadPage(request.signal);
-      const newest = (page.samples.at(-1)?.time ?? 0) * 1_000;
-      if (!page.captured && Date.now() - newest > sampleGapMs && Date.now() - this.submittedAt > sampleGapMs) {
-        this.submittedAt = Date.now();
-        page = await submitBrowserSample(request.signal).catch(() => page);
-      }
+      const page = await loadPage(request.signal);
       if (request !== this.request) return;
       if (!page.samples.length) throw new Error('No market cap samples yet');
       const merged = new Map(this.samples.map((sample) => [sample.time, sample]));
       for (const sample of page.samples) merged.set(sample.time, sample);
       this.samples = [...merged.values()].sort((a, b) => a.time - b.time);
-      this.view.history(this.candles(), this.checkedAt);
-      this.view.status('polling');
+      const newest = this.samples.at(-1)!.time * 1_000;
+      this.view.history(this.candles(), newest);
+      this.view.status(Date.now() - newest <= staleAfterMs ? 'polling' : 'reconnecting');
     } catch {
       if (request === this.request) this.view.status(this.samples.length ? 'reconnecting' : 'error');
     } finally { if (request === this.request) this.request = undefined; }

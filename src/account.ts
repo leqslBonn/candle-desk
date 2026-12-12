@@ -16,6 +16,14 @@ const date = new Intl.DateTimeFormat(dateLocale, {
   timeZone: 'Asia/Bangkok', dateStyle: 'medium', timeStyle: 'short',
 });
 
+async function authCsrf() {
+  const response = await fetch('/api/auth/csrf', { cache: 'no-store', signal: AbortSignal.timeout(6_000) });
+  if (!response.ok) throw new Error('Auth request failed');
+  const { csrfToken } = await response.json();
+  if (typeof csrfToken !== 'string' || !csrfToken) throw new Error('Missing auth token');
+  return csrfToken;
+}
+
 export function bindAccount(desk: DeskState) {
   const account = document.querySelector<HTMLDialogElement>('#account-dialog')!;
   const name = document.getElementById('account-name')!;
@@ -33,6 +41,7 @@ export function bindAccount(desk: DeskState) {
   let profile: { owner: string; email: string | null } | undefined;
   let loader: AbortController | undefined;
   let openingGoogle = false;
+  let signingOut = false;
   const vercel = import.meta.env.MODE === 'vercel';
   if (vercel) {
     signIn.href = '/api/auth/signin';
@@ -47,10 +56,7 @@ export function bindAccount(desk: DeskState) {
       if (openingGoogle) return;
       openingGoogle = true;
       try {
-        const response = await fetch('/api/auth/csrf', { cache: 'no-store', signal: AbortSignal.timeout(6_000) });
-        if (!response.ok) throw new Error('Cannot start Google sign-in');
-        const { csrfToken } = await response.json();
-        if (typeof csrfToken !== 'string' || !csrfToken) throw new Error('Missing sign-in token');
+        const csrfToken = await authCsrf();
 
         const form = document.createElement('form');
         form.method = 'post';
@@ -75,13 +81,14 @@ export function bindAccount(desk: DeskState) {
 
   function showAccount() {
     if (!account.open) return;
-    const owner = vercel && profile ? profile.owner : desk.owner;
+    const owner = desk.loggedOut ? undefined : vercel && profile ? profile.owner : desk.owner;
     const signedIn = Boolean(owner);
     name.textContent = signedIn ? (profile?.owner === owner && profile?.email) || uiText('เข้าสู่ระบบแล้ว', "Signed in")
       : uiText('ยังไม่ได้เข้าสู่ระบบ', "Signed out");
     signIn.hidden = signedIn;
     signOut.hidden = !signedIn;
-    status.textContent = vercel && signedIn && desk.owner !== owner ? uiText('เข้าสู่ระบบแล้ว กำลังเชื่อมต่อข้อมูลที่บันทึก', "Signed in. Connecting to your saved data…")
+    status.textContent = signingOut ? uiText('กำลังออกจากระบบ…', 'Signing out…')
+      : vercel && signedIn && desk.owner !== owner ? uiText('เข้าสู่ระบบแล้ว กำลังเชื่อมต่อข้อมูลที่บันทึก', "Signed in. Connecting to your saved data…")
       : desk.status === 'pending' ? uiText('มีรายการรอซิงก์', "Some changes are waiting to sync.")
       : signedIn ? uiText('เส้น รายการเหรียญ Layout และอินดิเคเตอร์ซิงก์กับบัญชีนี้', 'Drawings, watchlists, layouts, and indicators sync to this account.')
         : uiText('เข้าสู่ระบบเพื่อใช้ข้อมูลเดิมข้ามเครื่อง', 'Sign in to use your saved data across devices.');
@@ -94,15 +101,42 @@ export function bindAccount(desk: DeskState) {
     showAccount();
     try {
       const response = await fetch('/api/account', { cache: 'no-store', signal: AbortSignal.timeout(6_000) });
-      profile = response.ok ? await response.json() : undefined;
+      const nextProfile = response.ok ? await response.json() : undefined;
+      if (desk.loggedOut) return;
+      profile = nextProfile;
       await desk.sync();
       showAccount();
     } catch { /* Keep the state shown by the current verified session. */ }
   });
 
-  signOut.addEventListener('click', () => {
-    profile = undefined;
-    desk.clearAccount();
+  signOut.addEventListener('click', async (event) => {
+    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    if (!vercel) {
+      profile = undefined;
+      desk.clearAccount();
+      return;
+    }
+    event.preventDefault();
+    if (signingOut || desk.loggedOut) return;
+    signingOut = true;
+    showAccount();
+    try {
+      if (desk.status === 'pending') await desk.sync();
+      if (desk.loggedOut) return;
+      const csrfToken = await authCsrf();
+      await fetch('/api/auth/signout', {
+        method: 'POST', cache: 'no-store', signal: AbortSignal.timeout(6_000),
+        headers: { 'X-Auth-Return-Redirect': '1' },
+        body: new URLSearchParams({ csrfToken, callbackUrl: location.href }),
+      });
+      const session = await fetch('/api/account', { cache: 'no-store', signal: AbortSignal.timeout(6_000) });
+      if (session.status !== 401) throw new Error('Sign-out could not be verified');
+      desk.signOut();
+    } catch {
+      if (!desk.loggedOut) status.textContent = uiText('ยังยืนยันการออกจากระบบไม่ได้ กดลองอีกครั้ง', 'Sign-out could not be verified. Try again.');
+    } finally {
+      signingOut = false;
+    }
   });
   document.getElementById('account-copy-link')!.addEventListener('click', async () => {
     try {
@@ -179,6 +213,7 @@ export function bindAccount(desk: DeskState) {
     list.replaceChildren();
   });
   desk.subscribe(() => {
+    if (desk.loggedOut) profile = undefined;
     showAccount();
     if (history.open && historyOwner !== desk.owner) { loader?.abort(); void load(null); }
   });

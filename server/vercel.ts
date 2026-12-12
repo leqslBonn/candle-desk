@@ -2,12 +2,14 @@ import { Auth, type AuthConfig } from '@auth/core';
 import { getToken } from '@auth/core/jwt';
 import Google from '@auth/core/providers/google';
 import { postgresDatabase } from './postgres';
+import { ensureSecuritySchema } from './security-schema';
 import type { Database } from '../worker/alert-monitor';
 import { handleDeskApi } from '../worker/api';
 
 const apiPaths = new Set(['/api/account', '/api/state', '/api/drawing-history', '/api/alerts/check', '/api/market-cap', '/api/ready']);
 const privateHeaders = { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' };
 let database: Database | undefined;
+let schemaReady: Promise<void> | undefined;
 
 function json(body: unknown, status = 200) {
   return Response.json(body, { status, headers: privateHeaders });
@@ -64,6 +66,16 @@ export default {
     const connection = process.env.DATABASE_URL;
     if (!connection) return json({ error: 'Cloud storage is not configured' }, 503);
     database ??= postgresDatabase(connection);
-    return await handleDeskApi(restored, { DB: database }) ?? json({ error: 'Not found' }, 404);
+    try {
+      await (schemaReady ??= ensureSecuritySchema(database).catch((error) => {
+        schemaReady = undefined;
+        throw error;
+      }));
+    } catch (error) {
+      console.error('Candle Wolf schema initialization failed', error instanceof Error ? error.name : 'UnknownError');
+      return json({ error: 'Cloud storage is temporarily unavailable' }, 503);
+    }
+    return await handleDeskApi(restored, { DB: database, coinGeckoKey: process.env.COINGECKO_DEMO_API_KEY })
+      ?? json({ error: 'Not found' }, 404);
   },
 };

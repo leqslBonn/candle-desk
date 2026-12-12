@@ -155,7 +155,8 @@ const initialParams = new URLSearchParams(location.search);
 const initialInterval = initialParams.get('interval');
 let desiredSymbol = initialParams.get('symbol')?.trim().toUpperCase();
 let currentMarket = bitcoin;
-let currentInterval: Interval = isInterval(initialInterval) ? initialInterval : '1h';
+const defaultInterval: Interval = '1d';
+let currentInterval: Interval = isInterval(initialInterval) ? initialInterval : defaultInterval;
 const chartShareStatus = element('chart-share-status');
 let chartShareTimer: ReturnType<typeof setTimeout> | undefined;
 element('copy-chart-link').addEventListener('click', async () => {
@@ -177,7 +178,7 @@ element('copy-chart-link').addEventListener('click', async () => {
     input.select();
   }
 });
-let lastCryptoInterval: Interval = forexMarket(desiredSymbol) ? '1h' : currentInterval;
+let lastCryptoInterval: Interval = forexMarket(desiredSymbol) ? defaultInterval : currentInterval;
 let lastForexInterval: Interval = initialInterval === '1y' && forexMarket(desiredSymbol) ? '1y' : '1d';
 const desk = new DeskState();
 bindAccount(desk);

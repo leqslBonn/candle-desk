@@ -1,8 +1,9 @@
 import { isDrawing, isDrawingStyle, isPriceAlert, validOperation, type Operation, type StateValue } from '../src/state-schema';
 import { checkPriceAlerts, priceAlertPlan, type Database } from './alert-monitor';
 import type { AlertMarketData } from '../src/alert-market-data';
-import { captureMarketCap, marketCapPage, pageSize, storeSubmittedSample } from './market-cap';
-interface Env { DB: Database }
+import { captureMarketCap, marketCapPage, pageSize } from './market-cap';
+import { chargeWindow } from './rate-window';
+interface Env { DB: Database; coinGeckoKey?: string }
 
 const insert = `
   INSERT INTO desk_operations (owner, op_id, item_key, payload, recorded_at)
@@ -34,6 +35,13 @@ async function state(request: Request, env: Env, url: URL) {
       return json({ error: 'Invalid request origin or content type' }, 403);
     }
     if (Number(request.headers.get('Content-Length')) > 65_536) return json({ error: 'Request too large' }, 413);
+  }
+  const writing = request.method === 'POST';
+  const wait = await chargeWindow(env.DB, `sync:${request.method}:${owner}`, writing ? 40 : 120, 60_000);
+  if (wait) return Response.json({ error: 'Sync rate limit reached' }, {
+    status: 429, headers: { ...noStore, 'Retry-After': String(wait) },
+  });
+  if (writing) {
     const raw = await request.text();
     if (raw.length > 65_536) return json({ error: 'Request too large' }, 413);
     let body: { owner?: unknown; operations?: unknown };
@@ -149,7 +157,7 @@ async function alertMcp(request: Request, env: Env) {
   const owner = request.headers.get('oai-authenticated-user-id');
   if (!owner) return result({ isError: true, content: [{ type: 'text', text: 'A signed-in Candle Desk identity is required.' }] });
   // The hourly alert task also keeps the market cap series sampled when nobody has the app open.
-  await captureMarketCap(env.DB).catch(() => undefined);
+  await captureMarketCap(env.DB, env.coinGeckoKey).catch(() => undefined);
   try {
     const scan = await runAlertRequest(env.DB, owner, message.params.arguments);
     return result({ structuredContent: scan, content: [{ type: 'text', text: JSON.stringify(scan) }] });
@@ -166,7 +174,8 @@ export async function handleDeskApi(request: Request, env: Env): Promise<Respons
         env.DB.prepare('SELECT seq FROM desk_operations LIMIT 0').all(),
         env.DB.prepare('SELECT next_minute FROM desk_alert_checkpoints LIMIT 0').all(),
         env.DB.prepare('SELECT recorded_at FROM desk_operations LIMIT 0').all(),
-        env.DB.prepare('SELECT observed_at FROM market_cap_samples LIMIT 0').all(),
+        env.DB.prepare('SELECT observed_at FROM market_cap_verified_samples LIMIT 0').all(),
+        env.DB.prepare('SELECT bucket_key FROM desk_rate_windows LIMIT 0').all(),
       ]);
       return json({ ready: true });
     } catch {
@@ -197,30 +206,13 @@ export async function handleDeskApi(request: Request, env: Env): Promise<Respons
     catch { return json({ error: 'Alert check temporarily unavailable' }, 503); }
   }
   if (url.pathname === '/api/market-cap') {
-    if (request.method !== 'GET' && request.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
+    if (request.method !== 'GET') return new Response(null, { status: 405, headers: { ...noStore, Allow: 'GET' } });
     if (!request.headers.get('oai-authenticated-user-id')) return json({ error: 'Sign-in required' }, 401);
-    if (request.method === 'POST') {
-      if (request.headers.get('Origin') !== url.origin
-          || !request.headers.get('Content-Type')?.startsWith('application/json')) {
-        return json({ error: 'Invalid request origin or content type' }, 403);
-      }
-      if (Number(request.headers.get('Content-Length')) > 32_768) return json({ error: 'Request too large' }, 413);
-      const raw = await request.text();
-      if (raw.length > 32_768) return json({ error: 'Request too large' }, 413);
-      let body: unknown;
-      try { body = JSON.parse(raw); } catch { return json({ error: 'Invalid JSON' }, 400); }
-      try {
-        const stored = await storeSubmittedSample(env.DB, body);
-        return json({ source: 'CoinGecko', stored, captured: stored === 'stored', limit: pageSize, ...await marketCapPage(env.DB) });
-      } catch {
-        return json({ error: 'Market cap temporarily unavailable' }, 503);
-      }
-    }
     const beforeParam = url.searchParams.get('before');
     const before = beforeParam === null ? undefined : Number(beforeParam);
     if (before !== undefined && (!Number.isSafeInteger(before) || before <= 0)) return json({ error: 'Invalid range' }, 400);
     try {
-      const captured = before === undefined ? await captureMarketCap(env.DB).catch(() => false) : false;
+      const captured = before === undefined ? await captureMarketCap(env.DB, env.coinGeckoKey).catch(() => false) : false;
       return json({ source: 'CoinGecko', captured, limit: pageSize, ...await marketCapPage(env.DB, before) });
     } catch {
       return json({ error: 'Market cap temporarily unavailable' }, 503);

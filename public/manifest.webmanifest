@@ -10,8 +10,8 @@
   "background_color": "#080808",
   "theme_color": "#080808",
   "icons": [
-    { "src": "/wolf-app-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "/wolf-app-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/wolf-taskbar-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/wolf-taskbar-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
     { "src": "/wolf-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }

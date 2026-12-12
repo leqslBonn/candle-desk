@@ -11,7 +11,7 @@ const cookie = 'oai-authenticated-user-id';
 
 async function createDesk() {
   const sql = new DatabaseSync(':memory:');
-  for (const migration of ['0000_desk_state', '0001_alert_checkpoints', '0002_drawing_history', '0003_market_cap']) {
+  for (const migration of ['0000_desk_state', '0001_alert_checkpoints', '0002_drawing_history', '0003_market_cap', '0004_secure_sync_market_cap']) {
     sql.exec(await readFile(new URL('../drizzle/' + migration + '.sql', import.meta.url), 'utf8'));
   }
   const DB = {

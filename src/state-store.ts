@@ -2,6 +2,7 @@ import { type Operation, type StateSnapshot, type StateValue, validOperation } f
 
 const cacheKey = 'candle-desk.snapshot.v1';
 const queuePrefix = 'candle-desk.operation.v1.';
+const signOutKey = 'candle-wolf.sign-out.v1';
 const batchSize = 50;
 const batchBytes = 60_000;
 type SyncState = 'local' | 'syncing' | 'synced' | 'pending';
@@ -15,18 +16,28 @@ export class DeskState {
   private readonly listeners = new Set<() => void>();
   private syncing = false;
   private sessionGeneration = 0;
+  private signedOut = false;
+  private readonly sessionEvents = typeof BroadcastChannel === 'function' ? new BroadcastChannel(signOutKey) : undefined;
   private retryTimer?: ReturnType<typeof setTimeout>;
+  private retryNotBefore = 0;
   private lastAt = 0;
   status: SyncState = 'local';
 
   constructor() {
     this.readCache();
+    this.sessionEvents?.addEventListener('message', () => this.finishSignOut());
     window.addEventListener('storage', (event) => {
+      if (event.key === signOutKey && event.newValue) {
+        this.finishSignOut();
+        return;
+      }
+      if (this.signedOut) return;
       if (event.key === null || event.key === cacheKey || event.key.startsWith(queuePrefix)) {
         if (event.key === cacheKey && event.newValue && this.account) {
           try {
             const incoming: StateSnapshot = JSON.parse(event.newValue);
             if (incoming.owner && incoming.owner !== this.account) {
+              this.sessionGeneration++;
               this.account = undefined;
               this.snapshot = undefined;
               this.notify();
@@ -64,6 +75,7 @@ export class DeskState {
   }
 
   get owner() { return this.account; }
+  get loggedOut() { return this.signedOut; }
 
   clearAccount() {
     this.sessionGeneration++;
@@ -72,8 +84,34 @@ export class DeskState {
     this.setStatus('local');
   }
 
+  signOut() {
+    this.sessionEvents?.postMessage('signed-out');
+    try { localStorage.setItem(signOutKey, crypto.randomUUID()); } catch { /* BroadcastChannel also notifies active tabs. */ }
+    this.finishSignOut();
+  }
+
+  private finishSignOut() {
+    if (this.signedOut) return;
+    this.signedOut = true;
+    clearTimeout(this.retryTimer);
+    this.queue.forEach((op, id) => { if (op.owner) this.queue.delete(id); });
+    try {
+      // Only discard cloud-account operations. Existing guest drawings and favorites belong to the local workspace.
+      for (let index = localStorage.length - 1; index >= 0; index--) {
+        const key = localStorage.key(index);
+        if (!key?.startsWith(queuePrefix)) continue;
+        try {
+          if (!JSON.parse(localStorage.getItem(key) ?? 'null')?.owner) continue;
+        } catch { /* Discard unreadable queue entries as well. */ }
+        localStorage.removeItem(key);
+      }
+    } catch { /* The in-memory state can still be cleared when storage is unavailable. */ }
+    this.clearAccount();
+    location.reload();
+  }
+
   write(key: string, value: StateValue | null) {
-    if (this.hostedAccount && !this.account) return;
+    if (this.signedOut || (this.hostedAccount && !this.account)) return;
     const at = Math.max(Date.now(), this.lastAt + 1);
     const op: Pending = { key, value, at, id: crypto.randomUUID(), owner: this.account };
     if (!validOperation(op)) return;
@@ -81,12 +119,16 @@ export class DeskState {
     this.queue.set(op.id, op);
     try { localStorage.setItem(queuePrefix + op.id, JSON.stringify(op)); } catch { /* Keep in memory. */ }
     this.setStatus('pending');
+    this.scheduleSync();
+  }
+
+  private scheduleSync() {
     clearTimeout(this.retryTimer);
-    this.retryTimer = setTimeout(() => void this.sync(), 300);
+    this.retryTimer = setTimeout(() => void this.sync(), Math.max(300, this.retryNotBefore - Date.now()));
   }
 
   async sync() {
-    if (this.syncing || !navigator.onLine) return;
+    if (this.signedOut || this.syncing || !navigator.onLine || Date.now() < this.retryNotBefore) return;
     this.syncing = true;
     try {
       let fetched = false;
@@ -110,7 +152,7 @@ export class DeskState {
         try { localStorage.removeItem(queuePrefix + op.id); } catch { /* The server deduplicates retries. */ }
       }
       this.setStatus(this.pending().length ? 'pending' : 'synced');
-      if (this.status === 'pending') this.retryTimer = setTimeout(() => void this.sync(), 300);
+      if (this.status === 'pending') this.scheduleSync();
     } catch {
       this.setStatus('pending');
     } finally {
@@ -138,7 +180,19 @@ export class DeskState {
     if (generation !== this.sessionGeneration) return;
     if (response.status === 409) {
       this.clearAccount();
-      this.retryTimer = setTimeout(() => void this.sync(), 300);
+      this.scheduleSync();
+      return;
+    }
+    if (response.status === 429) {
+      const wait = Number(response.headers.get('Retry-After'));
+      const seconds = Number.isFinite(wait) && wait > 0 ? Math.min(wait, 60) : 10;
+      this.retryNotBefore = Date.now() + seconds * 1_000;
+      this.setStatus('pending');
+      this.scheduleSync();
+      return;
+    }
+    if (response.status === 401 && this.account && !this.hostedAccount) {
+      this.signOut();
       return;
     }
     if (response.status === 404 || response.status === 401

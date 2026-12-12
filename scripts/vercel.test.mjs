@@ -6,8 +6,9 @@ import { encode } from '@auth/core/jwt';
 import { PGlite } from '@electric-sql/pglite';
 
 register('./ts-resolve-hook.mjs', import.meta.url);
-const [{ default: vercel }, { postgresQuery }, { handleDeskApi }] = await Promise.all([
+const [{ default: vercel }, { postgresQuery }, { handleDeskApi }, { ensureSecuritySchema }, { chargeWindow }] = await Promise.all([
   import('../server/vercel.ts'), import('../server/postgres.ts'), import('../worker/api.ts'),
+  import('../server/security-schema.ts'), import('../worker/rate-window.ts'),
 ]);
 const origin = 'https://candle.example';
 
@@ -39,6 +40,16 @@ test('Vercel derives the account from the signed Google session rather than requ
     headers: { ...claimedIdentity, cookie: `${salt}=${secondCookie}` },
   }));
   assert.deepEqual(await secondAccount.json(), { owner: 'google:456', email: 'other@example.test' });
+  const csrf = await vercel.fetch(new Request(`${origin}/api/auth/csrf`));
+  const cookies = csrf.headers.getSetCookie().map((value) => value.split(';', 1)[0]);
+  const { csrfToken } = await csrf.json();
+  const signOut = await vercel.fetch(new Request(`${origin}/api/auth/signout`, {
+    method: 'POST',
+    headers: { cookie: [...cookies, `${salt}=${cookie}`].join('; '), 'X-Auth-Return-Redirect': '1' },
+    body: new URLSearchParams({ csrfToken, callbackUrl: origin }),
+  }));
+  assert.equal(signOut.status, 200);
+  assert.ok(signOut.headers.getSetCookie().some((value) => value.startsWith(`${salt}=;`) && value.includes('Max-Age=0')));
 });
 
 test('the shared Desk queries run on Postgres with isolated accounts, history, and alert checkpoints', async (t) => {
@@ -62,6 +73,8 @@ test('the shared Desk queries run on Postgres with isolated accounts, history, a
       for (const item of statements) await item.run(connection);
     }),
   };
+  await ensureSecuritySchema(DB);
+  await ensureSecuritySchema(DB);
   const request = (path, owner, body) => handleDeskApi(new Request(origin + path, {
     headers: { Origin: origin, 'Content-Type': 'application/json', 'oai-authenticated-user-id': owner },
     method: body ? 'POST' : 'GET', body: body && JSON.stringify(body),
@@ -106,4 +119,19 @@ test('the shared Desk queries run on Postgres with isolated accounts, history, a
   assert.equal(plan.status, 200, errors.join('\n'));
   assert.deepEqual((await plan.json()).markets, []);
   assert.equal((await request('/api/market-cap?before=1', 'google:1')).status, 200);
+
+  const minute = 60_000;
+  const now = Math.floor(Date.now() / minute) * minute + 18_000;
+  t.mock.method(Date, 'now', () => now);
+  await db.query('UPDATE desk_rate_windows SET window_start = $1, used = 119 WHERE bucket_key = $2', [
+    now - 18_000, 'sync:GET:google:1',
+  ]);
+  const reads = await Promise.all([request('/api/state', 'google:1'), request('/api/state', 'google:1')]);
+  assert.deepEqual(reads.map(({ status }) => status).sort(), [200, 429]);
+  assert.equal(reads.find(({ status }) => status === 429).headers.get('Retry-After'), '42');
+  assert.equal((await request('/api/state', 'google:2')).status, 200);
+  assert.equal((await request('/api/state', 'google:1', { owner: 'google:1', operations: [] })).status, 200);
+  await db.query('UPDATE desk_rate_windows SET used = 40 WHERE bucket_key = $1', ['sync:POST:google:1']);
+  assert.equal((await request('/api/state', 'google:1', { owner: 'google:1', operations: [] })).status, 429);
+  assert.equal(await chargeWindow(DB, 'sync:GET:google:1', 120, minute, now + minute), 0);
 });

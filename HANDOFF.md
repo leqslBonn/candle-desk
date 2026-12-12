@@ -1,25 +1,25 @@
 # Candle Wolf (Candle Desk)
 
-Last agent · Codex · 2026-12-12 Bangkok · app commit `e280681`.
-Live · [Candle Wolf on Vercel](https://candle-wolf.vercel.app/) production `dpl_EBR69Qy4wrwKV96cPGAXX492eEti`. Previous Vercel release `dpl_F2tRkT4RnjX4G9qGkeohoRyhdupJ`, app commit `4c4fd98`. The [ChatGPT Site](https://candle-desk-bonn.leqslbonn.chatgpt.site) remains v22, release `e910cd60a7ce31e30f701740da7b6546935a3ed9`.
+Last agent · Codex · 2026-12-12 Bangkok · app commit `102a6a1`.
+Live · [Candle Wolf on Vercel](https://candle-wolf.vercel.app/) production `dpl_7ch1jy9279hVRk3N2GQpofMQaob5`. Previous production `dpl_EBR69Qy4wrwKV96cPGAXX492eEti`, commit `e280681`. The [ChatGPT Site](https://candle-desk-bonn.leqslbonn.chatgpt.site) is on v22, release `e910cd60a7ce31e30f701740da7b6546935a3ed9`.
 
 ## Done
 
-- The Windows favicon and installed app use a larger wolf mark. `public/wolf-app.ico` has native frames from 16 to 256 pixels, including 20/24/40 for display scaling. The manifest uses new 192/512 px PNGs for standard icons and the original padded 512 px image for maskable launchers. The Windows Desktop shortcut points to the new ICO. Existing Chrome app installs may show **Review app update** before applying an icon change.
-- Live sync automatically saves active study choices to the account, including EMA/RSI/Volume, CDC settings and markers, BTC on-chain studies, Volume Profile settings, and the last run Pine script. Applying a named preset or layout also updates the active settings. Existing presets and layouts are preserved.
-- Active settings use `studies:active` in the existing Desk state API and Postgres operation table. No schema migration. The guest workspace is stored separately, including settings read from the old device storage. Account switches restore the new account's values or account defaults. Cloud values are never written into the guest preference keys.
-- The `EN` / `ไทย` control is in the chart, installation, and roadmap headers. It remembers the choice per browser and reloads the current page. The app retains the symbol, timeframe, and saved settings. The narrow chart header keeps all controls visible at 320 px.
-- Source entry points are `src/active-studies.ts`, `src/state-store.ts`, `src/state-schema.ts`, `src/main.ts`, `src/language.ts`, `src/language-picker.ts`, `src/static-english.ts`, and `roadmap.html`. The UI writers provide Thai and English for dynamic tooltips, statuses, dialogs, and chart labels.
+- TOTAL, TOTAL2, and TOTAL3 now use server-fetched CoinGecko observations only. The browser no longer submits market data. Opening the chart triggers refresh, with a shared two-minute attempt gate and ten-minute sampling cadence. The old mixed-provenance table `market_cap_samples` is archived in place. Charts start the verified history in `market_cap_verified_samples`.
+- Auth.js sign-out now posts with CSRF protection and verifies the session closed. Tabs on the same app origin/profile receive the sign-out event, clear cached private state and authenticated pending operations, and reload. Guest data remains local. Late responses cannot restore an ended session. Cloud state remains available after signing back in.
+- Sync allows 120 reads and 40 writes per account per minute with atomic Postgres counters. The browser honors `429 Retry-After`. Vercel creates the two additive tables in a transaction under an advisory lock. The D1 definition is `drizzle/0004_secure_sync_market_cap.sql` for a future Sites release.
+- New charts start at 1D. Shared URLs and saved layouts retain their specified interval. The transparent oversized taskbar wolf uses pixel-size ICO frames from 16 to 256 and separate any-purpose PWA PNGs. The existing local Desktop shortcut now points to `public/wolf-taskbar.ico`. A Windows/Chrome window already open can retain the previous icon until it is reopened or accepts the manifest icon update.
+- Active indicators including CDC, EMA, RSI, BTC on-chain studies, Volume Profile, and the last Pine script automatically sync under `studies:active`. The chart, install, and roadmap pages still switch between Thai and English.
 
 ## Verification
 
-- Icon checks measured the gold mark width at 16 px as 10 pixels (previously 8) and at 32 px as 22 (previously 16). TypeScript and both builds passed. The public favicon, manifest, and both PNGs were verified, and all three live icon files match the workspace bytes. Wallet of Satoshi Donate QR was decoded offline as LNURL. No email or explicit personal fields were present in the decoded link.
-- TypeScript, the Sites build, the Vercel build, and all 30 tests passed. The Postgres test writes different settings to two account IDs, rejects a wrong-owner write, and verifies favorites stay private. Auth.js accepts two independently signed test sessions.
-- Chrome using independent browser contexts and test accounts verified desktop-to-mobile CDC/EMA, same-device A→B→A switching, separate favorites, and English/Thai chart, install, and roadmap. In the 390×844 touch emulation, one-finger vertical pan moved the price scale with the page and time window fixed, and a horizontal drag moved time. The header fit at 320 px in both languages.
-- The public URL serves `chart-C2K-qS62.js`, matching the local Vercel build. Home, Install, Roadmap, database readiness, and Auth.js Google provider returned 200. State API returned 401 to guests. Physical Android/iPhone and two real production Google logins remain unverified.
+- TypeScript, both builds, and all 30 tests passed. Postgres checks covered separate account quotas, atomic exhaustion, `Retry-After`, independent read/write budgets, and window reset. Market tests verify server ingestion, removal of client writes, and retained legacy rows.
+- Chrome with real Auth.js and a test session verified two tabs, sign-out, an in-flight stale response, clearing private snapshot and queued edits, keeping guest data, a 429 retry, daily default, and an explicit 1H URL. The icon has a 27×27 solid mark at 32 px and a transparent background.
+- Public Vercel home serves the locally tested `chart-Dsgqniop.js` and the new ICO matches byte-for-byte. Neon readiness returned 200 and guest state returned 401. In the existing signed-in Chrome session, live daily TOTAL showed a current numeric value, CoinGecko as the source, and Synced.
+- The running desktop app was minimized when checked, so its new taskbar rendering is only verified at the file and shortcut level.
 
 ## Next
 
-- Thai stocks are paused per the owner. The 24 existing TradingView links remain. On 12 Dec, Settrade received an inquiry about free public display of daily OHLCV, including cache/history terms. Resume only when requested and after verifying free public-display permission. No paid plan was requested.
-- Google OAuth remains External/Testing in Cloud project `custom-library-517213-f8`. Auth.js uses Production credentials and Neon Free in `iad1`. Thai/English and automatic preferences are published to Vercel only.
-- Old personal data remains in Sites D1. A verified account-by-account transfer is still pending. TOTAL3 ratio legs, scheduled CoinGecko sampling, and Vercel alert delivery also remain open.
+- Thai stocks remain paused per the owner. The Settrade inquiry concerns free public display of daily OHLCV for 24 stocks. No paid plan requested.
+- Google OAuth remains External/Testing in Cloud project `custom-library-517213-f8`. Auth.js uses production credentials and Neon Free in `iad1`. `COINGECKO_DEMO_API_KEY` is an optional server-only setting. Unattended Vercel sampling remains separate from on-demand fetching.
+- Still open are a physical Android/iPhone pass, two real Google accounts on production, optional account-by-account migration from the original Site, TOTAL ratio legs, Vercel alerts, and CSP from the previous audit.

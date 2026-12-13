@@ -9,13 +9,13 @@ import { advancedStudyKeys, validCdcSettings, type AdvancedStudyKey, type StudyS
 import { openStudySettings, readoutActions, removeStudies } from './readout-actions';
 
 type Study = AdvancedStudyKey;
-type Field = 'sma20' | 'sma50' | 'sma200' | 'upper' | 'lower' | 'vwap' | 'macd' | 'signal' | 'cdcFast' | 'cdcSlow';
+type Field = 'sma20' | 'sma50' | 'sma200' | 'upper' | 'lower' | 'vwap' | 'vwapUpper' | 'vwapLower' | 'macd' | 'signal' | 'cdcFast' | 'cdcSlow';
 type Line = { field: Field; color: string; series: ISeriesApi<'Line'> };
 const groups: Record<Study, [Field, string][]> = {
   sma: [['sma20', chartColors.blue], ['sma50', chartColors.gold], ['sma200', chartColors.violet]],
   // TradingView's Bollinger Bands defaults: blue upper, orange basis, teal lower, pale blue fill.
   bands: [['upper', '#2962ff'], ['sma20', '#ff6d00'], ['lower', '#089981']],
-  vwap: [['vwap', chartColors.teal]],
+  vwap: [['vwapUpper', '#4caf50'], ['vwap', chartColors.teal], ['vwapLower', '#4caf50']],
   macd: [['macd', chartColors.blue], ['signal', chartColors.gold]],
   // CDC ActionZone V3 draws the fast EMA in red and the slow EMA in blue.
   cdc: [['cdcFast', '#ff5252'], ['cdcSlow', '#2962ff']],
@@ -114,7 +114,7 @@ export function bindAdvancedStudies(chart: IChartApi, redrawPrice: () => void,
         line('bands', [`BB ${row.sma20 === undefined ? '' : format(row.sma20) + ' · '}${format(row.lower)} – ${format(row.upper)}`, 'ema-fast']);
       }
       if (enabled.has('vwap')) line('vwap', [referenceOnly ? uiText('VWAP ต้องใช้ข้อมูล Volume', "VWAP requires volume data.") : !intraday ? uiText('VWAP ใช้ช่วงเวลาต่ำกว่า 1 วัน', "VWAP is available on intraday timeframes.")
-        : row.vwap === undefined ? uiText('VWAP รอแท่งตั้งแต่ 00:00 UTC', "VWAP is waiting for candles from 00:00 UTC.") : `VWAP ${format(row.vwap)}`]);
+        : row.vwap === undefined ? uiText('VWAP รอแท่งตั้งแต่ 00:00 UTC', "VWAP is waiting for candles from 00:00 UTC.") : `VWAP ${format(row.vwap)}${row.vwapLower === undefined || row.vwapUpper === undefined ? '' : ` · ${format(row.vwapLower)} – ${format(row.vwapUpper)}`}`]);
       if (enabled.has('macd')) line('macd', [row.macd === undefined ? uiText('MACD รอครบ 26 แท่ง', "MACD is waiting for 26 candles.")
         : `MACD ${format(row.macd)} · Signal ${row.signal === undefined ? '–' : format(row.signal)}`, 'ema-fast']);
       if (enabled.has('cdc')) {
@@ -164,7 +164,7 @@ export function bindAdvancedStudies(chart: IChartApi, redrawPrice: () => void,
   function assign(line: Line) {
     line.series.setData(rows.flatMap((row) => {
       const value = row[line.field];
-      return value === undefined || (line.field === 'vwap' && !intraday)
+      return value === undefined || (line.field.startsWith('vwap') && !intraday)
         ? [] : [{ time: row.time, value }];
     }));
   }
@@ -206,6 +206,12 @@ export function bindAdvancedStudies(chart: IChartApi, redrawPrice: () => void,
         const bandFill = new BandFill('rgba(33, 150, 243, 0.08)', { points: () => rows.flatMap(({ time, upper, lower }) =>
           upper === undefined || lower === undefined ? [] : [{ time, upper, lower }]) });
         lines[0].series.attachPrimitive(bandFill);
+      }
+      if (study === 'vwap') {
+        // Each UTC day is filled on its own, because VWAP restarts at 00:00 UTC.
+        lines[0].series.attachPrimitive(new BandFill('rgba(76, 175, 80, 0.08)', { points: () => !intraday || referenceOnly ? []
+          : rows.flatMap(({ time, day, vwapUpper, vwapLower }) =>
+            vwapUpper === undefined || vwapLower === undefined ? [] : [{ time, upper: vwapUpper, lower: vwapLower, group: day }]) }));
       }
       lines.forEach(assign);
       if (study === 'macd') balanceStudyPanes(chart, pane);
@@ -289,7 +295,7 @@ export function bindAdvancedStudies(chart: IChartApi, redrawPrice: () => void,
       byTime.set(row.time, row);
       for (const lines of enabled.values()) for (const { field, series } of lines) {
         const value = row[field];
-        if (value !== undefined && (field !== 'vwap' || intraday)) series.update({ time: row.time, value });
+        if (value !== undefined && (!field.startsWith('vwap') || intraday)) series.update({ time: row.time, value });
       }
       const bar = hist(row, rows[index - 1]);
       if (bar) histogram?.update(bar);

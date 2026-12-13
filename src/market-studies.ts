@@ -21,12 +21,16 @@ export interface StudyRow {
   dayReady: boolean;
   dayVolume: number;
   dayValue: number;
+  daySquares: number;
   sma20?: number;
   sma50?: number;
   sma200?: number;
   upper?: number;
   lower?: number;
   vwap?: number;
+  // TradingView VWAP band #1: one volume-weighted standard deviation either side.
+  vwapUpper?: number;
+  vwapLower?: number;
   baseSum: number;
   macdSum: number;
   ema12?: number;
@@ -80,7 +84,11 @@ export function studyRow(candle: Candle, rows: StudyRow[], index: number, settin
   const day = Math.floor(time / 86_400);
   const dayReady = previous?.day === day ? previous.dayReady : time % 86_400 === 0;
   const dayVolume = (previous?.day === day ? previous.dayVolume : 0) + volume;
-  const dayValue = (previous?.day === day ? previous.dayValue : 0) + (high + low + close) / 3 * volume;
+  const typical = (high + low + close) / 3;
+  const dayValue = (previous?.day === day ? previous.dayValue : 0) + typical * volume;
+  const daySquares = (previous?.day === day ? previous.daySquares : 0) + typical * typical * volume;
+  const vwap = dayReady && dayVolume ? dayValue / dayVolume : undefined;
+  const vwapDev = vwap === undefined ? undefined : Math.sqrt(Math.max(0, daySquares / dayVolume - vwap * vwap));
   const count = index + 1;
   const closeWindow = (period: number) => () => sum - (rows[index - period]?.sum ?? 0);
   const ema12 = nextEma(close, 12, count, closeWindow(12), previous?.ema12);
@@ -99,10 +107,12 @@ export function studyRow(candle: Candle, rows: StudyRow[], index: number, settin
   // Transitional zones retain the previous directional signal.
   const cdcBias = zone === 'green' ? 'buy' : zone === 'red' ? 'sell' : previous?.cdcBias;
   return {
-    time, sum, squares, day, dayReady, dayVolume, dayValue, sma20, sma50: mean(50), sma200: mean(200),
+    time, sum, squares, day, dayReady, dayVolume, dayValue, daySquares, sma20, sma50: mean(50), sma200: mean(200),
     upper: dev === undefined || sma20 === undefined ? undefined : sma20 + dev,
     lower: dev === undefined || sma20 === undefined ? undefined : sma20 - dev,
-    vwap: dayReady && dayVolume ? dayValue / dayVolume : undefined,
+    vwap,
+    vwapUpper: vwap === undefined || vwapDev === undefined ? undefined : vwap + vwapDev,
+    vwapLower: vwap === undefined || vwapDev === undefined ? undefined : vwap - vwapDev,
     baseSum, macdSum, ema12, ema26, macd, signal,
     histogram: macd === undefined || signal === undefined ? undefined : macd - signal, cdcFast, cdcSlow,
     // The first zone is a starting state, not a crossover: CDC signals need an earlier opposite bias.

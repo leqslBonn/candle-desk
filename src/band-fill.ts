@@ -2,7 +2,8 @@ import type {
   IChartApi, IPrimitivePaneView, ISeriesApi, ISeriesPrimitive, SeriesAttachedParameter, SeriesType, Time,
 } from 'lightweight-charts';
 
-export interface BandPoint { time: Time; upper: number; lower: number }
+// Points with different `group` values are filled separately, so a band that resets (VWAP each day) is not bridged.
+export interface BandPoint { time: Time; upper: number; lower: number; group?: number }
 
 // Shades the area between two prices, the way TradingView fills Bollinger Bands and the RSI 30–70 range.
 // `points` returns the band per bar; `fixed` shades one constant range across the whole pane instead.
@@ -27,9 +28,23 @@ export class BandFill implements ISeriesPrimitive<Time> {
             return;
           }
           const scale = chart.timeScale();
-          const top: [number, number][] = [];
-          const bottom: [number, number][] = [];
+          let top: [number, number][] = [];
+          let bottom: [number, number][] = [];
+          let group: number | undefined;
+          const flush = () => {
+            if (top.length > 1) {
+              context.beginPath();
+              top.forEach(([x, y], index) => index ? context.lineTo(x, y) : context.moveTo(x, y));
+              for (let index = bottom.length - 1; index >= 0; index--) context.lineTo(...bottom[index]);
+              context.closePath();
+              context.fill();
+            }
+            top = [];
+            bottom = [];
+          };
           for (const point of this.source.points?.() ?? []) {
+            if (point.group !== group) flush();
+            group = point.group;
             const x = scale.timeToCoordinate(point.time);
             const upper = series.priceToCoordinate(point.upper);
             const lower = series.priceToCoordinate(point.lower);
@@ -37,12 +52,7 @@ export class BandFill implements ISeriesPrimitive<Time> {
             top.push([x, upper]);
             bottom.push([x, lower]);
           }
-          if (top.length < 2) return;
-          context.beginPath();
-          top.forEach(([x, y], index) => index ? context.lineTo(x, y) : context.moveTo(x, y));
-          for (let index = bottom.length - 1; index >= 0; index--) context.lineTo(...bottom[index]);
-          context.closePath();
-          context.fill();
+          flush();
         }),
       }),
     };

@@ -1,15 +1,15 @@
 # Candle Wolf (Candle Desk)
 
-Last agent · Claude · 2026-12-13 Bangkok · `origin/main` at `d808d2d` plus this handoff. Production is still `7bb6816`; the Open Graph work is pushed, not deployed.
-Live · [Candle Wolf on Vercel](https://candle-wolf.vercel.app/) production `dpl_6pygZipeggLUPRCUWVDeSwQirtUr` (GitHub `main` `7bb6816`, created with the Vercel connector, team `leqslbonn`, project `prj_F1OwPDQZoU1PAjIyE55rOiGvoqP6`). Previous production `dpl_8iCWaK9HFuNcufJS7oAZQgDto1fP` (`45923a9`). A git push alone does not deploy. The [ChatGPT Site](https://candle-desk-bonn.leqslbonn.chatgpt.site) is on v22, release `e910cd60a7ce31e30f701740da7b6546935a3ed9`.
+Last agent · Claude · 2026-12-13 Bangkok · production deployed from `6f3567b`; `origin/main` has only this handoff after it.
+Live · [Candle Wolf on Vercel](https://candle-wolf.vercel.app/) production `dpl_DVVQ8oEMmRvPUc7Zuc2FKgKgsxEG` (GitHub `main` `6f3567b`, created with the Vercel connector, team `leqslbonn`, project `prj_F1OwPDQZoU1PAjIyE55rOiGvoqP6`). Previous production `dpl_6pygZipeggLUPRCUWVDeSwQirtUr` (`7bb6816`). A git push alone does not deploy. The [ChatGPT Site](https://candle-desk-bonn.leqslbonn.chatgpt.site) is on v22, release `e910cd60a7ce31e30f701740da7b6546935a3ed9`.
 
 ## Done
 
 - Audited the app against TradingView, plus speed, ease of use, and appearance. Full report with numbers: [docs/tradingview-audit-2026-12-13.html](docs/tradingview-audit-2026-12-13.html).
 - Fixed audit items 1 to 4. Guests can read `/api/market-cap`, which a CDN caches for 60 s (`public, s-maxage=60`). `#empty` and `.chart-brand` now sit above the canvas. MACD, CDC, and Pine `ta.ema` start from the SMA of the first n values. CDC skips its first zone and hides signals for 4× the slow period on full 500-bar pages. Intraday VWAP loads older pages until 00:00 UTC.
-- `.github/workflows/sample-market-cap.yml` (commit `c3ff3b2`) requests `/api/market-cap?sample=<epoch>` six times an hour so TOTAL history grows without visitors. The unique query skips the CDN cache. Its first scheduled run had not happened by 12:34 Bangkok.
+- `.github/workflows/sample-market-cap.yml` (commit `c3ff3b2`) requests `/api/market-cap?sample=<epoch>` six times an hour so TOTAL history grows without visitors. The unique query skips the CDN cache. No scheduled run had happened by 13:20 Bangkok (46 minutes after the push); the owner can start it with Run workflow on GitHub.
 - Price alerts (commit `d2820b1`, deployed): chime, browser notification when the tab is hidden, flashing title, dismiss button, current-price prefill, auto direction, a one-time wrong-side warning, and wick detection from live candle high/low.
-- Share and search (commit `d808d2d`, not deployed): Open Graph and Twitter cards with `public/og-image.png` (1200×630, made from a real BTC 1D chart), canonical URLs, `robots.txt`, `sitemap.xml`, roadmap `noindex`. Exported PNGs get a footer with logo, pair, timeframe, UTC time and host. `scripts/build-worker.mjs` now accepts `.xml`.
+- Share and search (commit `d808d2d`, deployed): Open Graph and Twitter cards with `public/og-image.png` (1200×630, made from a real BTC 1D chart), canonical URLs, `robots.txt`, `sitemap.xml`, roadmap `noindex`. Exported PNGs get a footer with logo, pair, timeframe, UTC time and host. `scripts/build-worker.mjs` now accepts `.xml`.
 - True Market Mean checked on owner request: Bitview 72,287 on 8 Dec vs CoinGlass 72,350. The owner's remembered 48,000 is near LTH Realized Price (47,365) or spot.
 
 ## Verification
@@ -19,6 +19,7 @@ Live · [Candle Wolf on Vercel](https://candle-wolf.vercel.app/) production `dpl
 - Production serves `chart-DPSpU8eD.js`. As a guest, `/api/market-cap` returns 200 with `X-Vercel-Cache: HIT`, TOTAL3 draws, and BTC 1D shows MACD and CDC. A HEAD request returns 405 by design.
 - Alerts in local preview: prefill, auto direction, wrong-side warning, firing, and dismiss all worked. The chime was not heard and notifications were denied in the preview pane, so both remain unverified.
 - Production serves `chart-C-Uoh_vM.js` with the alert code. As a guest, the alert price fills with the live price and the direction follows the typed level.
+- Production serves the share tags, `/og-image.png`, `/robots.txt`, `/sitemap.xml`, and roadmap `noindex` (checked with curl). LINE/Facebook previews were not checked.
 - Local preview: all 16 share tags present; the exported PNG footer shows logo, `BTC/USDT · 1D · <UTC time>` and the host. Both builds pass. `npm run build:vercel` replaces `dist`, so run `npm run build` again before the tests.
 - TypeScript and all 32 tests passed. The tests need `npm run build` first; without `dist/server/index.js` two files crash.
 - Not verified: 3D bar anchoring (TradingView sells 3D as a paid custom interval), Volume Profile against TradingView on screen, real phones, TradingView's own load speed, histories over 5,000 bars.

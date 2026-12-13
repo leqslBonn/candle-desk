@@ -23,6 +23,47 @@ export function crossed(previous: number, latest: number, alert: Pick<PriceAlert
     : previous > alert.price && latest <= alert.price;
 }
 
+/**
+ * Whether price moved through the alert level between two observations. `low` and `high` are the
+ * extremes seen since the previous observation, so a wick between two samples still counts.
+ */
+export function crossedRange(previous: number, low: number, high: number, alert: Pick<PriceAlert, 'direction' | 'price'>) {
+  return alert.direction === 'up'
+    ? previous < alert.price && high >= alert.price
+    : previous > alert.price && low <= alert.price;
+}
+
+/** The side an alert should watch, given the current price: above it crosses up, below it crosses down. */
+export function expectedDirection(current: number, target: number): PriceAlert['direction'] | undefined {
+  return target > current ? 'up' : target < current ? 'down' : undefined;
+}
+
+interface CandleRange { time: number; high: number; low: number }
+
+function chime() {
+  try {
+    const AudioContextClass = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioContextClass) return;
+    const context = new AudioContextClass();
+    const gain = context.createGain();
+    gain.connect(context.destination);
+    gain.gain.setValueAtTime(0.0001, context.currentTime);
+    // Two short rising tones, quiet enough not to startle.
+    [880, 1320].forEach((frequency, index) => {
+      const start = context.currentTime + index * 0.18;
+      const tone = context.createOscillator();
+      tone.type = 'sine';
+      tone.frequency.value = frequency;
+      tone.connect(gain);
+      gain.gain.exponentialRampToValueAtTime(0.18, start + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.16);
+      tone.start(start);
+      tone.stop(start + 0.17);
+    });
+    setTimeout(() => void context.close(), 800);
+  } catch { /* Sound is optional. */ }
+}
+
 export function bindPriceAlerts(desk: DeskState, market: () => Market) {
   const dialog = document.querySelector<HTMLDialogElement>('#alerts-dialog')!;
   const form = document.querySelector<HTMLFormElement>('#alert-form')!;
@@ -34,6 +75,40 @@ export function bindPriceAlerts(desk: DeskState, market: () => Market) {
   const list = document.getElementById('alert-list')!;
   const feedback = document.getElementById('alert-feedback')!;
   const prices = new Map<string, number>();
+  const ranges = new Map<string, CandleRange>();
+  const pageTitle = document.title;
+  let titleTimer: ReturnType<typeof setInterval> | undefined;
+  let confirmSide = '';
+  const noticeText = document.createElement('span');
+  const noticeClose = document.createElement('button');
+  noticeClose.type = 'button';
+  noticeClose.className = 'alert-notice-close';
+  noticeClose.textContent = '×';
+  noticeClose.setAttribute('aria-label', uiText('ปิดข้อความแจ้งเตือน', "Dismiss alert message"));
+  noticeClose.addEventListener('click', () => { notice.hidden = true; stopTitle(); });
+  notice.replaceChildren(noticeText, noticeClose);
+
+  function stopTitle() {
+    if (titleTimer) clearInterval(titleTimer);
+    titleTimer = undefined;
+    document.title = pageTitle;
+  }
+  function flashTitle(text: string) {
+    stopTitle();
+    if (!document.hidden) return;
+    let on = false;
+    titleTimer = setInterval(() => { on = !on; document.title = on ? `🔔 ${text}` : pageTitle; }, 1_000);
+  }
+  function announce(text: string, sound = true) {
+    noticeText.textContent = text;
+    notice.hidden = false;
+    if (sound) chime();
+    flashTitle(text);
+    if ('Notification' in window && Notification.permission === 'granted' && document.hidden) {
+      try { new Notification('Candle Wolf', { body: text, icon: '/wolf-icon-192.png', tag: 'candle-wolf-alert' }); } catch { /* Some browsers allow notifications only from a service worker. */ }
+    }
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) stopTitle(); });
   const liveAt = new Map<string, number>();
   const announced = new Set<string>();
   let polling = false;
@@ -59,22 +134,27 @@ export function bindPriceAlerts(desk: DeskState, market: () => Market) {
     if (!rows.length && !feedback.textContent) feedback.textContent = uiText('ยังไม่มีแจ้งเตือน', "No alerts yet");
   }
 
-  function update(symbol: string, latest: number, streamed = false) {
+  function update(symbol: string, latest: number, streamed = false, candle?: CandleRange) {
     if (!Number.isFinite(latest) || latest <= 0) return;
     if (streamed) liveAt.set(symbol, Date.now());
     const previous = prices.get(symbol);
     prices.set(symbol, latest);
+    // A higher high or lower low on the same candle happened between two updates: count that wick too.
+    const seen = ranges.get(symbol);
+    const sameCandle = candle && seen?.time === candle.time;
+    const high = sameCandle && candle.high > seen.high ? candle.high : latest;
+    const low = sameCandle && candle.low < seen.low ? candle.low : latest;
+    if (candle) ranges.set(symbol, { time: candle.time, high: candle.high, low: candle.low });
     if (previous === undefined) return;
     const matched = alerts().filter(([, rule]) => !rule.firedAt && !announced.has(rule.id)
-      && rule.symbol === symbol && crossed(previous, latest, rule));
+      && rule.symbol === symbol && crossedRange(previous, Math.min(low, latest), Math.max(high, latest), rule));
     if (!matched.length) return;
     for (const [key, rule] of matched) {
       announced.add(rule.id);
       desk.write(key, { ...rule, firedAt: Date.now(), source: 'live' });
     }
     const thresholds = matched.map(([, rule]) => rule.price).join(', ');
-    notice.textContent = uiText(`${symbol} ข้ามระดับราคา ${thresholds} USDT`, `${symbol} crossed the ${thresholds} USDT price level.`);
-    notice.hidden = false;
+    announce(uiText(`${symbol} ข้ามระดับราคา ${thresholds} USDT`, `${symbol} crossed the ${thresholds} USDT price level.`));
   }
 
   async function poll() {
@@ -97,9 +177,19 @@ export function bindPriceAlerts(desk: DeskState, market: () => Market) {
   document.getElementById('alerts-open')!.addEventListener('click', () => {
     document.getElementById('alert-pair')!.textContent = `${market().base}/USDT`;
     feedback.textContent = '';
+    confirmSide = '';
+    const current = prices.get(market().symbol);
+    if (current !== undefined && !price.value) price.value = String(current);
     dialog.showModal();
     draw();
   });
+  price.addEventListener('input', () => {
+    const current = prices.get(market().symbol);
+    const side = current === undefined ? undefined : expectedDirection(current, Number(price.value));
+    if (side && Number(price.value) > 0) direction.value = side;
+    confirmSide = '';
+  });
+  direction.addEventListener('change', () => { confirmSide = ''; });
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     const value = Number(price.value);
@@ -109,9 +199,26 @@ export function bindPriceAlerts(desk: DeskState, market: () => Market) {
       return;
     }
     const symbol = market().symbol;
+    const side = direction.value === 'down' ? 'down' : 'up';
+    const current = prices.get(symbol);
+    const expected = current === undefined ? undefined : expectedDirection(current, value);
+    const key = `${symbol}:${side}:${value}`;
+    if (current !== undefined && expected !== side && confirmSide !== key) {
+      // Allowed (wait for a dip, then a rise), but usually a mistake: ask once.
+      confirmSide = key;
+      const now = current.toLocaleString('en-US', { maximumFractionDigits: 15 });
+      feedback.textContent = expected === undefined
+        ? uiText(`ราคานี้เท่ากับราคาปัจจุบัน ${now} กดเพิ่มอีกครั้งถ้าต้องการตั้งแบบนี้`, `This equals the current price, ${now}. Add again to keep it.`)
+        : side === 'up'
+          ? uiText(`ราคานี้ต่ำกว่าราคาปัจจุบัน ${now} ปกติควรเลือก “ข้ามลง” กดเพิ่มอีกครั้งถ้าต้องการ “ข้ามขึ้น” จริง`, `This is below the current price, ${now}, so “crosses below” is usual. Add again to keep “crosses above”.`)
+          : uiText(`ราคานี้สูงกว่าราคาปัจจุบัน ${now} ปกติควรเลือก “ข้ามขึ้น” กดเพิ่มอีกครั้งถ้าต้องการ “ข้ามลง” จริง`, `This is above the current price, ${now}, so “crosses above” is usual. Add again to keep “crosses below”.`);
+      return;
+    }
+    confirmSide = '';
+    if ('Notification' in window && Notification.permission === 'default') void Notification.requestPermission().catch(() => undefined);
     const id = crypto.randomUUID();
     desk.write(`alert:${symbol}:${id}`, {
-      id, symbol, direction: direction.value === 'down' ? 'down' : 'up',
+      id, symbol, direction: side,
       price: value, background: background.checked, createdAt: Date.now(),
     });
     price.value = '';
@@ -145,8 +252,7 @@ export function bindPriceAlerts(desk: DeskState, market: () => Market) {
       if (result.unavailable.length) feedback.textContent += uiText(` · โหลดข้อมูลไม่ได้ ${result.unavailable.length} คู่`, ` · Could not load ${result.unavailable.length} pairs`);
       if (plan.pending) feedback.textContent += uiText(` · กดตรวจอีกครั้งสำหรับ ${plan.pending} คู่ที่เหลือ`, ` · Run another check for the remaining ${plan.pending} pairs`);
       if (result.found.length) {
-        notice.textContent = uiText('พบย้อนหลัง ', "Historical crossings: ") + result.found.map(({ symbol, price }) => `${symbol} ${price.toLocaleString('en-US', { maximumFractionDigits: 15 })}`).join(' · ');
-        notice.hidden = false;
+        announce(uiText('พบย้อนหลัง ', "Historical crossings: ") + result.found.map(({ symbol, price }) => `${symbol} ${price.toLocaleString('en-US', { maximumFractionDigits: 15 })}`).join(' · '), false);
       }
       await desk.sync();
     } catch {

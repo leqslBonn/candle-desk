@@ -421,7 +421,7 @@ const feedView: FeedView = {
   },
   candle(candle, receivedAt) {
     liveReceivedAt = receivedAt;
-    if (!currentMarket.source) alerts.update(currentMarket.symbol, candle.close, true);
+    if (!currentMarket.source) alerts.update(currentMarket.symbol, candle.close, true, candle);
     if (replay.active()) return;
     appendVisible(candle);
     showQuote(candle, receivedAt);

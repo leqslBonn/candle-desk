@@ -1,6 +1,7 @@
 import type { UTCTimestamp } from 'lightweight-charts';
 import { contractSymbol, fetchKlines, isFuturesSymbol } from './markets';
-import { candleClose, type Interval } from './timeframes';
+import { candleClose, isCustomInterval, sourceInterval, type Interval } from './timeframes';
+import { mergeIntoBuckets } from './custom-candles';
 import { annualCandles } from './annual-candles';
 
 export { intervals, type Interval } from './timeframes';
@@ -75,6 +76,8 @@ export class BinanceFeed {
   private lastAttemptAt = 0;
   private streamRevision = 0;
   private latestStream?: Candle;
+  /** The last page returned fewer source candles than asked for: the listing starts there. */
+  private pageShort = false;
 
   constructor(private readonly view: FeedView) {}
 
@@ -124,7 +127,7 @@ export class BinanceFeed {
         this.candles = older.concat(this.candles);
         this.view.history(this.candles);
       }
-      this.setHistoryStatus(older.length < historySize ? 'end' : 'idle');
+      this.setHistoryStatus(this.pageShort ? 'end' : 'idle');
     } catch {
       if (this.olderRequest === request) this.setHistoryStatus('error');
     } finally {
@@ -205,7 +208,8 @@ export class BinanceFeed {
         this.view.history(this.candles, Date.now());
       }
       this.view.status(this.lastStreamAt ? 'live' : 'polling');
-      if (!this.socket && this.interval !== '1y') this.connectSocket(generation);
+      // Merged intervals (1y and custom ones) have no stream of their own, so they refresh by polling.
+      if (!this.socket && this.interval !== '1y' && !isCustomInterval(this.interval)) this.connectSocket(generation);
     } catch {
       if (generation === this.generation && !this.lastStreamAt) {
         this.view.status(this.candles.length ? 'reconnecting' : 'error');
@@ -216,8 +220,10 @@ export class BinanceFeed {
   }
 
   private async getCandles(signal: AbortSignal, endTime?: number): Promise<Candle[]> {
+    const custom = isCustomInterval(this.interval);
+    const limit = custom ? 1_000 : historySize;
     const query = new URLSearchParams({
-      symbol: this.symbol, interval: this.interval === '1y' ? '1M' : this.interval, limit: String(historySize),
+      symbol: this.symbol, interval: this.interval === '1y' ? '1M' : sourceInterval(this.interval), limit: String(limit),
     });
     if (endTime !== undefined) query.set('endTime', String(endTime));
     const requestedAt = Date.now();
@@ -233,6 +239,9 @@ export class BinanceFeed {
     if (candles.some((row, index) => index && row.time <= candles[index - 1].time)) {
       throw new Error('Unordered Binance candles');
     }
+    const short = candles.length < limit;
+    if (endTime !== undefined) this.pageShort = short;
+    if (custom) return mergeIntoBuckets(candles, this.interval, sourceInterval(this.interval), short);
     return this.interval === '1y' ? annualCandles(candles) : candles;
   }
 

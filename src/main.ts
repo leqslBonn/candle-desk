@@ -27,7 +27,7 @@ import { bindChartView } from './chart-view';
 import { bindComparison } from './comparison';
 import { bindPriceAlerts } from './price-alerts';
 import { bindReplay } from './replay';
-import { isInterval, quickIntervals } from './timeframes';
+import { isCustomInterval, isInterval, quickIntervals } from './timeframes';
 import { ForexFeed } from './forex-feed';
 import { RatioFeed } from './ratio-feed';
 import { isRatio, ratioDigits } from './ratio';
@@ -516,8 +516,16 @@ function availableIntervals() {
   return intervalsFor(currentMarket);
 }
 
+/** Custom intervals are merged from Binance candles, so only markets on the full Binance interval list take them. */
+function acceptsCustom(market: Market) {
+  return intervalsFor(market) === allIntervals;
+}
+function supports(market: Market, interval: Interval) {
+  return intervalsFor(market).includes(interval) || (acceptsCustom(market) && isCustomInterval(interval));
+}
+
 function changeInterval(interval: Interval) {
-  if (currentInterval === interval || !availableIntervals().includes(interval)) return;
+  if (currentInterval === interval || !supports(currentMarket, interval)) return;
   desiredSymbol = undefined;
   selectMarket(currentMarket, interval);
 }
@@ -532,7 +540,7 @@ function selectMarket(market: Market, interval: Interval) {
   const cap = isCap(market);
   const futures = isFutures(market);
   const allowed = intervalsFor(market);
-  if (!allowed.includes(interval)) interval = allowed.includes('1d') ? '1d' : allowed[0];
+  if (!supports(market, interval)) interval = allowed.includes('1d') ? '1d' : allowed[0];
   currentMarket = market;
   currentInterval = interval;
   if (forex) lastForexInterval = interval;
@@ -587,6 +595,10 @@ function selectMarket(market: Market, interval: Interval) {
   extraInterval.disabled = forex;
   for (const option of extraInterval.options) option.disabled = Boolean(option.value) && !allowed.includes(option.value as Interval);
   extraInterval.value = quickIntervals.includes(interval) ? '' : interval;
+  // Like TradingView, an interval outside the quick row is named on the timeframe button.
+  const intervalOpen = element<HTMLButtonElement>('interval-open');
+  element('interval-current').textContent = quickIntervals.includes(interval) ? '' : interval;
+  intervalOpen.setAttribute('aria-pressed', String(!quickIntervals.includes(interval)));
   picker.select(market.symbol);
   drawings.setContext(market.symbol, interval, intervals[interval].seconds);
   updateSavedState();
@@ -651,7 +663,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') activeFeed().resume();
 });
 bindChartMenu(chartElement, chart.timeScale(), { hasBars: () => visibleBars.length > 0, resetPriceScale });
-bindIntervalPicker(chartElement, () => ({ interval: currentInterval, available: availableIntervals() }), changeInterval);
+bindIntervalPicker(chartElement, () => ({ interval: currentInterval, available: availableIntervals(), custom: acceptsCustom(currentMarket) }), changeInterval);
 for (const interval of quickIntervals) {
   const button = document.createElement('button');
   button.type = 'button';

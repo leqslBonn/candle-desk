@@ -1,7 +1,7 @@
 import type { ITimeScaleApi, Logical, Time } from 'lightweight-charts';
-import { intervals, isInterval, type Interval } from './timeframes';
+import { intervals, isCustomInterval, isInterval, type Interval } from './timeframes';
 
-type CurrentInterval = { interval: Interval; available: readonly Interval[] };
+type CurrentInterval = { interval: Interval; available: readonly Interval[]; custom: boolean };
 
 export function bindIntervalPicker(plot: HTMLElement, current: () => CurrentInterval, choose: (period: Interval) => void) {
   const trigger = document.querySelector<HTMLButtonElement>('#interval-open')!;
@@ -24,7 +24,7 @@ export function bindIntervalPicker(plot: HTMLElement, current: () => CurrentInte
   }
 
   function update() {
-    const { available, interval } = current();
+    const { available, interval, custom } = current();
     const raw = input.value.replace(/\s/g, '');
     const query = raw.toLowerCase();
     // Capital M means months (1M), as on TradingView and Binance; lowercase m means minutes.
@@ -32,6 +32,8 @@ export function bindIntervalPicker(plot: HTMLElement, current: () => CurrentInte
     const exact = monthly && isInterval(monthly) ? monthly : exactPeriod(query);
     const matching = available.filter((item) => item === exact || item.startsWith(query)
       || intervals[item].label.replace(/\s/g, '').includes(query));
+    // A typed custom size such as 45m or 2d is offered on its own when the market can build it.
+    if (exact && custom && isCustomInterval(exact) && !matching.includes(exact)) matching.unshift(exact);
     results.replaceChildren(...matching.map((option) => {
       const button = document.createElement('button');
       button.type = 'button';

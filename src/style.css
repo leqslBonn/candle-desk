@@ -895,3 +895,8 @@ body[data-market-source="ecb"] .legend #close { color: var(--gold); }
   text-align: center;
   pointer-events: none;
 }
+
+/* The current interval, named on the timeframe button when it is not in the quick row. */
+.interval-current { font-weight: 600; font-size: .75rem; }
+.interval-current:empty { display: none; }
+.interval-open[aria-pressed="true"] { color: var(--text); background: var(--active, var(--hover)); }

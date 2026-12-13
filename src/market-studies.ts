@@ -27,21 +27,31 @@ export interface StudyRow {
   upper?: number;
   lower?: number;
   vwap?: number;
-  ema12: number;
-  ema26: number;
-  macd: number;
-  signal: number;
-  histogram: number;
-  cdcFast: number;
-  cdcSlow: number;
+  baseSum: number;
+  macdSum: number;
+  ema12?: number;
+  ema26?: number;
+  macd?: number;
+  signal?: number;
+  histogram?: number;
+  cdcFast?: number;
+  cdcSlow?: number;
   zone?: Zone;
   cdcBias?: CdcSignal;
   cdcSignal?: CdcSignal;
 }
 
-function nextEma(value: number, period: number, previous?: number) {
-  return previous === undefined ? value : previous + (value - previous) * 2 / (period + 1);
+/**
+ * TradingView's ta.ema: nothing until `period` values exist, then the simple average of
+ * those values, then the usual exponential step. `count` is how many values exist so far and
+ * `windowSum` is the sum of the latest `period` of them.
+ */
+function nextEma(value: number, period: number, count: number, windowSum: () => number, previous?: number) {
+  if (previous !== undefined) return previous + (value - previous) * 2 / (period + 1);
+  return count === period ? windowSum() / period : undefined;
 }
+
+const macdStart = 25;
 
 // Public CDC ActionZone V3 method by piriya33: compare price with both EMAs.
 export function cdcZone(value: number, fast: number, slow: number): Zone | undefined {
@@ -71,15 +81,21 @@ export function studyRow(candle: Candle, rows: StudyRow[], index: number, settin
   const dayReady = previous?.day === day ? previous.dayReady : time % 86_400 === 0;
   const dayVolume = (previous?.day === day ? previous.dayVolume : 0) + volume;
   const dayValue = (previous?.day === day ? previous.dayValue : 0) + (high + low + close) / 3 * volume;
-  const ema12 = nextEma(close, 12, previous?.ema12);
-  const ema26 = nextEma(close, 26, previous?.ema26);
-  const macd = ema12 - ema26;
-  const signal = nextEma(macd, 9, previous?.signal);
+  const count = index + 1;
+  const closeWindow = (period: number) => () => sum - (rows[index - period]?.sum ?? 0);
+  const ema12 = nextEma(close, 12, count, closeWindow(12), previous?.ema12);
+  const ema26 = nextEma(close, 26, count, closeWindow(26), previous?.ema26);
+  const macd = ema12 === undefined || ema26 === undefined ? undefined : ema12 - ema26;
+  const macdSum = (previous?.macdSum ?? 0) + (macd ?? 0);
+  const signal = macd === undefined ? undefined
+    : nextEma(macd, 9, index - macdStart + 1, () => macdSum - (rows[index - 9]?.macdSum ?? 0), previous?.signal);
   const base = settings.source === 'ohlc4' ? (open + high + low + close) / 4
     : settings.source === 'hl2' ? (high + low) / 2 : close;
-  const cdcFast = nextEma(base, settings.fast, previous?.cdcFast);
-  const cdcSlow = nextEma(base, settings.slow, previous?.cdcSlow);
-  const zone = cdcZone(base, cdcFast, cdcSlow);
+  const baseSum = (previous?.baseSum ?? 0) + base;
+  const baseWindow = (period: number) => () => baseSum - (rows[index - period]?.baseSum ?? 0);
+  const cdcFast = nextEma(base, settings.fast, count, baseWindow(settings.fast), previous?.cdcFast);
+  const cdcSlow = nextEma(base, settings.slow, count, baseWindow(settings.slow), previous?.cdcSlow);
+  const zone = cdcFast === undefined || cdcSlow === undefined ? undefined : cdcZone(base, cdcFast, cdcSlow);
   // Transitional zones retain the previous directional signal.
   const cdcBias = zone === 'green' ? 'buy' : zone === 'red' ? 'sell' : previous?.cdcBias;
   return {
@@ -87,7 +103,9 @@ export function studyRow(candle: Candle, rows: StudyRow[], index: number, settin
     upper: dev === undefined || sma20 === undefined ? undefined : sma20 + dev,
     lower: dev === undefined || sma20 === undefined ? undefined : sma20 - dev,
     vwap: dayReady && dayVolume ? dayValue / dayVolume : undefined,
-    ema12, ema26, macd, signal, histogram: macd - signal, cdcFast, cdcSlow,
-    zone, cdcBias, cdcSignal: cdcBias !== previous?.cdcBias ? cdcBias : undefined,
+    baseSum, macdSum, ema12, ema26, macd, signal,
+    histogram: macd === undefined || signal === undefined ? undefined : macd - signal, cdcFast, cdcSlow,
+    // The first zone is a starting state, not a crossover: CDC signals need an earlier opposite bias.
+    zone, cdcBias, cdcSignal: previous?.cdcBias && cdcBias !== previous.cdcBias ? cdcBias : undefined,
   };
 }

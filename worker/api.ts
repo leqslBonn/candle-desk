@@ -207,13 +207,15 @@ export async function handleDeskApi(request: Request, env: Env): Promise<Respons
   }
   if (url.pathname === '/api/market-cap') {
     if (request.method !== 'GET') return new Response(null, { status: 405, headers: { ...noStore, Allow: 'GET' } });
-    if (!request.headers.get('oai-authenticated-user-id')) return json({ error: 'Sign-in required' }, 401);
+    // Shared market data, the same for every visitor: guests may read it, and a CDN may cache it briefly.
     const beforeParam = url.searchParams.get('before');
     const before = beforeParam === null ? undefined : Number(beforeParam);
     if (before !== undefined && (!Number.isSafeInteger(before) || before <= 0)) return json({ error: 'Invalid range' }, 400);
     try {
       const captured = before === undefined ? await captureMarketCap(env.DB, env.coinGeckoKey).catch(() => false) : false;
-      return json({ source: 'CoinGecko', captured, limit: pageSize, ...await marketCapPage(env.DB, before) });
+      return Response.json({ source: 'CoinGecko', captured, limit: pageSize, ...await marketCapPage(env.DB, before) }, {
+        headers: { 'Cache-Control': 'public, max-age=0, s-maxage=60, stale-while-revalidate=300', 'X-Content-Type-Options': 'nosniff' },
+      });
     } catch {
       return json({ error: 'Market cap temporarily unavailable' }, 503);
     }

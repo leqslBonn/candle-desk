@@ -95,10 +95,13 @@ test('the worker samples CoinGecko at most every ten minutes and pages older sam
     return Response.json(next);
   });
   const desk = await createDesk();
-  assert.equal((await desk.request('/api/market-cap', null)).status, 401);
   assert.equal((await desk.request('/api/ready')).status, 200);
 
-  let body = await (await desk.request('/api/market-cap')).json();
+  // Shared market data is readable without an account and may be cached briefly by a CDN.
+  const guest = await desk.request('/api/market-cap', null);
+  assert.equal(guest.status, 200);
+  assert.match(guest.headers.get('Cache-Control'), /^public, .*s-maxage=60/);
+  let body = await guest.json();
   assert.equal(body.captured, true);
   assert.deepEqual(body.samples, [[now - 30, 3e12, 56, 10]]);
   body = await (await desk.request('/api/market-cap')).json();

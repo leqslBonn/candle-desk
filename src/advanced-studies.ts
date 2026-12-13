@@ -24,6 +24,8 @@ const settingsKey = 'candle-desk.advanced-studies.v1';
 const common = { priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false } as const;
 export const defaultCdcSettings: CdcSettings = { fast: 12, slow: 26, source: 'close' };
 
+const fullPage = 500;
+
 export function bindAdvancedStudies(chart: IChartApi, redrawPrice: () => void,
   showMarkers: (markers: SeriesMarker<Time>[]) => void, format: (price: number) => string) {
   const dialog = document.querySelector<HTMLDialogElement>('#study-dialog')!;
@@ -110,7 +112,8 @@ export function bindAdvancedStudies(chart: IChartApi, redrawPrice: () => void,
       }
       if (enabled.has('vwap')) line('vwap', [referenceOnly ? uiText('VWAP ต้องใช้ข้อมูล Volume', "VWAP requires volume data.") : !intraday ? uiText('VWAP ใช้ช่วงเวลาต่ำกว่า 1 วัน', "VWAP is available on intraday timeframes.")
         : row.vwap === undefined ? uiText('VWAP รอแท่งตั้งแต่ 00:00 UTC', "VWAP is waiting for candles from 00:00 UTC.") : `VWAP ${format(row.vwap)}`]);
-      if (enabled.has('macd')) line('macd', [`MACD ${format(row.macd)} · Signal ${format(row.signal)}`, 'ema-fast']);
+      if (enabled.has('macd')) line('macd', [row.macd === undefined ? uiText('MACD รอครบ 26 แท่ง', "MACD is waiting for 26 candles.")
+        : `MACD ${format(row.macd)} · Signal ${row.signal === undefined ? '–' : format(row.signal)}`, 'ema-fast']);
       if (enabled.has('cdc')) {
         line('cdc', [`CDC ${settings.fast}/${settings.slow} · ${row.zone ? zones[row.zone].name : uiText('เส้นแตะกัน', "Lines touching")}`],
           ...(cdcMarkers.checked ? [[uiText('ซื้อ', "Buy"), 'cdc-key cdc-buy'], [uiText('ขาย', "Sell"), 'cdc-key cdc-sell']] as [string, string][] : []));
@@ -126,7 +129,11 @@ export function bindAdvancedStudies(chart: IChartApi, redrawPrice: () => void,
     if (enabled.has('cdc') && cdcMarkers.checked) {
       const latestClosed = confirmLatest || referenceOnly || history.at(-1)?.closed;
       const end = latestClosed ? rows.length : rows.length - 1;
-      for (let i = 0; i < end; i++) {
+      // A full 500-bar page usually starts mid-history, where both EMAs are still settling. TradingView
+      // computes from the listing, so hide signals until the EMAs have converged (about 4× the slow period).
+      // A shorter page is the whole history and needs no warm-up.
+      const warmUp = history.length >= fullPage ? settings.slow * 4 : 0;
+      for (let i = warmUp; i < end; i++) {
         const { time, cdcSignal } = rows[i];
         if (!cdcSignal) continue;
         const buy = cdcSignal === 'buy';
@@ -142,7 +149,8 @@ export function bindAdvancedStudies(chart: IChartApi, redrawPrice: () => void,
   }
 
   function hist(row: StudyRow) {
-    return { time: row.time, value: row.histogram, color: row.histogram >= 0 ? '#3aa789' : '#c26469' };
+    const value = row.histogram;
+    return value === undefined ? undefined : { time: row.time, value, color: value >= 0 ? '#3aa789' : '#c26469' };
   }
   function assign(line: Line) {
     line.series.setData(rows.flatMap((row) => {
@@ -159,7 +167,7 @@ export function bindAdvancedStudies(chart: IChartApi, redrawPrice: () => void,
     candles.forEach((candle, index) => rows.push(studyRow(candle, rows, index, source)));
     byTime = new Map(rows.map((row) => [row.time, row]));
     for (const lines of enabled.values()) lines.forEach(assign);
-    histogram?.setData(rows.map(hist));
+    histogram?.setData(rows.flatMap((row) => hist(row) ?? []));
     paintLegend();
     if (enabled.has('cdc')) paintMarkers();
   }
@@ -178,7 +186,7 @@ export function bindAdvancedStudies(chart: IChartApi, redrawPrice: () => void,
       const pane = study === 'macd' ? chart.panes().length : 0;
       if (study === 'macd') {
         histogram = chart.addSeries(HistogramSeries, common, pane);
-        histogram.setData(rows.map(hist));
+        histogram.setData(rows.flatMap((row) => hist(row) ?? []));
       }
       const lines = groups[study].map(([field, color]) => ({
         field, color, series: chart.addSeries(LineSeries, { ...common, color, lineWidth: 1 }, pane),
@@ -268,7 +276,8 @@ export function bindAdvancedStudies(chart: IChartApi, redrawPrice: () => void,
         const value = row[field];
         if (value !== undefined && (field !== 'vwap' || intraday)) series.update({ time: row.time, value });
       }
-      histogram?.update(hist(row));
+      const bar = hist(row);
+      if (bar) histogram?.update(bar);
       if (enabled.size) paintLegend();
       if (enabled.has('cdc') && (!same || latestIsFinal || candle.closed)) paintMarkers();
     },

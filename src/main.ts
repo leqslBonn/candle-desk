@@ -337,6 +337,16 @@ function paintConnection() {
   retry.hidden = playing || !['offline', 'error', 'reconnecting'].includes(liveStatus);
 }
 
+/** VWAP starts at 00:00 UTC. On short intervals one page may not reach it, so load older pages until it does. */
+function loadVwapSession(candles: readonly Candle[]) {
+  const first = candles[0]?.time;
+  const latest = candles.at(-1)?.time;
+  if (first === undefined || latest === undefined || intervals[currentInterval].seconds >= 86_400) return;
+  if (!advanced.setup().enabled.includes('vwap') || first <= latest - latest % 86_400) return;
+  // An older page arrives while its own request is still open, so ask for the next page after it closes.
+  setTimeout(() => { if (!replay.active() && history.keys().next().value === first) void activeFeed().loadOlder(); });
+}
+
 function paintHistory(candles: readonly Candle[], resetView = false) {
   const oldest = history.keys().next().value;
   const viewport = chart.timeScale().getVisibleLogicalRange();
@@ -398,6 +408,7 @@ const feedView: FeedView = {
     if (isRatio(currentMarket) && candles.length) fitRatioPrecision(candles.at(-1)!.close);
     if (replay.active()) return;
     paintHistory(candles);
+    loadVwapSession(candles);
     if (receivedAt !== undefined) showQuote(candles.at(-1)!, receivedAt);
     else if (last) showCandle((selectedTime && history.get(selectedTime)) || last);
   },
@@ -617,6 +628,7 @@ reset.addEventListener('click', showRecentRange);
 latestButton.addEventListener('click', () => chart.timeScale().scrollToRealTime());
 retry.addEventListener('click', () => activeFeed().reconnect());
 olderRetry.addEventListener('click', () => void activeFeed().loadOlder(true));
+element<HTMLInputElement>('study-vwap').addEventListener('change', () => { if (!replay.active()) loadVwapSession(visibleBars); });
 window.addEventListener('online', () => activeFeed().reconnect());
 window.addEventListener('offline', () => activeFeed().reconnect());
 document.addEventListener('visibilitychange', () => {

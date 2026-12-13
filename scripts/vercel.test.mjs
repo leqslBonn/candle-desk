@@ -27,6 +27,8 @@ test('Vercel derives the account from the signed Google session rather than requ
   const address = `${origin}/api/candle?deskPath=account`;
   const unauthenticated = await vercel.fetch(new Request(address, { headers: claimedIdentity }));
   assert.equal(unauthenticated.status, 401);
+  const guestMarketCap = await vercel.fetch(new Request(`${origin}/api/candle?deskPath=market-cap`));
+  assert.notEqual(guestMarketCap.status, 401);
 
   const salt = '__Secure-authjs.session-token';
   const cookie = await encode({ secret, salt, token: { sub: 'google:123', email: 'account@example.test' } });

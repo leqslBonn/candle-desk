@@ -163,8 +163,11 @@ function calculate(kind: string, data: Data, period: number): Data {
     const point = numeric(value);
     if (point === null) return null;
     if (kind === 'ema') {
-      average = average === undefined ? point : average + (point - average) * 2 / (period + 1);
-      return average;
+      // Like TradingView's ta.ema: the first value is the simple average of the first `period` values.
+      if (average !== undefined) return average += (point - average) * 2 / (period + 1);
+      sum += point;
+      if (++samples < period) return null;
+      return average = sum / period;
     }
     if (kind === 'rsi') {
       const delta = previous === null ? null : point - previous;

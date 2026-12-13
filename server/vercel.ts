@@ -54,7 +54,8 @@ export default {
     }
     if (!apiPaths.has(url.pathname)) return json({ error: 'Not found' }, 404);
 
-    if (url.pathname !== '/api/ready') {
+    // Readiness and shared market-cap history need no account.
+    if (url.pathname !== '/api/ready' && url.pathname !== '/api/market-cap') {
       const token = auth ? await getToken({ req: restored, secret: auth.secret!, secureCookie: secure }) : null;
       const owner = token?.sub;
       if (!owner?.startsWith('google:')) return json({ error: 'Sign-in required' }, 401);

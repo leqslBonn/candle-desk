@@ -807,3 +807,23 @@ body[data-market-source="ecb"] .legend #close { color: var(--gold); }
   .workspace-app .wordmark > span, .workspace-app .topbar .source { display: none; }
   .workspace-app .topbar-actions { gap: 4px; }
 }
+
+/* TradingView-like chrome on desktop: one tool row above the chart, OHLC drawn over the plot, a slim footer. */
+@media (min-width: 981px) and (min-height: 540px) {
+  .workspace-app .workspace { padding-block: 3px 3px; }
+  .workspace-app .chart-toolbar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 2px 6px; gap: 6px; }
+  .workspace-app .chart-toolbar::-webkit-scrollbar { display: none; }
+  .workspace-app .chart-toolbar > *, .workspace-app .chart-toolbar :is(.chart-title, .chart-actions, .workspace-actions, .intervals) { flex: none; flex-wrap: nowrap; }
+  .workspace-app .chart-toolbar .workspace-actions { padding-inline-start: 6px; }
+  .workspace-app :is(.intervals, .chart-actions, .workspace-actions) button, .workspace-app .chart-toolbar .interval-open { min-height: 26px; padding-inline: 6px; white-space: nowrap; }
+  .workspace-app .chart-content { position: relative; }
+  .workspace-app .legend { position: absolute; z-index: 3; top: 2px; left: 4px; right: 90px; min-height: 0; padding: 0 3px; background: transparent; pointer-events: none; overflow: hidden;
+    text-shadow: 0 0 2px var(--chart-bg), 0 0 2px var(--chart-bg); }
+  .workspace-app .study-readouts { top: 21px; }
+  .workspace-app .older-tools { top: 24px; }
+  .workspace-app .panel-footer { min-height: 26px; padding-block: 0; }
+  .workspace-app .range-tools button { min-height: 22px; padding-block: 0; }
+}
+@media (min-width: 981px) and (min-height: 540px) {
+  .workspace-app .chart-toolbar.has-more { mask-image: linear-gradient(to right, #000 calc(100% - 56px), transparent); }
+}

@@ -693,6 +693,20 @@ async function showRange(seconds: number) {
   rangeStatus.hidden = !seconds || visibleBars[0].time <= start;
   if (!rangeStatus.hidden) rangeStatus.textContent = uiText('แสดงเท่าที่มีข้อมูลโหลดไว้', "Showing all loaded data");
 }
+// The desktop tool row never wraps; a vertical wheel scrolls it sideways to reach the buttons past the edge.
+const chartToolbar = document.querySelector<HTMLElement>('.chart-toolbar');
+chartToolbar?.addEventListener('wheel', (event) => {
+  if (chartToolbar.scrollWidth <= chartToolbar.clientWidth || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
+  chartToolbar.scrollLeft += event.deltaY;
+  event.preventDefault();
+}, { passive: false });
+/** Fade the row's right edge while buttons remain past it. */
+function markToolbarOverflow() {
+  if (!chartToolbar) return;
+  chartToolbar.classList.toggle('has-more', chartToolbar.scrollLeft + chartToolbar.clientWidth < chartToolbar.scrollWidth - 2);
+}
+chartToolbar?.addEventListener('scroll', markToolbarOverflow, { passive: true });
+if (chartToolbar) new ResizeObserver(markToolbarOverflow).observe(chartToolbar);
 element('range-tools').addEventListener('click', (event) => {
   if (!(event.target instanceof Element)) return;
   const button = event.target.closest<HTMLButtonElement>('[data-range]');

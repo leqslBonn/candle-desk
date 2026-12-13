@@ -1,7 +1,7 @@
 # Candle Wolf (Candle Desk)
 
-Last agent · Claude · 2026-12-13 Bangkok · production serves `f446d3b`; local `main` adds the TradingView S-round study polish (not deployed).
-Live · [Candle Wolf on Vercel](https://candle-wolf.vercel.app/) production `dpl_BEaEoAqaj481xcy54niG2BatY7NH` (GitHub `main` `f446d3b`, created with the Vercel connector, team `leqslbonn`, project `prj_F1OwPDQZoU1PAjIyE55rOiGvoqP6`). Previous production `dpl_7fiJTksqMidf4bD1mn19iQk1QZ5u` (`065f168`). Signed-out guests now send one `/api/state` request per load (checked on production: 1 in 36 s). Verified on production at 1366×768: toolbar inside the header, 710/710 px fits, chart 669 px. A git push alone does not deploy. The [ChatGPT Site](https://candle-desk-bonn.leqslbonn.chatgpt.site) is on v22, release `e910cd60a7ce31e30f701740da7b6546935a3ed9`.
+Last agent · Claude · 2026-12-13 Bangkok · production serves the TradingView S-round study polish (`7fe263b`).
+Live · [Candle Wolf on Vercel](https://candle-wolf.vercel.app/) production `dpl_BLGhLW7PmX3xJd8nUS1LGeiV8BoK` (GitHub `main` `7fe263b`, created with the Vercel connector, team `leqslbonn`, project `prj_F1OwPDQZoU1PAjIyE55rOiGvoqP6`). Previous production `dpl_BEaEoAqaj481xcy54niG2BatY7NH` (`f446d3b`). Signed-out guests now send one `/api/state` request per load (checked on production: 1 in 36 s). Verified on production at 1366×768: toolbar inside the header, 710/710 px fits, chart 669 px. A git push alone does not deploy. The [ChatGPT Site](https://candle-desk-bonn.leqslbonn.chatgpt.site) is on v22, release `e910cd60a7ce31e30f701740da7b6546935a3ed9`.
 
 ## Done
 
@@ -30,7 +30,7 @@ Live · [Candle Wolf on Vercel](https://candle-wolf.vercel.app/) production `dpl
 
 ## Next
 
-- Deploy the S-round when the owner approves: bar countdown under the last-price label (`src/bar-countdown.ts`, live/polling only, hidden in replay); RSI 14-bar SMA, dotted 50 and a 30–70 fill; MACD four-color histogram; Bollinger basis line (orange) and fill (`src/band-fill.ts` primitive); Fibonacci prices on each level plus 1.618/2.618/3.618/4.236; CDC lines red fast / blue slow. Checked locally on BTC 1h with a screenshot; tests 32/32. Not done: Heikin Ashi, custom/1M interval, VWAP bands, CDC smoothing/fixed timeframe.
+- S-round is live (production BTC 1h shows the countdown, RSI MA, BB basis and MACD readouts): bar countdown under the last-price label (`src/bar-countdown.ts`, live/polling only, hidden in replay); RSI 14-bar SMA, dotted 50 and a 30–70 fill; MACD four-color histogram; Bollinger basis line (orange) and fill (`src/band-fill.ts` primitive); Fibonacci prices on each level plus 1.618/2.618/3.618/4.236; CDC lines red fast / blue slow. Checked locally on BTC 1h with a screenshot; tests 32/32. Not done: Heikin Ashi, custom/1M interval, VWAP bands, CDC smoothing/fixed timeframe.
 
 - Guest sync fix is live. Before it, guests polled `GET /api/state` every 10 s and got 401 each time; now `DeskState` sets `guest` on 401/404 and background syncs (interval, visibility, online, retry timer) stop until a sync succeeds. Explicit `desk.sync()` calls still run. Checked locally with a mocked 401: one request in 35 s.
 

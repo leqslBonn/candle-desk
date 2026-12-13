@@ -1,7 +1,7 @@
 # Candle Wolf (Candle Desk)
 
-Last agent · Claude · 2026-12-13 Bangkok · app commit `42393b2` (audit fixes 1 to 4), pushed to `origin/main`.
-Live · [Candle Wolf on Vercel](https://candle-wolf.vercel.app/) production `dpl_7ch1jy9279hVRk3N2GQpofMQaob5` (app commit `102a6a1`). Previous production `dpl_EBR69Qy4wrwKV96cPGAXX492eEti`, commit `e280681`. The [ChatGPT Site](https://candle-desk-bonn.leqslbonn.chatgpt.site) is on v22, release `e910cd60a7ce31e30f701740da7b6546935a3ed9`. The push did not deploy: 3 minutes later production still served `chart-Dsgqniop.js` and guest `/api/market-cap` returned 401.
+Last agent · Claude · 2026-12-13 Bangkok · app commit `42393b2` (audit fixes 1 to 4), deployed from `origin/main` at `45923a9`.
+Live · [Candle Wolf on Vercel](https://candle-wolf.vercel.app/) production `dpl_8iCWaK9HFuNcufJS7oAZQgDto1fP` (GitHub `main` `45923a9`, created with the Vercel connector, team `leqslbonn`, project `prj_F1OwPDQZoU1PAjIyE55rOiGvoqP6`). Previous production `dpl_7ch1jy9279hVRk3N2GQpofMQaob5`, app commit `102a6a1`. A git push alone does not deploy. The [ChatGPT Site](https://candle-desk-bonn.leqslbonn.chatgpt.site) is on v22, release `e910cd60a7ce31e30f701740da7b6546935a3ed9`.
 
 ## Done
 
@@ -13,6 +13,7 @@ Live · [Candle Wolf on Vercel](https://candle-wolf.vercel.app/) production `dpl
 
 - OHLC, volume, RSI, Bollinger Bands, VWAP, and the EMA button matched TradingView on every bar compared (BTC, ETH, SOL, BTC perp, NVDA perp, ETH/BTC ratio; 15m to 1y). MACD matched on long histories.
 - After the fixes, monthly BTC MACD Oct 2020 = 1189.29 / 728.08 and Pine EMA20 Mar 2019 = 6830.76, both TradingView's values. Daily MACD 8 Dec is unchanged. CDC on a page with warm-up matched full-history signals exactly for BTC/ETH/SOL 1d and BTC/ETH 4h. Local preview showed VWAP on 1m and the brand above the chart. A natural 1m page that misses 00:00 UTC (after about 15:20 Bangkok) was not tested; a shortened page loaded an older page and showed VWAP.
+- Production serves `chart-DPSpU8eD.js`. As a guest, `/api/market-cap` returns 200 with `X-Vercel-Cache: HIT`, TOTAL3 draws, and BTC 1D shows MACD and CDC. A HEAD request returns 405 by design.
 - TypeScript and all 30 tests passed. The tests need `npm run build` first; without `dist/server/index.js` two files crash.
 - Not verified: 3D bar anchoring (TradingView sells 3D as a paid custom interval), Volume Profile against TradingView on screen, real phones, TradingView's own load speed, histories over 5,000 bars.
 
@@ -32,4 +33,4 @@ Live · [Candle Wolf on Vercel](https://candle-wolf.vercel.app/) production `dpl
 
 ## Open question
 
-- None open. On a new chart, the guest TOTAL history still starts about 12 Dec 2026, and CoinGecko totals run 3 to 9% above TradingView's CRYPTOCAP.
+- TOTAL has only 2 stored samples (12 and 13 Dec) because sampling runs only when someone opens the chart. It needs unattended sampling (for example a Vercel cron) before it is useful. CoinGecko totals also run 3 to 9% above TradingView's CRYPTOCAP.

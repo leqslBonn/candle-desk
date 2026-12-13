@@ -1,7 +1,7 @@
 # Candle Wolf (Candle Desk)
 
-Last agent · Claude · 2026-12-13 Bangkok · production serves the one-row icon header (`065f168`); local `main` adds the guest sync fix (not deployed).
-Live · [Candle Wolf on Vercel](https://candle-wolf.vercel.app/) production `dpl_7fiJTksqMidf4bD1mn19iQk1QZ5u` (GitHub `main` `065f168`, created with the Vercel connector, team `leqslbonn`, project `prj_F1OwPDQZoU1PAjIyE55rOiGvoqP6`). Previous production `dpl_H5XrbVryEodp1nvUTVHbNvGJUeFV` (`83635dc`). Verified on production at 1366×768: toolbar inside the header, 710/710 px fits, chart 669 px. A git push alone does not deploy. The [ChatGPT Site](https://candle-desk-bonn.leqslbonn.chatgpt.site) is on v22, release `e910cd60a7ce31e30f701740da7b6546935a3ed9`.
+Last agent · Claude · 2026-12-13 Bangkok · production serves the guest sync fix (`f446d3b`) on top of the one-row icon header.
+Live · [Candle Wolf on Vercel](https://candle-wolf.vercel.app/) production `dpl_BEaEoAqaj481xcy54niG2BatY7NH` (GitHub `main` `f446d3b`, created with the Vercel connector, team `leqslbonn`, project `prj_F1OwPDQZoU1PAjIyE55rOiGvoqP6`). Previous production `dpl_7fiJTksqMidf4bD1mn19iQk1QZ5u` (`065f168`). Signed-out guests now send one `/api/state` request per load (checked on production: 1 in 36 s). Verified on production at 1366×768: toolbar inside the header, 710/710 px fits, chart 669 px. A git push alone does not deploy. The [ChatGPT Site](https://candle-desk-bonn.leqslbonn.chatgpt.site) is on v22, release `e910cd60a7ce31e30f701740da7b6546935a3ed9`.
 
 ## Done
 
@@ -30,7 +30,7 @@ Live · [Candle Wolf on Vercel](https://candle-wolf.vercel.app/) production `dpl
 
 ## Next
 
-- Deploy the guest sync fix when the owner approves. Before it, guests polled `GET /api/state` every 10 s and got 401 each time; now `DeskState` sets `guest` on 401/404 and background syncs (interval, visibility, online, retry timer) stop until a sync succeeds. Explicit `desk.sync()` calls still run. Checked locally with a mocked 401: one request in 35 s.
+- Guest sync fix is live. Before it, guests polled `GET /api/state` every 10 s and got 401 each time; now `DeskState` sets `guest` on 401/404 and background syncs (interval, visibility, online, retry timer) stop until a sync succeeds. Explicit `desk.sync()` calls still run. Checked locally with a mocked 401: one request in 35 s.
 
 
 ## Still open from before

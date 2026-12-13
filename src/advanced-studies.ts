@@ -192,7 +192,11 @@ export function bindAdvancedStudies(chart: IChartApi, redrawPrice: () => void,
   // of the higher-timeframe bar before the one it falls in, so values never repaint.
   function fixedAt(time: number) {
     const timeframe = fixedMode();
-    if (!timeframe || !fixedBars.length) return undefined;
+    if (!timeframe) return undefined;
+    if (!fixedBars.length) {
+      if (!fixedRequest && Date.now() - fixedLoadedAt > 60_000) void loadFixed();
+      return undefined;
+    }
     let low = 0;
     let high = fixedBars.length - 1;
     if (time < fixedBars[0].time) return undefined;
@@ -215,11 +219,14 @@ export function bindAdvancedStudies(chart: IChartApi, redrawPrice: () => void,
     fixedRequest?.abort();
     const request = new AbortController();
     fixedRequest = request;
+    // EMAs from another symbol or other periods must not colour this chart while the new ones load.
+    if (key !== fixedKey) fixedBars = [];
     fixedKey = key;
     try {
       const rows: unknown = await fetchKlines(new URLSearchParams({ symbol, interval: timeframe, limit: '500' }),
         AbortSignal.any([request.signal, AbortSignal.timeout(9_000)]));
-      if (fixedRequest !== request || !Array.isArray(rows)) return;
+      if (fixedRequest !== request) return;
+      if (!Array.isArray(rows)) throw new Error('Missing fixed timeframe candles');
       const candles = rows.flatMap((row) => Array.isArray(row) ? parseCandle(row) ?? [] : []);
       const pick = (candle: Candle) => settings.source === 'ohlc4' ? (candle.open + candle.high + candle.low + candle.close) / 4
         : settings.source === 'hl2' ? (candle.high + candle.low) / 2 : candle.close;
@@ -242,7 +249,13 @@ export function bindAdvancedStudies(chart: IChartApi, redrawPrice: () => void,
       fixedBars = candles.map((candle, index) => ({ time: candle.time, fast: fast[index], slow: slow[index] }));
       loadRows(history);
       redrawPrice();
-    } catch { /* Keep the chart-timeframe CDC until the fixed timeframe loads. */ } finally {
+    } catch {
+      // Forget the key so the next redraw or setting change tries again, at most once a minute.
+      if (fixedRequest === request) {
+        fixedKey = '';
+        fixedLoadedAt = Date.now();
+      }
+    } finally {
       if (fixedRequest === request) fixedRequest = undefined;
     }
   }

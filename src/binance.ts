@@ -221,7 +221,9 @@ export class BinanceFeed {
 
   private async getCandles(signal: AbortSignal, endTime?: number): Promise<Candle[]> {
     const custom = isCustomInterval(this.interval);
-    const limit = custom ? 1_000 : historySize;
+    // Custom intervals merge several source candles per bar, so first loads and older pages take Binance's maximum;
+    // the 12-second polling refresh only needs the latest page.
+    const limit = custom && (endTime !== undefined || !this.candles.length) ? 1_000 : historySize;
     const query = new URLSearchParams({
       symbol: this.symbol, interval: this.interval === '1y' ? '1M' : sourceInterval(this.interval), limit: String(limit),
     });

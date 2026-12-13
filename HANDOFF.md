@@ -1,6 +1,6 @@
 # Candle Wolf (Candle Desk)
 
-Last agent · Claude · 2026-12-13 Bangkok · production deployed from `e6501ba`; `origin/main` has only this handoff after it.
+Last agent · Claude · 2026-12-13 Bangkok · `origin/main` has the slim desktop chrome commit after production `e6501ba`; it is pushed, not deployed.
 Live · [Candle Wolf on Vercel](https://candle-wolf.vercel.app/) production `dpl_6Cbp71xPCRFdbGR7TeoGDYyjMLnG` (GitHub `main` `e6501ba`, created with the Vercel connector, team `leqslbonn`, project `prj_F1OwPDQZoU1PAjIyE55rOiGvoqP6`). Previous production `dpl_DVVQ8oEMmRvPUc7Zuc2FKgKgsxEG` (`6f3567b`). A git push alone does not deploy. The [ChatGPT Site](https://candle-desk-bonn.leqslbonn.chatgpt.site) is on v22, release `e910cd60a7ce31e30f701740da7b6546935a3ed9`.
 
 ## Done
@@ -11,6 +11,7 @@ Live · [Candle Wolf on Vercel](https://candle-wolf.vercel.app/) production `dpl
 - Price alerts (commit `d2820b1`, deployed): chime, browser notification when the tab is hidden, flashing title, dismiss button, current-price prefill, auto direction, a one-time wrong-side warning, and wick detection from live candle high/low.
 - Share and search (commit `d808d2d`, deployed): Open Graph and Twitter cards with `public/og-image.png` (1200×630, made from a real BTC 1D chart), canonical URLs, `robots.txt`, `sitemap.xml`, roadmap `noindex`. Exported PNGs get a footer with logo, pair, timeframe, UTC time and host. `scripts/build-worker.mjs` now accepts `.xml`.
 - Audit items 7–8 plus owner-requested compact layout (commit `c62c07f`, deployed): the quote row lives in the top bar, chart tools and workspace actions share one wrapping toolbar, the narrow watchlist is `clamp(204px, 15vw, 232px)`. Range buttons switch interval when the range would show under 24 or over 1,500 bars (1D→5m, 1W→1h, 1M→4h, 3M/1Y→1d), then fit the range after the new candles load (`pendingRange` in `src/main.ts`). `index.html` preconnects and prefetches the first klines (`window.__candleWolfKlines`, consumed once in `src/markets.ts`). `vercel.json` caches `/assets/*` immutable for a year.
+- Slim desktop chrome (owner asked for TradingView-like height, not deployed): the chart toolbar never wraps on desktop (wheel scrolls it, `.has-more` fades the edge), OHLC legend overlays the plot top-left, study readouts start at 21px, footer 26px. Chart at 1366×768 grew from 568 to 638 px.
 - True Market Mean checked on owner request: Bitview 72,287 on 8 Dec vs CoinGlass 72,350. The owner's remembered 48,000 is near LTH Realized Price (47,365) or spot.
 
 ## Verification
@@ -28,7 +29,7 @@ Live · [Candle Wolf on Vercel](https://candle-wolf.vercel.app/) production `dpl
 
 ## Next
 
-- All 8 audit items are live. Wait for the owner's next request.
+- Deploy the slim chrome when the owner approves.
 
 ## Still open from before
 

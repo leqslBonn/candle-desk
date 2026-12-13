@@ -1,6 +1,6 @@
 # Candle Wolf (Candle Desk)
 
-Last agent · Claude · 2026-12-13 Bangkok · production deployed from `6f3567b`; `origin/main` has only this handoff after it.
+Last agent · Claude · 2026-12-13 Bangkok · `origin/main` at `c62c07f` plus this handoff. Production is still `6f3567b`; `c62c07f` is pushed, not deployed.
 Live · [Candle Wolf on Vercel](https://candle-wolf.vercel.app/) production `dpl_DVVQ8oEMmRvPUc7Zuc2FKgKgsxEG` (GitHub `main` `6f3567b`, created with the Vercel connector, team `leqslbonn`, project `prj_F1OwPDQZoU1PAjIyE55rOiGvoqP6`). Previous production `dpl_6pygZipeggLUPRCUWVDeSwQirtUr` (`7bb6816`). A git push alone does not deploy. The [ChatGPT Site](https://candle-desk-bonn.leqslbonn.chatgpt.site) is on v22, release `e910cd60a7ce31e30f701740da7b6546935a3ed9`.
 
 ## Done
@@ -10,6 +10,7 @@ Live · [Candle Wolf on Vercel](https://candle-wolf.vercel.app/) production `dpl
 - `.github/workflows/sample-market-cap.yml` (commit `c3ff3b2`) requests `/api/market-cap?sample=<epoch>` six times an hour so TOTAL history grows without visitors. The unique query skips the CDN cache. No scheduled run had happened by 13:20 Bangkok (46 minutes after the push); the owner can start it with Run workflow on GitHub.
 - Price alerts (commit `d2820b1`, deployed): chime, browser notification when the tab is hidden, flashing title, dismiss button, current-price prefill, auto direction, a one-time wrong-side warning, and wick detection from live candle high/low.
 - Share and search (commit `d808d2d`, deployed): Open Graph and Twitter cards with `public/og-image.png` (1200×630, made from a real BTC 1D chart), canonical URLs, `robots.txt`, `sitemap.xml`, roadmap `noindex`. Exported PNGs get a footer with logo, pair, timeframe, UTC time and host. `scripts/build-worker.mjs` now accepts `.xml`.
+- Audit items 7–8 plus owner-requested compact layout (commit `c62c07f`, not deployed): the quote row lives in the top bar, chart tools and workspace actions share one wrapping toolbar, the narrow watchlist is `clamp(204px, 15vw, 232px)`. Range buttons switch interval when the range would show under 24 or over 1,500 bars (1D→5m, 1W→1h, 1M→4h, 3M/1Y→1d), then fit the range after the new candles load (`pendingRange` in `src/main.ts`). `index.html` preconnects and prefetches the first klines (`window.__candleWolfKlines`, consumed once in `src/markets.ts`). `vercel.json` caches `/assets/*` immutable for a year.
 - True Market Mean checked on owner request: Bitview 72,287 on 8 Dec vs CoinGlass 72,350. The owner's remembered 48,000 is near LTH Realized Price (47,365) or spot.
 
 ## Verification
@@ -21,13 +22,14 @@ Live · [Candle Wolf on Vercel](https://candle-wolf.vercel.app/) production `dpl
 - Production serves `chart-C-Uoh_vM.js` with the alert code. As a guest, the alert price fills with the live price and the direction follows the typed level.
 - Production serves the share tags, `/og-image.png`, `/robots.txt`, `/sitemap.xml`, and roadmap `noindex` (checked with curl). LINE/Facebook previews were not checked.
 - Local preview: all 16 share tags present; the exported PNG footer shows logo, `BTC/USDT · 1D · <UTC time>` and the host. Both builds pass. `npm run build:vercel` replaces `dist`, so run `npm run build` again before the tests.
+- Local preview of `c62c07f`: one klines request on load (prefetch used), range 1D shows 24 h of 5m bars, chart height at 1100×700 grew from 456 to 500 px, no clipped watchlist rows at 1100 or 1366 px, mobile header fits one row, CLS 0 unthrottled. Production immutable caching and real-phone speed are unverified.
 - TypeScript and all 32 tests passed. The tests need `npm run build` first; without `dist/server/index.js` two files crash.
 - Not verified: 3D bar anchoring (TradingView sells 3D as a paid custom interval), Volume Profile against TradingView on screen, real phones, TradingView's own load speed, histories over 5,000 bars.
 
-## Next (remaining audit fixes, in order)
+## Next
 
-1. Range buttons 1D/1W should switch to a smaller interval.
-2. Mobile speed: fetch klines from the HTML head (measured 28% faster first candle), reserve quote-row height (CLS 0.193), and set immutable caching for `/assets/*` in `vercel.json`.
+- Deploy `c62c07f` when the owner approves, then check `/assets/*` cache headers and the layout on production.
+- All 8 audit items are done once deployed.
 
 ## Still open from before
 

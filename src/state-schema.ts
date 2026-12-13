@@ -1,6 +1,10 @@
 import { isInterval, type Interval } from './timeframes';
 import { forexMarket } from './fx-markets';
 import type { CdcSettings } from './market-studies';
+
+/** Timeframes offered for CDC ActionZone's fixed timeframe mode. */
+export const cdcTimeframes = ['1h', '4h', '1d', '1w'] as const;
+export type CdcTimeframe = typeof cdcTimeframes[number];
 import { validVolumeProfile, type VolumeProfileSettings } from './volume-profile';
 import { btcCostKeys, type BtcCostKey } from './btc-costs';
 import { ratioLegs } from './ratio';
@@ -119,9 +123,12 @@ export function isSavedLayout(value: StateValue): value is SavedLayout {
 
 export function validCdcSettings(value: unknown): value is CdcSettings {
   if (!value || typeof value !== 'object') return false;
-  const { fast, slow, source } = value as CdcSettings;
+  const { fast, slow, source, smoothing, timeframe } = value as CdcSettings;
+  // smoothing and timeframe arrived later; settings saved before them stay valid.
   return Number.isInteger(fast) && fast >= 1 && fast <= 100 && Number.isInteger(slow)
-    && slow > fast && slow <= 300 && ['close', 'hl2', 'ohlc4'].includes(source);
+    && slow > fast && slow <= 300 && ['close', 'hl2', 'ohlc4'].includes(source)
+    && (smoothing === undefined || (Number.isInteger(smoothing) && smoothing >= 1 && smoothing <= 100))
+    && (timeframe === undefined || (cdcTimeframes as readonly string[]).includes(timeframe));
 }
 
 function validStudySetup(value: unknown): value is StudySetup {

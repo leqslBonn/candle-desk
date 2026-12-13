@@ -29,3 +29,41 @@ test('VWAP bands are one volume-weighted standard deviation around VWAP and rest
   assert.equal(rows[2].vwap, 50);
   assert.equal(rows[2].vwapUpper, 50);
 });
+
+function series(count) {
+  return Array.from({ length: count }, (_, index) => {
+    const close = 100 + 10 * Math.sin(index / 5) + index / 3;
+    return { time: day + index * 3_600, open: close - 1, high: close + 2, low: close - 2, close, volume: 1 };
+  });
+}
+
+test('CDC settings saved before smoothing existed give the same rows as smoothing 1', () => {
+  const candles = series(80);
+  const old = rowsFor(candles);
+  const smoothed = rowsFor(candles, { ...settings, smoothing: 1 });
+  assert.deepEqual(smoothed.map((row) => [row.cdcFast, row.cdcSlow, row.zone]), old.map((row) => [row.cdcFast, row.cdcSlow, row.zone]));
+});
+
+test('CDC smoothing feeds an EMA of the source into both EMAs and the zone test', () => {
+  const rows = rowsFor(series(80), { ...settings, smoothing: 3 });
+  assert.equal(rows[1].xPrice, undefined);
+  assert.ok(rows[2].xPrice !== undefined);
+  // The fast EMA seeds once 12 smoothed prices exist: bars 2..13.
+  assert.equal(rows[12].cdcFast, undefined);
+  assert.ok(rows[13].cdcFast !== undefined);
+});
+
+test('CDC fixed timeframe uses the supplied higher-timeframe EMAs as they are when smoothing is 1', () => {
+  const rows = [];
+  series(3).forEach((candle, index) => rows.push(studyRow(candle, rows, index, { ...settings, timeframe: '1d' }, { fast: 105, slow: 100 })));
+  assert.equal(rows[2].cdcFast, 105);
+  assert.equal(rows[2].cdcSlow, 100);
+});
+
+test('saved CDC settings without smoothing or timeframe still validate', async () => {
+  const { validCdcSettings } = await import('../src/state-schema.ts');
+  assert.equal(validCdcSettings({ fast: 12, slow: 26, source: 'close' }), true);
+  assert.equal(validCdcSettings({ fast: 12, slow: 26, source: 'close', smoothing: 3, timeframe: '1d' }), true);
+  assert.equal(validCdcSettings({ fast: 12, slow: 26, source: 'close', smoothing: 0 }), false);
+  assert.equal(validCdcSettings({ fast: 12, slow: 26, source: 'close', timeframe: '2d' }), false);
+});

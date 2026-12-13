@@ -609,7 +609,7 @@ function selectMarket(market: Market, interval: Interval) {
   volumeSeries.setData([]);
   indicators.setData([]);
   pine.setData([], forex);
-  advanced.setInterval(intervals[interval].seconds, forex);
+  advanced.setInterval(intervals[interval].seconds, forex, market.symbol, hasBinanceBars(market));
   advanced.setData([]);
   mvrv.setMarket(market.symbol, interval);
   btcCosts.setMarket(market.symbol, interval);

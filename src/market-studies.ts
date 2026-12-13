@@ -1,5 +1,6 @@
 import { uiText } from './language';
 import type { Candle } from './binance';
+import type { CdcTimeframe } from './state-schema';
 
 export const zones = {
   green: { name: uiText('เขียว', "Green"), color: '#38d887' },
@@ -11,7 +12,15 @@ export const zones = {
 } as const;
 type Zone = keyof typeof zones;
 type CdcSignal = 'buy' | 'sell';
-export interface CdcSettings { fast: number; slow: number; source: 'close' | 'hl2' | 'ohlc4' }
+export interface CdcSettings {
+  fast: number;
+  slow: number;
+  source: 'close' | 'hl2' | 'ohlc4';
+  /** CDC V3 "Smoothing period": xPrice = EMA(source, smoothing). 1 or missing means no smoothing. */
+  smoothing?: number;
+  /** CDC V3 fixed timeframe mode: the EMAs come from this timeframe's previous closed bar. */
+  timeframe?: CdcTimeframe;
+}
 
 export interface StudyRow {
   time: Candle['time'];
@@ -32,6 +41,12 @@ export interface StudyRow {
   vwapUpper?: number;
   vwapLower?: number;
   baseSum: number;
+  xPrice?: number;
+  xSum: number;
+  xCount: number;
+  fixedFastSum: number;
+  fixedSlowSum: number;
+  fixedCount: number;
   macdSum: number;
   ema12?: number;
   ema26?: number;
@@ -71,7 +86,9 @@ export function cdcZone(value: number, fast: number, slow: number): Zone | undef
   }
 }
 
-export function studyRow(candle: Candle, rows: StudyRow[], index: number, settings: CdcSettings): StudyRow {
+/** `fixed` is the fixed-timeframe EMA pair for this bar (the previous closed higher-timeframe bar). */
+export function studyRow(candle: Candle, rows: StudyRow[], index: number, settings: CdcSettings,
+  fixed?: { fast: number; slow: number }): StudyRow {
   const previous = rows[index - 1];
   const { close, open, high, low, time, volume } = candle;
   const sum = (previous?.sum ?? 0) + close;
@@ -101,9 +118,24 @@ export function studyRow(candle: Candle, rows: StudyRow[], index: number, settin
     : settings.source === 'hl2' ? (high + low) / 2 : close;
   const baseSum = (previous?.baseSum ?? 0) + base;
   const baseWindow = (period: number) => () => baseSum - (rows[index - period]?.baseSum ?? 0);
-  const cdcFast = nextEma(base, settings.fast, count, baseWindow(settings.fast), previous?.cdcFast);
-  const cdcSlow = nextEma(base, settings.slow, count, baseWindow(settings.slow), previous?.cdcSlow);
-  const zone = cdcFast === undefined || cdcSlow === undefined ? undefined : cdcZone(base, cdcFast, cdcSlow);
+  // CDC V3: xPrice = ema(src, smoothing); the EMAs and the zones both use xPrice.
+  const smoothing = settings.smoothing ?? 1;
+  const xPrice = smoothing > 1 ? nextEma(base, smoothing, count, baseWindow(smoothing), previous?.xPrice) : base;
+  const xSum = (previous?.xSum ?? 0) + (xPrice ?? 0);
+  const xCount = (previous?.xCount ?? 0) + (xPrice === undefined ? 0 : 1);
+  const xWindow = (period: number) => () => xSum - (rows[index - period]?.xSum ?? 0);
+  const fixedFastSum = (previous?.fixedFastSum ?? 0) + (fixed?.fast ?? 0);
+  const fixedSlowSum = (previous?.fixedSlowSum ?? 0) + (fixed?.slow ?? 0);
+  const fixedCount = fixed ? (previous?.fixedCount ?? 0) + 1 : 0;
+  // Fixed mode: FastMA = ema(security(tf, ema(src, fast)[1]), smoothing).
+  const fixedEma = (value: number | undefined, sum: number, key: 'fixedFastSum' | 'fixedSlowSum', last?: number) =>
+    value === undefined ? undefined : smoothing <= 1 ? value
+      : nextEma(value, smoothing, fixedCount, () => sum - (rows[index - smoothing]?.[key] ?? 0), fixedCount > smoothing ? last : undefined);
+  const cdcFast = settings.timeframe ? fixedEma(fixed?.fast, fixedFastSum, 'fixedFastSum', previous?.cdcFast)
+    : xPrice === undefined ? undefined : nextEma(xPrice, settings.fast, xCount, xWindow(settings.fast), previous?.cdcFast);
+  const cdcSlow = settings.timeframe ? fixedEma(fixed?.slow, fixedSlowSum, 'fixedSlowSum', previous?.cdcSlow)
+    : xPrice === undefined ? undefined : nextEma(xPrice, settings.slow, xCount, xWindow(settings.slow), previous?.cdcSlow);
+  const zone = cdcFast === undefined || cdcSlow === undefined || xPrice === undefined ? undefined : cdcZone(xPrice, cdcFast, cdcSlow);
   // Transitional zones retain the previous directional signal.
   const cdcBias = zone === 'green' ? 'buy' : zone === 'red' ? 'sell' : previous?.cdcBias;
   return {
@@ -113,7 +145,7 @@ export function studyRow(candle: Candle, rows: StudyRow[], index: number, settin
     vwap,
     vwapUpper: vwap === undefined || vwapDev === undefined ? undefined : vwap + vwapDev,
     vwapLower: vwap === undefined || vwapDev === undefined ? undefined : vwap - vwapDev,
-    baseSum, macdSum, ema12, ema26, macd, signal,
+    baseSum, xPrice, xSum, xCount, fixedFastSum, fixedSlowSum, fixedCount, macdSum, ema12, ema26, macd, signal,
     histogram: macd === undefined || signal === undefined ? undefined : macd - signal, cdcFast, cdcSlow,
     // The first zone is a starting state, not a crossover: CDC signals need an earlier opposite bias.
     zone, cdcBias, cdcSignal: previous?.cdcBias && cdcBias !== previous.cdcBias ? cdcBias : undefined,

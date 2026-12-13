@@ -492,6 +492,8 @@
           <label>EMA เร็ว <input id="cdc-fast" type="number" min="1" max="100" value="12"></label>
           <label>EMA ช้า <input id="cdc-slow" type="number" min="2" max="300" value="26"></label>
           <label>ข้อมูลราคา <select id="cdc-source"><option value="close">Close</option><option value="hl2">HL2</option><option value="ohlc4">OHLC4</option></select></label>
+          <label>ค่า Smoothing <input id="cdc-smoothing" type="number" min="1" max="100" value="1" title="1 = ไม่ปรับให้เรียบ"></label>
+          <label>Timeframe คงที่ <select id="cdc-timeframe"><option value="">ตามกราฟ</option><option value="1h">1 ชม.</option><option value="4h">4 ชม.</option><option value="1d">1 วัน</option><option value="1w">1 สัปดาห์</option></select></label>
           <label class="desk-check"><input id="cdc-markers" type="checkbox" checked> <span>แสดงจุด<span class="cdc-key cdc-buy">ซื้อ</span> / <span class="cdc-key cdc-sell">ขาย</span></span></label>
           <a href="https://www.tradingview.com/script/rGpAOoLi-CDC-ActionZone-V3-2020/" target="_blank" rel="noopener">CDC ActionZone V3 2020 โดย piriya33</a>
           <span id="cdc-error" role="status"></span>

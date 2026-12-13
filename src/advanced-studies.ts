@@ -1,7 +1,8 @@
 import { uiText } from './language';
-import { HistogramSeries, LineSeries, type IChartApi, type ISeriesApi, type SeriesMarker, type Time } from 'lightweight-charts';
+import { HistogramSeries, LineSeries, LineType, type IChartApi, type ISeriesApi, type SeriesMarker, type Time } from 'lightweight-charts';
 import { studyRow, zones, type CdcSettings, type StudyRow } from './market-studies';
-import type { Candle } from './binance';
+import { intervals, parseCandle, type Candle } from './binance';
+import { fetchKlines } from './markets';
 import { balanceStudyPanes } from './study-panes';
 import { chartColors } from './chart-theme';
 import { BandFill } from './band-fill';
@@ -37,6 +38,8 @@ export function bindAdvancedStudies(chart: IChartApi, redrawPrice: () => void,
   const cdcFast = document.querySelector<HTMLInputElement>('#cdc-fast')!;
   const cdcSlow = document.querySelector<HTMLInputElement>('#cdc-slow')!;
   const cdcSource = document.querySelector<HTMLSelectElement>('#cdc-source')!;
+  const cdcSmoothing = document.querySelector<HTMLInputElement>('#cdc-smoothing')!;
+  const cdcTimeframe = document.querySelector<HTMLSelectElement>('#cdc-timeframe')!;
   const cdcMarkers = document.querySelector<HTMLInputElement>('#cdc-markers')!;
   const error = document.getElementById('cdc-error')!;
   const studies = advancedStudyKeys;
@@ -53,6 +56,13 @@ export function bindAdvancedStudies(chart: IChartApi, redrawPrice: () => void,
   let selected: Time | undefined;
   let intraday = true;
   let referenceOnly = false;
+  let symbol = '';
+  let binance = false;
+  // Fixed timeframe mode: EMA values per higher-timeframe bar, fetched from Binance for this symbol.
+  let fixedBars: { time: number; fast?: number; slow?: number }[] = [];
+  let fixedKey = '';
+  let fixedRequest: AbortController | undefined;
+  let fixedLoadedAt = 0;
   let confirmLatest = false;
   let saved: Study[] = [];
   try {
@@ -65,6 +75,8 @@ export function bindAdvancedStudies(chart: IChartApi, redrawPrice: () => void,
     cdcFast.value = String(settings.fast);
     cdcSlow.value = String(settings.slow);
     cdcSource.value = settings.source;
+    cdcSmoothing.value = String(settings.smoothing ?? 1);
+    cdcTimeframe.value = settings.timeframe ?? '';
   }
   showCdcSettings();
 
@@ -168,12 +180,83 @@ export function bindAdvancedStudies(chart: IChartApi, redrawPrice: () => void,
         ? [] : [{ time: row.time, value }];
     }));
   }
+  /** Fixed timeframe needs Binance candles; other markets fall back to the chart timeframe. */
+  function fixedMode() {
+    return enabled.has('cdc') && binance && !referenceOnly ? settings.timeframe : undefined;
+  }
+  function effectiveSettings(): CdcSettings {
+    const timeframe = fixedMode();
+    return { ...settings, source: referenceOnly ? 'close' : settings.source, timeframe };
+  }
+  // CDC V3 reads ema(src)[1] from the fixed timeframe with lookahead on: each chart bar uses the EMAs
+  // of the higher-timeframe bar before the one it falls in, so values never repaint.
+  function fixedAt(time: number) {
+    const timeframe = fixedMode();
+    if (!timeframe || !fixedBars.length) return undefined;
+    let low = 0;
+    let high = fixedBars.length - 1;
+    if (time < fixedBars[0].time) return undefined;
+    while (low < high) {
+      const middle = Math.ceil((low + high) / 2);
+      if (fixedBars[middle].time <= time) low = middle;
+      else high = middle - 1;
+    }
+    if (low === fixedBars.length - 1 && time >= fixedBars[low].time + intervals[timeframe].seconds
+      && Date.now() - fixedLoadedAt > 60_000) void loadFixed(true);
+    const { fast, slow } = fixedBars[low - 1] ?? {};
+    return fast === undefined || slow === undefined ? undefined : { fast, slow };
+  }
+  async function loadFixed(force = false) {
+    const timeframe = fixedMode();
+    const key = timeframe ? `${symbol}|${timeframe}|${settings.source}|${settings.fast}|${settings.slow}` : '';
+    if (!timeframe) { fixedRequest?.abort(); fixedBars = []; fixedKey = ''; return; }
+    if (key === fixedKey && !force) return;
+    if (fixedRequest && key === fixedKey) return;
+    fixedRequest?.abort();
+    const request = new AbortController();
+    fixedRequest = request;
+    fixedKey = key;
+    try {
+      const rows: unknown = await fetchKlines(new URLSearchParams({ symbol, interval: timeframe, limit: '500' }),
+        AbortSignal.any([request.signal, AbortSignal.timeout(9_000)]));
+      if (fixedRequest !== request || !Array.isArray(rows)) return;
+      const candles = rows.flatMap((row) => Array.isArray(row) ? parseCandle(row) ?? [] : []);
+      const pick = (candle: Candle) => settings.source === 'ohlc4' ? (candle.open + candle.high + candle.low + candle.close) / 4
+        : settings.source === 'hl2' ? (candle.high + candle.low) / 2 : candle.close;
+      const ema = (period: number) => {
+        let value: number | undefined;
+        let sum = 0;
+        return candles.map((candle, index) => {
+          const price = pick(candle);
+          if (value !== undefined) value += (price - value) * 2 / (period + 1);
+          else {
+            sum += price;
+            if (index + 1 === period) value = sum / period;
+          }
+          return value;
+        });
+      };
+      const fast = ema(settings.fast);
+      const slow = ema(settings.slow);
+      fixedLoadedAt = Date.now();
+      fixedBars = candles.map((candle, index) => ({ time: candle.time, fast: fast[index], slow: slow[index] }));
+      loadRows(history);
+      redrawPrice();
+    } catch { /* Keep the chart-timeframe CDC until the fixed timeframe loads. */ } finally {
+      if (fixedRequest === request) fixedRequest = undefined;
+    }
+  }
+  function nextRow(candle: Candle, index: number) {
+    return studyRow(candle, rows, index, effectiveSettings(), fixedAt(candle.time));
+  }
   function loadRows(candles: readonly Candle[]) {
     history = [...candles];
     rows = [];
     if (!candles.length) selected = undefined;
-    const source: CdcSettings = referenceOnly ? { ...settings, source: 'close' } : settings;
-    candles.forEach((candle, index) => rows.push(studyRow(candle, rows, index, source)));
+    candles.forEach((candle, index) => rows.push(nextRow(candle, index)));
+    // CDC V3 draws step lines in fixed timeframe mode.
+    const lineType = fixedMode() ? LineType.WithSteps : LineType.Simple;
+    enabled.get('cdc')?.forEach(({ series }) => series.applyOptions({ lineType }));
     byTime = new Map(rows.map((row) => [row.time, row]));
     for (const lines of enabled.values()) lines.forEach(assign);
     histogram?.setData(histData());
@@ -218,7 +301,7 @@ export function bindAdvancedStudies(chart: IChartApi, redrawPrice: () => void,
     }
     cdcSettings.hidden = !enabled.has('cdc');
     paintLegend();
-    if (study === 'cdc') { redrawPrice(); paintMarkers(); }
+    if (study === 'cdc') { void loadFixed(); loadRows(history); redrawPrice(); }
   }
 
   for (const study of studies) {
@@ -233,8 +316,10 @@ export function bindAdvancedStudies(chart: IChartApi, redrawPrice: () => void,
     for (const { button, input } of basic) input.checked = button.getAttribute('aria-pressed') === 'true';
     dialog.showModal();
   });
-  for (const field of [cdcFast, cdcSlow, cdcSource]) field.addEventListener('change', () => {
-    const value = { fast: Number(cdcFast.value), slow: Number(cdcSlow.value), source: cdcSource.value as CdcSettings['source'] };
+  for (const field of [cdcFast, cdcSlow, cdcSource, cdcSmoothing, cdcTimeframe]) field.addEventListener('change', () => {
+    const value: CdcSettings = { fast: Number(cdcFast.value), slow: Number(cdcSlow.value), source: cdcSource.value as CdcSettings['source'],
+      smoothing: Number(cdcSmoothing.value) };
+    if (cdcTimeframe.value) value.timeframe = cdcTimeframe.value as CdcSettings['timeframe'];
     if (!validCdcSettings(value)) {
       error.textContent = uiText('EMA เร็วต้องต่ำกว่า EMA ช้า และอยู่ในช่วงที่กำหนด', "Fast EMA must be below slow EMA and both must be within their allowed ranges.");
       return;
@@ -243,6 +328,7 @@ export function bindAdvancedStudies(chart: IChartApi, redrawPrice: () => void,
     settings = value;
     loadRows(history);
     redrawPrice();
+    void loadFixed();
   });
   cdcMarkers.addEventListener('change', () => { paintMarkers(); paintLegend(); });
   chart.subscribeCrosshairMove(({ time }) => {
@@ -276,10 +362,14 @@ export function bindAdvancedStudies(chart: IChartApi, redrawPrice: () => void,
       }
       loadRows(history);
       redrawPrice();
+      void loadFixed();
     },
-    setInterval(seconds: number, referenceRates = false) {
+    setInterval(seconds: number, referenceRates = false, market = '', binanceBars = false) {
       intraday = seconds < 86_400;
       referenceOnly = referenceRates;
+      symbol = market;
+      binance = binanceBars;
+      void loadFixed();
     },
     setData(candles: readonly Candle[], latestIsFinal = false) {
       confirmLatest = latestIsFinal;
@@ -290,7 +380,7 @@ export function bindAdvancedStudies(chart: IChartApi, redrawPrice: () => void,
       const same = history.at(-1)?.time === candle.time;
       const index = same ? history.length - 1 : history.length;
       history[index] = candle;
-      const row = studyRow(candle, rows, index, referenceOnly ? { ...settings, source: 'close' } : settings);
+      const row = nextRow(candle, index);
       rows[index] = row;
       byTime.set(row.time, row);
       for (const lines of enabled.values()) for (const { field, series } of lines) {

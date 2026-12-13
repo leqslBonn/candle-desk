@@ -61,6 +61,8 @@ const clockSeconds = new Intl.DateTimeFormat('en-GB', { ...zone, hour: '2-digit'
 const month = new Intl.DateTimeFormat('en-GB', { ...zone, month: 'short' });
 const day = new Intl.DateTimeFormat('en-GB', { ...zone, day: 'numeric', month: 'short' });
 const year = new Intl.DateTimeFormat('en-GB', { ...zone, year: 'numeric' });
+// Monthly candles open at 00:00 UTC on the 1st, so name the month in UTC.
+const monthYear = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', month: 'short', year: 'numeric' });
 
 const chartElement = element('chart');
 bindLanguage(element<HTMLButtonElement>('language-toggle'));
@@ -99,7 +101,7 @@ const chart = createChart(chartElement, {
     tickMarkFormatter,
   },
   localization: { timeFormatter: (time: Time) => (
-    document.body.dataset.marketPeriod === '1y' ? year
+    document.body.dataset.marketPeriod === '1y' ? year : document.body.dataset.marketPeriod === '1M' ? monthYear
       : document.body.dataset.marketSource === 'ecb' ? dateOnly : fullDate
   ).format(asDate(time)) },
 });
@@ -190,8 +192,7 @@ enablePricePan(chart, drawings.canPanPrice);
 const indicators = bindIndicators(chart, (value) => formatPrice(value, currentMarket.digits));
 bindBarCountdown(chart, priceSeries, chartElement, () => ({
   bar: chartView.displayedBar(visibleBars.at(-1)),
-  seconds: intervals[currentInterval].seconds,
-  yearly: currentInterval === '1y',
+  interval: currentInterval,
   live: (liveStatus === 'live' || liveStatus === 'polling') && !replay.active(),
 }));
 const pine = bindPineChart(chart, (value) => formatPrice(value, currentMarket.digits), () => rememberStudies());
@@ -282,7 +283,7 @@ const replay = bindReplay(chart, () => liveBars, {
 });
 
 function showCandle(candle: Candle) {
-  legend.time.textContent = (currentInterval === '1y' ? year : isForex(currentMarket) ? dateOnly : fullDate).format(asDate(candle.time));
+  legend.time.textContent = (currentInterval === '1y' ? year : currentInterval === '1M' ? monthYear : isForex(currentMarket) ? dateOnly : fullDate).format(asDate(candle.time));
   legend.open.textContent = formatPrice(candle.open, currentMarket.digits);
   legend.high.textContent = formatPrice(candle.high, currentMarket.digits);
   legend.low.textContent = formatPrice(candle.low, currentMarket.digits);

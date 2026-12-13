@@ -3,7 +3,7 @@ import { BaselineSeries, LineSeries, LineStyle, LineType, type IChartApi, type I
 import type { Candle } from './binance';
 import { dailyPointAtCandle, loadMvrv, type MvrvObservation } from './mvrv';
 import { balanceStudyPanes } from './study-panes';
-import { intervals, type Interval } from './timeframes';
+import { candleClose, intervals, type Interval } from './timeframes';
 
 const preferenceKey = 'candle-desk.study-mvrv.v1';
 const cacheKey = 'candle-desk.mvrv-data.v2';
@@ -84,7 +84,7 @@ export function bindMvrvStudy(chart: IChartApi) {
   }
 
   function project(candle: Candle, now: number) {
-    return dailyPointAtCandle(points, candle.time, intervals[interval].seconds, interval === '1y', now);
+    return dailyPointAtCandle(points, candle.time, candleClose(candle.time, interval) - candle.time, false, now);
   }
 
   function render() {

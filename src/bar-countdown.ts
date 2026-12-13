@@ -1,18 +1,16 @@
 import type { IChartApi, ISeriesApi } from 'lightweight-charts';
 import type { Candle } from './binance';
+import { candleClose, type Interval } from './timeframes';
 import { chartColors } from './chart-theme';
 
 export interface CountdownState {
   bar?: Candle;
-  seconds: number;
-  yearly: boolean;
+  interval: Interval;
   live: boolean;
 }
 
-function closeTime({ bar, seconds, yearly }: CountdownState) {
-  if (!bar) return undefined;
-  if (!yearly) return bar.time + seconds;
-  return Date.UTC(new Date(bar.time * 1_000).getUTCFullYear() + 1, 0, 1) / 1_000;
+function closeTime({ bar, interval }: CountdownState) {
+  return bar ? candleClose(bar.time, interval) : undefined;
 }
 
 export function countdownText(remaining: number) {

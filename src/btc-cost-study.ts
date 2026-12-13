@@ -3,7 +3,7 @@ import { LineSeries, LineType, type IChartApi, type ISeriesApi, type Time } from
 import type { Candle } from './binance';
 import { btcCostKeys, loadBtcCosts, parseBtcCosts, type BtcCostKey, type BtcCosts } from './btc-costs';
 import { dailyPointAtCandle, type DailyPoint } from './mvrv';
-import { intervals, type Interval } from './timeframes';
+import { candleClose, intervals, type Interval } from './timeframes';
 
 const settingsKey = 'candle-desk.btc-costs.v1';
 const cacheKey = 'candle-desk.btc-cost-data.v1';
@@ -67,7 +67,7 @@ export function bindBtcCosts(chart: IChartApi) {
   }
 
   function project(key: BtcCostKey, candle: Candle, now: number) {
-    return dailyPointAtCandle(points?.[key] ?? [], candle.time, intervals[interval].seconds, interval === '1y', now);
+    return dailyPointAtCandle(points?.[key] ?? [], candle.time, candleClose(candle.time, interval) - candle.time, false, now);
   }
 
   function render() {

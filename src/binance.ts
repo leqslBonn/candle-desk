@@ -1,6 +1,6 @@
 import type { UTCTimestamp } from 'lightweight-charts';
 import { contractSymbol, fetchKlines, isFuturesSymbol } from './markets';
-import { intervals, type Interval } from './timeframes';
+import { candleClose, type Interval } from './timeframes';
 import { annualCandles } from './annual-candles';
 
 export { intervals, type Interval } from './timeframes';
@@ -188,14 +188,13 @@ export class BinanceFeed {
       if (!candles.length) throw new Error('Missing Binance candles');
       const stream = this.latestStream;
       const latest = candles.at(-1)!;
-      const step = intervals[this.interval].seconds;
       if (stream && (this.streamRevision !== revision || stream.time > latest.time)) {
         if (stream.time === latest.time) candles[candles.length - 1] = stream;
-        if (stream.time === latest.time + step) candles.push(stream);
+        if (stream.time === candleClose(latest.time, this.interval)) candles.push(stream);
       }
       const previous = this.candles.at(-1);
       if (!previous || candles.at(-1)!.time >= previous.time) {
-        if (previous && candles[0].time > previous.time + step) {
+        if (previous && candles[0].time > candleClose(previous.time, this.interval)) {
           this.olderRequest?.abort();
           this.olderRequest = undefined;
           this.setHistoryStatus('idle');
@@ -254,7 +253,7 @@ export class BinanceFeed {
       if (!candle || !previous || candle.time < previous.time) return;
       this.latestStream = candle;
       this.streamRevision++;
-      if (candle.time > previous.time + intervals[this.interval].seconds) {
+      if (candle.time > candleClose(previous.time, this.interval)) {
         this.lastStreamAt = 0;
         this.view.status('reconnecting');
         if (Date.now() - this.lastAttemptAt >= refreshMs - 100) void this.refresh(generation);

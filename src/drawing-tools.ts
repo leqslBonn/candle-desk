@@ -4,6 +4,7 @@ import { distance, distanceToSegment, drawingColor, drawingNames as names, makeS
 import { anchorCount, drawingNamespace, isDrawing, isDrawingStyle, type Anchor, type Drawing, type DrawingKind, type DrawingStyle } from './state-schema';
 import type { DeskState } from './state-store';
 import type { Candle, Interval } from './binance';
+import { addBars, barsBetween } from './timeframes';
 import { bindDrawingPanel } from './drawing-panel';
 
 type Mode = DrawingKind | 'cursor';
@@ -39,8 +40,7 @@ export function bindDrawingTools(chart: IChartApi, series: ISeriesApi<'Candlesti
   let locations = new Map<string, string>();
   let symbol = '';
   let scope = '';
-  let step = 3_600;
-  let yearly = false;
+  let period: Interval = '1h';
   let height = 0;
   let undo: Edit[] = [];
   let redo: Edit[] = [];
@@ -53,9 +53,7 @@ export function bindDrawingTools(chart: IChartApi, series: ISeriesApi<'Candlesti
     const oldest = bars[0];
     const newest = bars.at(-1);
     if (!oldest || !newest) return null;
-    const difference = (base: number) => yearly
-      ? new Date(time * 1_000).getUTCFullYear() - new Date(base * 1_000).getUTCFullYear()
-      : (time - base) / step;
+    const difference = (base: number) => barsBetween(base, time, period);
     if (time < oldest.time) return timeScale.logicalToCoordinate(difference(oldest.time) as Logical);
     if (time > newest.time) {
       return timeScale.logicalToCoordinate((bars.length - 1 + difference(newest.time)) as Logical);
@@ -103,9 +101,7 @@ export function bindDrawingTools(chart: IChartApi, series: ISeriesApi<'Candlesti
     const candle = bars[index];
     const base = index < 0 ? oldest.time : newest.time;
     const offset = index < 0 ? index : index - bars.length + 1;
-    const time = candle?.time ?? (yearly
-      ? Date.UTC(new Date(base * 1_000).getUTCFullYear() + offset, 0, 1) / 1_000
-      : base + offset * step);
+    const time = candle?.time ?? addBars(base, offset, period);
     const anchoredPrice = magnet && snap && candle ? snapPrice(point, candle, price) : price;
     return time > 0 && anchoredPrice > 0 && (cutoff === undefined || time <= cutoff)
       ? { time, price: anchoredPrice } : undefined;
@@ -121,7 +117,7 @@ export function bindDrawingTools(chart: IChartApi, series: ISeriesApi<'Candlesti
         return price > 0 ? series.priceToCoordinate(price) : null;
       } : undefined;
     const priceLabel = fib ? (ratio: number) => series.priceFormatter().format(fibPrice(ratio)) : undefined;
-    const measurement = kind === 'measure' ? uiText(`${((b.price / a.price - 1) * 100).toFixed(2)}% · ${Math.round(Math.abs(b.time - a.time) / step)} แท่ง`, `${((b.price / a.price - 1) * 100).toFixed(2)}% · ${Math.round(Math.abs(b.time - a.time) / step)} bars`)
+    const measurement = kind === 'measure' ? uiText(`${((b.price / a.price - 1) * 100).toFixed(2)}% · ${Math.round(Math.abs(barsBetween(a.time, b.time, period)))} แท่ง`, `${((b.price / a.price - 1) * 100).toFixed(2)}% · ${Math.round(Math.abs(barsBetween(a.time, b.time, period)))} bars`)
       : undefined;
     return makeShape(kind, points, size, marks, measurement, levels, priceLabel);
   }
@@ -470,8 +466,7 @@ export function bindDrawingTools(chart: IChartApi, series: ISeriesApi<'Candlesti
     setContext(pair: string, interval: Interval, seconds: number) {
       symbol = pair;
       scope = `${pair}:${interval}:`;
-      step = seconds;
-      yearly = interval === '1y';
+      period = interval;
       selected = undefined;
       drag = undefined;
       bars = [];

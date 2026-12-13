@@ -25,8 +25,11 @@ export function bindIntervalPicker(plot: HTMLElement, current: () => CurrentInte
 
   function update() {
     const { available, interval } = current();
-    const query = input.value.toLowerCase().replace(/\s/g, '');
-    const exact = exactPeriod(query);
+    const raw = input.value.replace(/\s/g, '');
+    const query = raw.toLowerCase();
+    // Capital M means months (1M), as on TradingView and Binance; lowercase m means minutes.
+    const monthly = /^\d*M$/.test(raw) ? (raw === 'M' ? '1M' : raw) : undefined;
+    const exact = monthly && isInterval(monthly) ? monthly : exactPeriod(query);
     const matching = available.filter((item) => item === exact || item.startsWith(query)
       || intervals[item].label.replace(/\s/g, '').includes(query));
     results.replaceChildren(...matching.map((option) => {

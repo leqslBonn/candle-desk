@@ -57,8 +57,7 @@
                 <h1 id="market-title"><span id="market-base">BTC</span><span class="pair-slash">/</span><span id="market-quote">USDT</span></h1>
               </div>
               <button class="markets-trigger" id="markets-trigger" type="button" aria-controls="markets" aria-keyshortcuts="/" title="ค้นหาคู่ด้วยปุ่ม /">
-                <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4"/><path d="m10 10 3 3"/></svg>
-                เปลี่ยนคู่ <kbd aria-hidden="true">/</kbd>
+                <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4"/><path d="m10 10 3 3"/></svg><span class="tool-label">เปลี่ยนคู่</span> <kbd aria-hidden="true">/</kbd>
               </button>
             </div>
             <div class="quote-row">
@@ -79,6 +78,32 @@
             <button class="retry" id="retry" type="button" hidden>ลองเชื่อมต่อใหม่</button>
           </div>
         </section>
+        <div class="chart-toolbar">
+        <div class="chart-title">
+          <h2 id="chart-title">กราฟแท่งเทียน</h2>
+          <div class="intervals" id="intervals" role="group" aria-label="ช่วงเวลาแท่งเทียน"></div>
+          <button class="interval-open" id="interval-open" type="button" aria-haspopup="dialog" aria-keyshortcuts="I" title="เลือก Timeframe (I)"><svg class="tool-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.6"/><path d="M8 4.8V8l2.2 1.4"/></svg><span class="tool-label">ช่วงเวลา</span> <kbd aria-hidden="true">I</kbd></button>
+        </div>
+        <div class="chart-actions">
+          <button id="volume" type="button" aria-pressed="true" title="Volume">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 12V8m5 4V4m5 8V6"/></svg><span class="tool-label">Volume</span></button>
+          <button id="ema" type="button" aria-pressed="false" title="EMA 20 และ EMA 50">EMA</button>
+          <button id="rsi" type="button" aria-pressed="false" title="RSI 14">RSI</button>
+          <button id="reset" type="button" title="คืนมุมมอง"><svg class="tool-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8a5 5 0 1 0 1.5-3.6"/><path d="M3 2.5V5h2.5"/></svg><span class="tool-label">คืนมุมมอง</span></button>
+          <button id="latest" type="button" title="แท่งล่าสุด"><svg class="tool-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h8m-3-3 3 3-3 3"/><path d="M13.5 3.5v9"/></svg><span class="tool-label">แท่งล่าสุด</span></button>
+        </div>
+        <div class="workspace-actions" aria-label="การวิเคราะห์กราฟ">
+          <button id="chart-options" type="button" aria-haspopup="dialog" title="ตั้งค่ากราฟ"><svg class="tool-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2"/><path d="M8 1.8v1.7m0 9v1.7M1.8 8h1.7m9 0h1.7M3.6 3.6l1.2 1.2m6.4 6.4 1.2 1.2m0-8.8-1.2 1.2m-6.4 6.4-1.2 1.2"/></svg><span class="tool-label">ตั้งค่ากราฟ</span></button>
+          <button id="layouts-open" type="button" aria-haspopup="dialog" title="Layout"><svg class="tool-icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2.5" width="5" height="11" rx="1"/><rect x="9" y="2.5" width="5" height="5" rx="1"/><rect x="9" y="9.5" width="5" height="4" rx="1"/></svg><span class="tool-label">Layout</span></button>
+          <button id="second-toggle" type="button" aria-pressed="false" aria-controls="second-panel" title="กราฟที่สอง"><svg class="tool-icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.8" y="3" width="5.4" height="10" rx="1"/><rect x="8.8" y="3" width="5.4" height="10" rx="1"/></svg><span class="tool-label">กราฟที่สอง</span></button>
+          <button id="chart-menu-open" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="chart-menu" title="เมนูกราฟ"><svg class="tool-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg><span class="tool-label">เมนูกราฟ</span></button>
+          <button id="study-options" type="button" aria-haspopup="dialog" title="อินดิเคเตอร์"><svg class="tool-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 12.5 6 7l3 3 5-6.5"/><path d="M2 3v10.5h12"/></svg><span class="tool-label">อินดิเคเตอร์</span></button>
+          <button id="pine-open" type="button" aria-haspopup="dialog" title="สคริปต์กราฟ"><svg class="tool-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m5.5 4.5-3.5 3.5 3.5 3.5m5-7 3.5 3.5-3.5 3.5M9.2 3 6.8 13"/></svg><span class="tool-label">สคริปต์กราฟ</span></button>
+          <button id="replay-toggle" type="button" aria-pressed="false" title="Bar Replay"><svg class="tool-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3v10"/><path d="M13 3.5 6 8l7 4.5Z"/></svg><span class="tool-label">Bar Replay</span></button>
+          <button id="alerts-open" type="button" aria-haspopup="dialog" title="แจ้งเตือนราคา"><svg class="tool-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8.8" r="4.7"/><path d="M8 6.3v2.6l1.7 1.2M2.5 3.4 4.4 1.8m9.1 1.6-1.9-1.6"/></svg><span class="tool-label">แจ้งเตือนราคา</span></button>
+          <button id="compare-open" type="button" aria-haspopup="dialog" title="เปรียบเทียบ"><svg class="tool-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 12 6 7.5l3 2.5 5-6"/><path d="M2 9l3.5-3 3 1.5L14 4" stroke-dasharray="1.6 1.6"/></svg><span class="tool-label">เปรียบเทียบ</span></button>
+        </div>
+      </div>
         <div class="topbar-actions">
           <div class="chart-share">
             <button class="copy-chart-link" type="button" id="copy-chart-link" aria-label="คัดลอกลิงก์กราฟ" title="คัดลอกลิงก์กราฟ">
@@ -117,34 +142,6 @@
       <div class="chart-column">
 
       <section class="chart-panel" aria-labelledby="chart-title">
-        <div class="chart-toolbar">
-          <div class="chart-title">
-            <h2 id="chart-title">กราฟแท่งเทียน</h2>
-            <div class="intervals" id="intervals" role="group" aria-label="ช่วงเวลาแท่งเทียน"></div>
-            <button class="interval-open" id="interval-open" type="button" aria-haspopup="dialog" aria-keyshortcuts="I" title="เลือก Timeframe (I)">ช่วงเวลา <kbd aria-hidden="true">I</kbd></button>
-          </div>
-          <div class="chart-actions">
-            <button id="volume" type="button" aria-pressed="true">
-              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 12V8m5 4V4m5 8V6"/></svg>
-              Volume
-            </button>
-            <button id="ema" type="button" aria-pressed="false" title="EMA 20 และ EMA 50">EMA</button>
-            <button id="rsi" type="button" aria-pressed="false" title="RSI 14">RSI</button>
-            <button id="reset" type="button">คืนมุมมอง</button>
-            <button id="latest" type="button">แท่งล่าสุด</button>
-          </div>
-          <div class="workspace-actions" aria-label="การวิเคราะห์กราฟ">
-            <button id="chart-options" type="button" aria-haspopup="dialog">ตั้งค่ากราฟ</button>
-            <button id="layouts-open" type="button" aria-haspopup="dialog">Layout</button>
-            <button id="second-toggle" type="button" aria-pressed="false" aria-controls="second-panel">กราฟที่สอง</button>
-            <button id="chart-menu-open" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="chart-menu">เมนูกราฟ</button>
-            <button id="study-options" type="button" aria-haspopup="dialog">อินดิเคเตอร์</button>
-            <button id="pine-open" type="button" aria-haspopup="dialog">สคริปต์กราฟ</button>
-            <button id="replay-toggle" type="button" aria-pressed="false">Bar Replay</button>
-            <button id="alerts-open" type="button" aria-haspopup="dialog">แจ้งเตือนราคา</button>
-            <button id="compare-open" type="button" aria-haspopup="dialog">เปรียบเทียบ</button>
-          </div>
-        </div>
 
         <div class="replay-controls" id="replay-controls" hidden>
           <span id="replay-status" role="status"></span>

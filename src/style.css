@@ -827,3 +827,58 @@ body[data-market-source="ecb"] .legend #close { color: var(--gold); }
 @media (min-width: 981px) and (min-height: 540px) {
   .workspace-app .chart-toolbar.has-more { mask-image: linear-gradient(to right, #000 calc(100% - 56px), transparent); }
 }
+
+/* One TradingView-style top row: quote, chart tools as icons, then account actions. */
+.tool-icon, .chart-actions svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+:is(.chart-actions, .workspace-actions) button, .interval-open { display: inline-flex; align-items: center; gap: 5px; }
+.topbar .chart-toolbar { border-bottom: 0; background: transparent; }
+@media (max-width: 980px) {
+  .workspace-app .topbar .chart-toolbar { order: 4; flex-basis: calc(100% + 24px); margin-inline: -12px; padding: 4px 12px; border-top: 1px solid var(--rule); }
+  .workspace-app .topbar .market { padding-bottom: 4px; }
+}
+@media (min-width: 981px) {
+  .workspace-app .topbar-inner { width: calc(100% - 16px); max-width: none; gap: 8px; min-height: 40px; }
+  .workspace-app .workspace { width: calc(100% - 16px); max-width: none; }
+  .workspace-app .topbar .market { flex: none; gap: 4px 8px; }
+  .workspace-app .topbar .market-main { flex-wrap: nowrap; gap: 6px; }
+  .workspace-app .topbar :is(.update-time, #status) { display: none; }
+  .workspace-app .connection { gap: 0; }
+  .workspace-app .markets-trigger .tool-label, .workspace-app .markets-trigger kbd { display: none; }
+  .workspace-app .markets-trigger { padding-inline: 6px; }
+  .workspace-app .topbar .chart-toolbar { flex: 1 1 0; min-width: 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 0 4px; gap: 4px;
+    border-inline: 1px solid var(--rule); }
+  .workspace-app .topbar .chart-toolbar::-webkit-scrollbar { display: none; }
+  .workspace-app .topbar .chart-toolbar :is(.chart-title, .chart-actions, .workspace-actions, .intervals) { flex: none; flex-wrap: nowrap; gap: 2px; }
+  .workspace-app .topbar .chart-toolbar .workspace-actions { padding-inline-start: 4px; border-inline-start: 1px solid var(--rule); }
+  .workspace-app .topbar .chart-toolbar .tool-label, .workspace-app .topbar .interval-open kbd { display: none; }
+  .workspace-app .topbar :is(.chart-actions, .workspace-actions) button, .workspace-app .topbar .interval-open {
+    min-height: 28px; min-width: 28px; padding: 0 5px; justify-content: center; border-color: transparent; background: transparent; }
+  .workspace-app .topbar :is(.chart-actions, .workspace-actions) button:hover, .workspace-app .topbar .interval-open:hover { background: var(--hover); }
+  .workspace-app .topbar :is(.chart-actions, .workspace-actions) button[aria-pressed="true"] { color: var(--gold); background: var(--selected); }
+  .workspace-app .topbar .intervals button { min-height: 28px; min-width: 28px; padding: 0 4px; }
+  .workspace-app .topbar .chart-toolbar.has-more { mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); }
+  .workspace-app .topbar .source > span:last-child, .workspace-app .donate-open span { display: none; }
+  .workspace-app .donate-open { padding-inline: 7px; }
+}
+@media (min-width: 981px) and (max-width: 1279px) {
+  .workspace-app .wordmark > span { display: none; }
+}
+@media (min-width: 981px) {
+  .workspace-app .topbar #market-currency { display: none; }
+  .workspace-app .topbar .market-price { font-size: 1.12rem; letter-spacing: -.03em; }
+  .workspace-app .topbar .chart-toolbar .intervals button { min-width: 26px; padding-inline: 3px; }
+  .workspace-app .topbar-actions { gap: 3px; }
+}
+@media (min-width: 981px) and (max-width: 1499px) {
+  .workspace-app .wordmark > span { display: none; }
+}
+@media (max-width: 980px) {
+  .workspace-app .topbar .chart-toolbar { display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 4px; align-items: center; }
+  .workspace-app .topbar .chart-toolbar::-webkit-scrollbar { display: none; }
+  .workspace-app .topbar .chart-toolbar :is(.chart-title, .chart-actions, .workspace-actions, .intervals) { flex: none; flex-wrap: nowrap; width: auto; gap: 2px; }
+  .workspace-app .topbar .chart-toolbar .workspace-actions { flex-basis: auto; padding-inline-start: 4px; border-inline-start: 1px solid var(--rule); }
+  .workspace-app .topbar .chart-toolbar :is(.tool-label, kbd), .workspace-app #chart-title { display: none; }
+  .workspace-app .topbar :is(.chart-actions, .workspace-actions) button, .workspace-app .topbar .interval-open, .workspace-app .topbar .intervals button {
+    min-height: 34px; min-width: 34px; padding: 0 6px; justify-content: center; }
+  .workspace-app .topbar .chart-toolbar.has-more { mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); }
+}

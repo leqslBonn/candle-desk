@@ -64,9 +64,22 @@ export function contractSymbol(symbol: string) {
 }
 
 /** Klines for a spot pair, or for a futures contract when `symbol` carries the `.P` suffix. */
-export function fetchKlines(params: URLSearchParams, signal: AbortSignal) {
+declare global {
+  interface Window { __candleWolfKlines?: { query: string; rows: Promise<unknown>; at: number } }
+}
+
+/** The page head starts the first chart's klines before this bundle loads; use that answer once, if it is fresh. */
+async function prefetchedKlines(params: URLSearchParams) {
+  const early = typeof window === 'undefined' ? undefined : window.__candleWolfKlines;
+  if (!early || early.query !== params.toString()) return;
+  window.__candleWolfKlines = undefined;
+  if (Date.now() - early.at > 10_000) return;
+  return (await early.rows) ?? undefined;
+}
+
+export async function fetchKlines(params: URLSearchParams, signal: AbortSignal) {
   const symbol = params.get('symbol') ?? '';
-  if (!isFuturesSymbol(symbol)) return fetchMarketData('klines', params, signal);
+  if (!isFuturesSymbol(symbol)) return (await prefetchedKlines(params)) ?? fetchMarketData('klines', params, signal);
   const query = new URLSearchParams(params);
   query.set('symbol', contractSymbol(symbol));
   return fetchFuturesData('klines', query, signal);

@@ -26,6 +26,20 @@
     <meta name="twitter:description" content="กราฟคริปโตฟรี เมนูภาษาไทย ดูราคาสดจาก Binance พร้อม CDC ActionZone, Volume Profile, MVRV และแจ้งเตือนราคา ไม่ต้องสมัครก็ใช้ได้">
     <meta name="twitter:image" content="https://candle-wolf.vercel.app/og-image.png">
     <title>Candle Wolf · BTC/USDT</title>
+    <link rel="preconnect" href="https://data-api.binance.vision" crossorigin>
+    <script>
+      // Start the first candle request while the app script downloads; src/markets.ts picks it up.
+      (() => {
+        const params = new URLSearchParams(location.search);
+        const symbol = (params.get('symbol') || 'BTCUSDT').trim().toUpperCase();
+        const interval = params.get('interval') || '1d';
+        if (!/^[A-Z0-9]{5,20}$/.test(symbol) || !/^(1m|3m|5m|15m|30m|1h|2h|4h|6h|8h|12h|1d|3d|1w)$/.test(interval)) return;
+        const query = 'symbol=' + symbol + '&interval=' + interval + '&limit=500';
+        const rows = fetch('https://data-api.binance.vision/api/v3/klines?' + query, { cache: 'no-store' })
+          .then((response) => response.ok ? response.json() : null).catch(() => null);
+        window.__candleWolfKlines = { query, rows, at: Date.now() };
+      })();
+    </script>
   </head>
   <body class="workspace-app">
     <header class="topbar">
@@ -34,6 +48,37 @@
           <img class="brand-icon" src="/wolf-icon-64.png" width="34" height="34" alt="">
           <span>Candle <span class="wordmark-accent">Wolf</span></span>
         </div>
+        <section class="market" aria-labelledby="market-title">
+          <div class="market-main">
+            <div class="market-identity">
+              <span class="coin" id="coin" aria-hidden="true">₿</span>
+              <div>
+                <p class="market-name" id="market-name">Bitcoin</p>
+                <h1 id="market-title"><span id="market-base">BTC</span><span class="pair-slash">/</span><span id="market-quote">USDT</span></h1>
+              </div>
+              <button class="markets-trigger" id="markets-trigger" type="button" aria-controls="markets" aria-keyshortcuts="/" title="ค้นหาคู่ด้วยปุ่ม /">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4"/><path d="m10 10 3 3"/></svg>
+                เปลี่ยนคู่ <kbd aria-hidden="true">/</kbd>
+              </button>
+            </div>
+            <div class="quote-row">
+              <span class="market-price" id="price">—</span>
+              <span class="currency" id="market-currency">USDT</span>
+              <span class="change" id="change" aria-label="เปลี่ยนแปลงจากราคาเปิดของแท่งล่าสุด">—</span>
+              <button class="favorite-toggle" id="favorite-toggle" type="button" aria-label="เพิ่มรายการโปรด" aria-pressed="false">
+                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m10 2 2.2 4.5 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5-3.6-3.5 5-.7z"/></svg>
+              </button>
+            </div>
+            <div class="market-caption"><span id="quote-caption">ราคาล่าสุด</span> <span aria-hidden="true">·</span> <span id="change-caption">การเปลี่ยนแปลงในแท่ง</span> <span id="interval-label">1 วัน</span></div>
+          </div>
+          <div class="connection">
+            <div class="connection-label" id="connection" data-status="loading" role="status">
+              <span class="status-dot" aria-hidden="true"></span><span id="status">กำลังโหลดข้อมูล</span>
+            </div>
+            <span class="update-time" id="updated">—</span>
+            <button class="retry" id="retry" type="button" hidden>ลองเชื่อมต่อใหม่</button>
+          </div>
+        </section>
         <div class="topbar-actions">
           <div class="chart-share">
             <button class="copy-chart-link" type="button" id="copy-chart-link" aria-label="คัดลอกลิงก์กราฟ" title="คัดลอกลิงก์กราฟ">
@@ -70,37 +115,6 @@
 
     <main class="frame workspace">
       <div class="chart-column">
-      <section class="market" aria-labelledby="market-title">
-        <div class="market-main">
-          <div class="market-identity">
-            <span class="coin" id="coin" aria-hidden="true">₿</span>
-            <div>
-              <p class="market-name" id="market-name">Bitcoin</p>
-              <h1 id="market-title"><span id="market-base">BTC</span><span class="pair-slash">/</span><span id="market-quote">USDT</span></h1>
-            </div>
-            <button class="markets-trigger" id="markets-trigger" type="button" aria-controls="markets" aria-keyshortcuts="/" title="ค้นหาคู่ด้วยปุ่ม /">
-              <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4"/><path d="m10 10 3 3"/></svg>
-              เปลี่ยนคู่ <kbd aria-hidden="true">/</kbd>
-            </button>
-          </div>
-          <div class="quote-row">
-            <span class="market-price" id="price">—</span>
-            <span class="currency" id="market-currency">USDT</span>
-            <span class="change" id="change" aria-label="เปลี่ยนแปลงจากราคาเปิดของแท่งล่าสุด">—</span>
-            <button class="favorite-toggle" id="favorite-toggle" type="button" aria-label="เพิ่มรายการโปรด" aria-pressed="false">
-              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m10 2 2.2 4.5 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5-3.6-3.5 5-.7z"/></svg>
-            </button>
-          </div>
-          <div class="market-caption"><span id="quote-caption">ราคาล่าสุด</span> <span aria-hidden="true">·</span> <span id="change-caption">การเปลี่ยนแปลงในแท่ง</span> <span id="interval-label">1 วัน</span></div>
-        </div>
-        <div class="connection">
-          <div class="connection-label" id="connection" data-status="loading" role="status">
-            <span class="status-dot" aria-hidden="true"></span><span id="status">กำลังโหลดข้อมูล</span>
-          </div>
-          <span class="update-time" id="updated">—</span>
-          <button class="retry" id="retry" type="button" hidden>ลองเชื่อมต่อใหม่</button>
-        </div>
-      </section>
 
       <section class="chart-panel" aria-labelledby="chart-title">
         <div class="chart-toolbar">
@@ -119,19 +133,19 @@
             <button id="reset" type="button">คืนมุมมอง</button>
             <button id="latest" type="button">แท่งล่าสุด</button>
           </div>
+          <div class="workspace-actions" aria-label="การวิเคราะห์กราฟ">
+            <button id="chart-options" type="button" aria-haspopup="dialog">ตั้งค่ากราฟ</button>
+            <button id="layouts-open" type="button" aria-haspopup="dialog">Layout</button>
+            <button id="second-toggle" type="button" aria-pressed="false" aria-controls="second-panel">กราฟที่สอง</button>
+            <button id="chart-menu-open" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="chart-menu">เมนูกราฟ</button>
+            <button id="study-options" type="button" aria-haspopup="dialog">อินดิเคเตอร์</button>
+            <button id="pine-open" type="button" aria-haspopup="dialog">สคริปต์กราฟ</button>
+            <button id="replay-toggle" type="button" aria-pressed="false">Bar Replay</button>
+            <button id="alerts-open" type="button" aria-haspopup="dialog">แจ้งเตือนราคา</button>
+            <button id="compare-open" type="button" aria-haspopup="dialog">เปรียบเทียบ</button>
+          </div>
         </div>
 
-        <div class="workspace-actions" aria-label="การวิเคราะห์กราฟ">
-          <button id="chart-options" type="button" aria-haspopup="dialog">ตั้งค่ากราฟ</button>
-          <button id="layouts-open" type="button" aria-haspopup="dialog">Layout</button>
-          <button id="second-toggle" type="button" aria-pressed="false" aria-controls="second-panel">กราฟที่สอง</button>
-          <button id="chart-menu-open" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="chart-menu">เมนูกราฟ</button>
-          <button id="study-options" type="button" aria-haspopup="dialog">อินดิเคเตอร์</button>
-          <button id="pine-open" type="button" aria-haspopup="dialog">สคริปต์กราฟ</button>
-          <button id="replay-toggle" type="button" aria-pressed="false">Bar Replay</button>
-          <button id="alerts-open" type="button" aria-haspopup="dialog">แจ้งเตือนราคา</button>
-          <button id="compare-open" type="button" aria-haspopup="dialog">เปรียบเทียบ</button>
-        </div>
         <div class="replay-controls" id="replay-controls" hidden>
           <span id="replay-status" role="status"></span>
           <button id="replay-play" type="button" disabled>เล่น</button>

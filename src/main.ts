@@ -226,6 +226,8 @@ let liveBars: Candle[] = [];
 let liveReceivedAt = 0;
 let liveStatus: FeedStatus = 'loading';
 let rangeRequest = 0;
+/** A range button that switched the interval waits here until the new interval's candles arrive. */
+let pendingRange: number | undefined;
 let last: Candle | undefined;
 let selectedTime: Time | undefined;
 const extraInterval = element<HTMLSelectElement>('extra-interval');
@@ -408,7 +410,12 @@ const feedView: FeedView = {
     if (isRatio(currentMarket) && candles.length) fitRatioPrecision(candles.at(-1)!.close);
     if (replay.active()) return;
     paintHistory(candles);
-    loadVwapSession(candles);
+    if (pendingRange !== undefined && receivedAt !== undefined && candles.length) {
+      const seconds = pendingRange;
+      pendingRange = undefined;
+      // An older page cannot be requested from inside this callback, so ask once it returns.
+      setTimeout(() => void showRange(seconds));
+    } else loadVwapSession(candles);
     if (receivedAt !== undefined) showQuote(candles.at(-1)!, receivedAt);
     else if (last) showCandle((selectedTime && history.get(selectedTime)) || last);
   },
@@ -510,6 +517,7 @@ function changeInterval(interval: Interval) {
 function selectMarket(market: Market, interval: Interval) {
   replay.exit(false);
   rangeRequest++;
+  pendingRange = undefined;
   rangeStatus.hidden = true;
   const forex = isForex(market);
   const ratio = isRatio(market);
@@ -653,12 +661,23 @@ extraInterval.addEventListener('change', () => {
   changeInterval(extraInterval.value);
   element<HTMLDialogElement>('chart-options-dialog').close();
 });
-element('range-tools').addEventListener('click', async (event) => {
-  if (!(event.target instanceof Element)) return;
-  const button = event.target.closest<HTMLButtonElement>('[data-range]');
-  if (!button || !visibleBars.length) return;
+/** Like TradingView, a range picks a candle size that shows it in roughly 24 to 1,500 bars. */
+const rangeIntervals: Record<number, Interval> = { 86_400: '5m', 604_800: '1h', 2_592_000: '4h', 7_776_000: '1d', 31_536_000: '1d' };
+function rangeInterval(seconds: number): Interval | undefined {
+  const bars = seconds / intervals[currentInterval].seconds;
+  if (!seconds || replay.active() || (bars >= 24 && bars <= 1_500)) return;
+  const allowed = availableIntervals();
+  const preferred = rangeIntervals[seconds];
+  if (preferred && allowed.includes(preferred)) return preferred;
+  const fits = allowed.filter((interval) => {
+    const count = seconds / intervals[interval].seconds;
+    return count >= 24 && count <= 1_500;
+  });
+  return fits.at(-1);
+}
+async function showRange(seconds: number) {
+  if (!visibleBars.length) return;
   const request = ++rangeRequest;
-  const seconds = Number(button.dataset.range);
   const start = visibleBars.at(-1)!.time - seconds + intervals[currentInterval].seconds;
   if (seconds && !replay.active()) {
     for (let page = 0; page < 4 && visibleBars[0].time > start; page++) {
@@ -673,6 +692,19 @@ element('range-tools').addEventListener('click', async (event) => {
   chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, Math.min(first, end - 1)), to: end + 5 });
   rangeStatus.hidden = !seconds || visibleBars[0].time <= start;
   if (!rangeStatus.hidden) rangeStatus.textContent = uiText('แสดงเท่าที่มีข้อมูลโหลดไว้', "Showing all loaded data");
+}
+element('range-tools').addEventListener('click', (event) => {
+  if (!(event.target instanceof Element)) return;
+  const button = event.target.closest<HTMLButtonElement>('[data-range]');
+  if (!button) return;
+  const seconds = Number(button.dataset.range);
+  const interval = rangeInterval(seconds);
+  if (interval && interval !== currentInterval) {
+    changeInterval(interval);
+    pendingRange = seconds;
+    return;
+  }
+  void showRange(seconds);
 });
 const initialForex = forexMarket(desiredSymbol);
 const initialFixed = initialForex ?? (capMarket(desiredSymbol)?.symbol === desiredSymbol ? capMarket(desiredSymbol) : undefined);

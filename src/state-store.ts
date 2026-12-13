@@ -17,6 +17,8 @@ export class DeskState {
   private syncing = false;
   private sessionGeneration = 0;
   private signedOut = false;
+  // Set after the server says there is no signed-in owner; background syncs stop until a sync succeeds.
+  private guest = false;
   private readonly sessionEvents = typeof BroadcastChannel === 'function' ? new BroadcastChannel(signOutKey) : undefined;
   private retryTimer?: ReturnType<typeof setTimeout>;
   private retryNotBefore = 0;
@@ -50,14 +52,14 @@ export class DeskState {
         this.notify();
       }
     });
-    window.addEventListener('online', () => void this.sync());
+    window.addEventListener('online', () => this.autoSync());
     window.addEventListener('offline', () => this.setStatus('pending'));
     window.addEventListener('pageshow', (event) => { if (event.persisted) location.reload(); });
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible' || (this.account && this.pending().length)) void this.sync();
+      if (document.visibilityState === 'visible' || (this.account && this.pending().length)) this.autoSync();
     });
     setInterval(() => {
-      if (document.visibilityState === 'visible') void this.sync();
+      if (document.visibilityState === 'visible') this.autoSync();
     }, 10_000);
   }
 
@@ -122,9 +124,13 @@ export class DeskState {
     this.scheduleSync();
   }
 
+  private autoSync() {
+    if (!this.guest) void this.sync();
+  }
+
   private scheduleSync() {
     clearTimeout(this.retryTimer);
-    this.retryTimer = setTimeout(() => void this.sync(), Math.max(300, this.retryNotBefore - Date.now()));
+    this.retryTimer = setTimeout(() => this.autoSync(), Math.max(300, this.retryNotBefore - Date.now()));
   }
 
   async sync() {
@@ -197,6 +203,7 @@ export class DeskState {
     }
     if (response.status === 404 || response.status === 401
         || (response.ok && !response.headers.get('Content-Type')?.includes('application/json'))) {
+      this.guest = true;
       this.clearAccount();
       return;
     }
@@ -204,6 +211,7 @@ export class DeskState {
     const snapshot = await response.json() as StateSnapshot;
     if (generation !== this.sessionGeneration) return;
     if (!snapshot.owner || !snapshot.items) throw new Error('Invalid sync response');
+    this.guest = false;
     return snapshot;
   }
 

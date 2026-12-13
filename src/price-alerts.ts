@@ -76,7 +76,7 @@ export function bindPriceAlerts(desk: DeskState, market: () => Market) {
   const feedback = document.getElementById('alert-feedback')!;
   const prices = new Map<string, number>();
   const ranges = new Map<string, CandleRange>();
-  const pageTitle = document.title;
+  let pageTitle = '';
   let titleTimer: ReturnType<typeof setInterval> | undefined;
   let confirmSide = '';
   const noticeText = document.createElement('span');
@@ -91,11 +91,13 @@ export function bindPriceAlerts(desk: DeskState, market: () => Market) {
   function stopTitle() {
     if (titleTimer) clearInterval(titleTimer);
     titleTimer = undefined;
-    document.title = pageTitle;
+    if (pageTitle) document.title = pageTitle;
+    pageTitle = '';
   }
   function flashTitle(text: string) {
     stopTitle();
     if (!document.hidden) return;
+    pageTitle = document.title;
     let on = false;
     titleTimer = setInterval(() => { on = !on; document.title = on ? `🔔 ${text}` : pageTitle; }, 1_000);
   }

@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /roadmap.html
+
+Sitemap: https://candle-wolf.vercel.app/sitemap.xml

@@ -116,26 +116,50 @@ export function bindChartView(chart: IChartApi, primary: ISeriesApi<'Candlestick
   for (const input of [scaleMenu, grid, inverted]) input.addEventListener('change', () => { applyScale(); save(); });
   document.getElementById('chart-options')!.addEventListener('click', () => dialog.showModal());
   document.getElementById('export-image')!.addEventListener('click', () => {
-    const { market } = current();
+    const { market, interval } = current();
     const screenshot = chart.takeScreenshot(true);
-    if (!isForex(market)) {
-      screenshot.toBlob((blob) => { if (blob) download(blob, 'png'); }, 'image/png');
-      return;
-    }
+    // A footer names the app, pair, timeframe and address, so a shared image says where it came from.
+    const scale = screenshot.width / Math.max(1, chart.chartElement().clientWidth);
+    const footer = Math.round(34 * scale);
     const canvas = document.createElement('canvas');
     canvas.width = screenshot.width;
-    canvas.height = screenshot.height + 28;
+    canvas.height = screenshot.height + footer;
     const context = canvas.getContext('2d');
     if (!context) return;
     const layout = chart.options().layout;
     context.fillStyle = layout.background.type === ColorType.Solid ? layout.background.color : layout.background.bottomColor;
     context.fillRect(0, 0, canvas.width, canvas.height);
     context.drawImage(screenshot, 0, 0);
-    context.font = '12px system-ui';
     context.fillStyle = layout.textColor;
-    const frequency = current().interval === '1y' ? 'annual year-end' : 'daily';
-    context.fillText(`${pairName(market)} · ECB ${frequency} reference rates${scaleMenu.value === 'percent' ? ' · % scale' : ''}`, 8, screenshot.height + 18);
-    canvas.toBlob((blob) => { if (blob) download(blob, 'png'); }, 'image/png');
+    context.globalAlpha = 0.18;
+    context.fillRect(0, screenshot.height, canvas.width, Math.max(1, Math.round(scale)));
+    context.globalAlpha = 1;
+    const base = screenshot.height + footer / 2;
+    const finish = (icon?: HTMLImageElement) => {
+      let x = Math.round(10 * scale);
+      if (icon) {
+        const size = Math.round(20 * scale);
+        context.drawImage(icon, x, base - size / 2, size, size);
+        x += size + Math.round(7 * scale);
+      }
+      context.textBaseline = 'middle';
+      context.font = `600 ${Math.round(13 * scale)}px system-ui, sans-serif`;
+      context.fillText('Candle Wolf', x, base);
+      x += context.measureText('Candle Wolf').width + Math.round(10 * scale);
+      context.font = `${Math.round(12 * scale)}px system-ui, sans-serif`;
+      const frequency = interval === '1y' ? 'annual year-end' : 'daily';
+      const detail = isForex(market)
+        ? `${pairName(market)} · ECB ${frequency} reference rates${scaleMenu.value === 'percent' ? ' · % scale' : ''}`
+        : `${pairName(market)} · ${interval.toUpperCase()} · ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`;
+      context.fillText(detail, x, base);
+      context.textAlign = 'right';
+      context.fillText(location.host, canvas.width - Math.round(10 * scale), base);
+      canvas.toBlob((blob) => { if (blob) download(blob, 'png'); }, 'image/png');
+    };
+    const icon = new Image();
+    icon.onload = () => finish(icon);
+    icon.onerror = () => finish();
+    icon.src = '/wolf-icon-64.png';
   });
   document.getElementById('export-csv')!.addEventListener('click', () => {
     const { candles, market, interval } = current();

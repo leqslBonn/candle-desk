@@ -16,7 +16,8 @@ export interface Shape {
   fill?: { x: number; y: number; width: number; height: number };
 }
 
-export const fibLevels = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1];
+// TradingView's default retracement levels, including the extensions past 1.
+export const fibLevels = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1, 1.618, 2.618, 3.618, 4.236];
 export const extensionLevels = [0, 0.618, 1, 1.272, 1.618, 2, 2.618];
 export function drawingColor(kind: DrawingKind) {
   if (kind === 'horizontal') return '#e4bb67';
@@ -25,7 +26,8 @@ export function drawingColor(kind: DrawingKind) {
 }
 
 export function makeShape(kind: DrawingKind, anchors: PlotPoint[], size: PlotSize,
-  marks?: (ratio: number) => number | null, measurement?: string, customLevels?: readonly number[]): Shape {
+  marks?: (ratio: number) => number | null, measurement?: string, customLevels?: readonly number[],
+  priceLabel?: (ratio: number) => string): Shape {
   const [a, b = a, c = b] = anchors;
   switch (kind) {
     case 'horizontal':
@@ -78,7 +80,7 @@ export function makeShape(kind: DrawingKind, anchors: PlotPoint[], size: PlotSiz
         segments: levels.map(({ y }) => [{ x: left, y }, { x: right, y }]),
         labels: levels.map(({ ratio, y }) => ({
           point: { x: right + 5, y },
-          text: `${(ratio * 100).toFixed(1).replace(/\.0$/, '')}%`,
+          text: `${(ratio * 100).toFixed(1).replace(/\.0$/, '')}%${priceLabel ? ` (${priceLabel(ratio)})` : ''}`,
         })),
       };
     }

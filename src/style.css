@@ -882,3 +882,16 @@ body[data-market-source="ecb"] .legend #close { color: var(--gold); }
     min-height: 34px; min-width: 34px; padding: 0 6px; justify-content: center; }
   .workspace-app .topbar .chart-toolbar.has-more { mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); }
 }
+
+/* Time left in the current candle, under the last-price label like TradingView. */
+.bar-countdown {
+  position: absolute;
+  right: 0;
+  z-index: 3;
+  height: 15px;
+  color: #fff;
+  font: 600 11px/15px 'Segoe UI', system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  pointer-events: none;
+}

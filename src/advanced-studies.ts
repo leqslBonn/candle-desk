@@ -4,6 +4,7 @@ import { studyRow, zones, type CdcSettings, type StudyRow } from './market-studi
 import type { Candle } from './binance';
 import { balanceStudyPanes } from './study-panes';
 import { chartColors } from './chart-theme';
+import { BandFill } from './band-fill';
 import { advancedStudyKeys, validCdcSettings, type AdvancedStudyKey, type StudySetup } from './state-schema';
 import { openStudySettings, readoutActions, removeStudies } from './readout-actions';
 
@@ -12,10 +13,12 @@ type Field = 'sma20' | 'sma50' | 'sma200' | 'upper' | 'lower' | 'vwap' | 'macd' 
 type Line = { field: Field; color: string; series: ISeriesApi<'Line'> };
 const groups: Record<Study, [Field, string][]> = {
   sma: [['sma20', chartColors.blue], ['sma50', chartColors.gold], ['sma200', chartColors.violet]],
-  bands: [['upper', chartColors.blue], ['lower', chartColors.blue]],
+  // TradingView's Bollinger Bands defaults: blue upper, orange basis, teal lower, pale blue fill.
+  bands: [['upper', '#2962ff'], ['sma20', '#ff6d00'], ['lower', '#089981']],
   vwap: [['vwap', chartColors.teal]],
   macd: [['macd', chartColors.blue], ['signal', chartColors.gold]],
-  cdc: [['cdcFast', chartColors.up], ['cdcSlow', chartColors.down]],
+  // CDC ActionZone V3 draws the fast EMA in red and the slow EMA in blue.
+  cdc: [['cdcFast', '#ff5252'], ['cdcSlow', '#2962ff']],
 };
 const studyLabels: Record<Study, string> = {
   sma: 'SMA', bands: 'Bollinger Bands', vwap: 'VWAP', macd: 'MACD', cdc: 'CDC ActionZone',
@@ -108,7 +111,7 @@ export function bindAdvancedStudies(chart: IChartApi, redrawPrice: () => void,
         }));
       }
       if (enabled.has('bands') && row.upper !== undefined && row.lower !== undefined) {
-        line('bands', [`BB ${format(row.lower)} – ${format(row.upper)}`, 'ema-fast']);
+        line('bands', [`BB ${row.sma20 === undefined ? '' : format(row.sma20) + ' · '}${format(row.lower)} – ${format(row.upper)}`, 'ema-fast']);
       }
       if (enabled.has('vwap')) line('vwap', [referenceOnly ? uiText('VWAP ต้องใช้ข้อมูล Volume', "VWAP requires volume data.") : !intraday ? uiText('VWAP ใช้ช่วงเวลาต่ำกว่า 1 วัน', "VWAP is available on intraday timeframes.")
         : row.vwap === undefined ? uiText('VWAP รอแท่งตั้งแต่ 00:00 UTC', "VWAP is waiting for candles from 00:00 UTC.") : `VWAP ${format(row.vwap)}`]);
@@ -148,10 +151,16 @@ export function bindAdvancedStudies(chart: IChartApi, redrawPrice: () => void,
     showMarkers(markers);
   }
 
-  function hist(row: StudyRow) {
+  // TradingView's four MACD colors: strong when the bar moves away from zero, pale when it moves back.
+  function hist(row: StudyRow, previous?: StudyRow) {
     const value = row.histogram;
-    return value === undefined ? undefined : { time: row.time, value, color: value >= 0 ? '#3aa789' : '#c26469' };
+    if (value === undefined) return undefined;
+    const rising = previous?.histogram !== undefined && value > previous.histogram;
+    const color = value >= 0 ? (rising || previous?.histogram === undefined ? '#26a69a' : '#b2dfdb')
+      : (rising ? '#ffcdd2' : '#ff5252');
+    return { time: row.time, value, color };
   }
+  const histData = () => rows.flatMap((row, index) => hist(row, rows[index - 1]) ?? []);
   function assign(line: Line) {
     line.series.setData(rows.flatMap((row) => {
       const value = row[line.field];
@@ -167,7 +176,7 @@ export function bindAdvancedStudies(chart: IChartApi, redrawPrice: () => void,
     candles.forEach((candle, index) => rows.push(studyRow(candle, rows, index, source)));
     byTime = new Map(rows.map((row) => [row.time, row]));
     for (const lines of enabled.values()) lines.forEach(assign);
-    histogram?.setData(rows.flatMap((row) => hist(row) ?? []));
+    histogram?.setData(histData());
     paintLegend();
     if (enabled.has('cdc')) paintMarkers();
   }
@@ -186,12 +195,18 @@ export function bindAdvancedStudies(chart: IChartApi, redrawPrice: () => void,
       const pane = study === 'macd' ? chart.panes().length : 0;
       if (study === 'macd') {
         histogram = chart.addSeries(HistogramSeries, common, pane);
-        histogram.setData(rows.flatMap((row) => hist(row) ?? []));
+        histogram.setData(histData());
       }
       const lines = groups[study].map(([field, color]) => ({
         field, color, series: chart.addSeries(LineSeries, { ...common, color, lineWidth: 1 }, pane),
       }));
       enabled.set(study, lines);
+      if (study === 'bands') {
+        // The fill redraws with the chart, so live updates need no extra call.
+        const bandFill = new BandFill('rgba(33, 150, 243, 0.08)', { points: () => rows.flatMap(({ time, upper, lower }) =>
+          upper === undefined || lower === undefined ? [] : [{ time, upper, lower }]) });
+        lines[0].series.attachPrimitive(bandFill);
+      }
       lines.forEach(assign);
       if (study === 'macd') balanceStudyPanes(chart, pane);
     }
@@ -276,7 +291,7 @@ export function bindAdvancedStudies(chart: IChartApi, redrawPrice: () => void,
         const value = row[field];
         if (value !== undefined && (field !== 'vwap' || intraday)) series.update({ time: row.time, value });
       }
-      const bar = hist(row);
+      const bar = hist(row, rows[index - 1]);
       if (bar) histogram?.update(bar);
       if (enabled.size) paintLegend();
       if (enabled.has('cdc') && (!same || latestIsFinal || candle.closed)) paintMarkers();

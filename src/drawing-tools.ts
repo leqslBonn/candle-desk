@@ -113,14 +113,17 @@ export function bindDrawingTools(chart: IChartApi, series: ISeriesApi<'Candlesti
 
   function shapeFor(kind: DrawingKind, anchors: Anchor[], points: PlotPoint[], size: { width: number; height: number }, levels?: number[]) {
     const [a, b = a, c = b] = anchors;
-    const marks = kind === 'fibonacci' || kind === 'extension'
+    const fibPrice = (ratio: number) => kind === 'extension' ? c.price + (b.price - a.price) * ratio : b.price + (a.price - b.price) * ratio;
+    const fib = kind === 'fibonacci' || kind === 'extension';
+    const marks = fib
       ? (ratio: number) => {
-        const price = kind === 'extension' ? c.price + (b.price - a.price) * ratio : b.price + (a.price - b.price) * ratio;
+        const price = fibPrice(ratio);
         return price > 0 ? series.priceToCoordinate(price) : null;
       } : undefined;
+    const priceLabel = fib ? (ratio: number) => series.priceFormatter().format(fibPrice(ratio)) : undefined;
     const measurement = kind === 'measure' ? uiText(`${((b.price / a.price - 1) * 100).toFixed(2)}% · ${Math.round(Math.abs(b.time - a.time) / step)} แท่ง`, `${((b.price / a.price - 1) * 100).toFixed(2)}% · ${Math.round(Math.abs(b.time - a.time) / step)} bars`)
       : undefined;
-    return makeShape(kind, points, size, marks, measurement, levels);
+    return makeShape(kind, points, size, marks, measurement, levels, priceLabel);
   }
 
   const pane: IPrimitivePaneView = {

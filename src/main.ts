@@ -15,6 +15,7 @@ import { assetLabel, futuresTradeUrl } from './futures-markets';
 import { DeskState } from './state-store';
 import { bindDrawingTools } from './drawing-tools';
 import { bindIndicators } from './indicators';
+import { bindBarCountdown } from './bar-countdown';
 import { bindAdvancedStudies, defaultCdcSettings } from './advanced-studies';
 import { bindMvrvStudy } from './mvrv-study';
 import { bindBtcCosts } from './btc-cost-study';
@@ -187,6 +188,12 @@ element('donate-open').addEventListener('click', () => element<HTMLDialogElement
 const drawings = bindDrawingTools(chart, priceSeries, chartElement, desk);
 enablePricePan(chart, drawings.canPanPrice);
 const indicators = bindIndicators(chart, (value) => formatPrice(value, currentMarket.digits));
+bindBarCountdown(chart, priceSeries, chartElement, () => ({
+  bar: visibleBars.at(-1),
+  seconds: intervals[currentInterval].seconds,
+  yearly: currentInterval === '1y',
+  live: (liveStatus === 'live' || liveStatus === 'polling') && !replay.active(),
+}));
 const pine = bindPineChart(chart, (value) => formatPrice(value, currentMarket.digits), () => rememberStudies());
 const favoriteButton = element<HTMLButtonElement>('favorite-toggle');
 const syncButton = element<HTMLButtonElement>('sync-status');

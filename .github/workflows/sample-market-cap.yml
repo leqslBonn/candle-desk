@@ -1,0 +1,27 @@
+name: Sample TOTAL market cap
+
+# Candle Wolf stores one CoinGecko /global observation at most every ten minutes, but only when
+# /api/market-cap is requested. This schedule makes that request so TOTAL, TOTAL2 and TOTAL3
+# keep building history while nobody has the chart open. GitHub may run scheduled jobs late.
+on:
+  schedule:
+    - cron: '3,13,23,33,43,53 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: sample-market-cap
+  cancel-in-progress: false
+
+jobs:
+  sample:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Request the latest market-cap page
+        run: |
+          # A unique query skips the 60-second CDN cache, so the server function runs.
+          url="https://candle-wolf.vercel.app/api/market-cap?sample=$(date +%s)"
+          body=$(curl --silent --show-error --fail --max-time 30 --retry 2 --retry-delay 10 "$url")
+          echo "$body" | jq '{source, captured, samples: (.samples | length), latest: (.samples[-1][0] | todate)}'

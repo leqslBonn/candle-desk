@@ -1,7 +1,7 @@
 # Candle Wolf (Candle Desk)
 
-Last agent · Claude · 2026-12-13 Bangkok · `origin/main` has the one-row icon header (`5675e0d`) after production `83635dc`; preview `dpl_8p92uyBaogcadSfqsESrGNBvAjrv` (behind Vercel login), not on production.
-Live · [Candle Wolf on Vercel](https://candle-wolf.vercel.app/) production `dpl_H5XrbVryEodp1nvUTVHbNvGJUeFV` (GitHub `main` `83635dc`, created with the Vercel connector, team `leqslbonn`, project `prj_F1OwPDQZoU1PAjIyE55rOiGvoqP6`). Previous production `dpl_6Cbp71xPCRFdbGR7TeoGDYyjMLnG` (`e6501ba`). Preview `dpl_2zBQ4M8PCZE8hm3zbxgjjX3rV58A` sits behind Vercel login. A git push alone does not deploy. The [ChatGPT Site](https://candle-desk-bonn.leqslbonn.chatgpt.site) is on v22, release `e910cd60a7ce31e30f701740da7b6546935a3ed9`.
+Last agent · Claude · 2026-12-13 Bangkok · production now serves the one-row icon header (`065f168`).
+Live · [Candle Wolf on Vercel](https://candle-wolf.vercel.app/) production `dpl_7fiJTksqMidf4bD1mn19iQk1QZ5u` (GitHub `main` `065f168`, created with the Vercel connector, team `leqslbonn`, project `prj_F1OwPDQZoU1PAjIyE55rOiGvoqP6`). Previous production `dpl_H5XrbVryEodp1nvUTVHbNvGJUeFV` (`83635dc`). Verified on production at 1366×768: toolbar inside the header, 710/710 px fits, chart 669 px. A git push alone does not deploy. The [ChatGPT Site](https://candle-desk-bonn.leqslbonn.chatgpt.site) is on v22, release `e910cd60a7ce31e30f701740da7b6546935a3ed9`.
 
 ## Done
 
@@ -12,7 +12,7 @@ Live · [Candle Wolf on Vercel](https://candle-wolf.vercel.app/) production `dpl
 - Share and search (commit `d808d2d`, deployed): Open Graph and Twitter cards with `public/og-image.png` (1200×630, made from a real BTC 1D chart), canonical URLs, `robots.txt`, `sitemap.xml`, roadmap `noindex`. Exported PNGs get a footer with logo, pair, timeframe, UTC time and host. `scripts/build-worker.mjs` now accepts `.xml`.
 - Audit items 7–8 plus owner-requested compact layout (commit `c62c07f`, deployed): the quote row lives in the top bar, chart tools and workspace actions share one wrapping toolbar, the narrow watchlist is `clamp(204px, 15vw, 232px)`. Range buttons switch interval when the range would show under 24 or over 1,500 bars (1D→5m, 1W→1h, 1M→4h, 3M/1Y→1d), then fit the range after the new candles load (`pendingRange` in `src/main.ts`). `index.html` preconnects and prefetches the first klines (`window.__candleWolfKlines`, consumed once in `src/markets.ts`). `vercel.json` caches `/assets/*` immutable for a year.
 - Slim desktop chrome (owner asked for TradingView-like height, deployed; production chart 638 px at 1366×768): the chart toolbar never wraps on desktop (wheel scrolls it, `.has-more` fades the edge), OHLC legend overlays the plot top-left, study readouts start at 21px, footer 26px. Chart at 1366×768 grew from 568 to 638 px.
-- One-row header (`5675e0d`, preview only): `.chart-toolbar` now lives in `<header>`; tool buttons are SVG icons plus `.tool-label` spans (hidden visually, kept for translation). Desktop hides quote currency, update time and status text; the desk spans the window width. At 1366×768 every tool fits and the chart is 669 px; at 1100 px the workspace icons scroll. Mobile keeps the quote row and adds one scrollable icon row. English titles and dialogs from the icons were checked.
+- One-row header (`5675e0d`, live): `.chart-toolbar` now lives in `<header>`; tool buttons are SVG icons plus `.tool-label` spans (hidden visually, kept for translation). Desktop hides quote currency, update time and status text; the desk spans the window width. At 1366×768 every tool fits and the chart is 669 px; at 1100 px the workspace icons scroll. Mobile keeps the quote row and adds one scrollable icon row. English titles and dialogs from the icons were checked.
 - True Market Mean checked on owner request: Bitview 72,287 on 8 Dec vs CoinGlass 72,350. The owner's remembered 48,000 is near LTH Realized Price (47,365) or spot.
 
 ## Verification
@@ -30,7 +30,6 @@ Live · [Candle Wolf on Vercel](https://candle-wolf.vercel.app/) production `dpl
 
 ## Next
 
-- Deploy `5675e0d` when the owner approves the preview.
 
 ## Still open from before
 

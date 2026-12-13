@@ -1,7 +1,7 @@
 # Candle Wolf (Candle Desk)
 
 Last agent · Claude · 2026-12-13 Bangkok · app commit `42393b2` (audit fixes 1 to 4), pushed to `origin/main`.
-Live · [Candle Wolf on Vercel](https://candle-wolf.vercel.app/) production `dpl_7ch1jy9279hVRk3N2GQpofMQaob5` (app commit `102a6a1`). Previous production `dpl_EBR69Qy4wrwKV96cPGAXX492eEti`, commit `e280681`. The [ChatGPT Site](https://candle-desk-bonn.leqslbonn.chatgpt.site) is on v22, release `e910cd60a7ce31e30f701740da7b6546935a3ed9`. Whether the push started a new Vercel production deployment is recorded under Verification.
+Live · [Candle Wolf on Vercel](https://candle-wolf.vercel.app/) production `dpl_7ch1jy9279hVRk3N2GQpofMQaob5` (app commit `102a6a1`). Previous production `dpl_EBR69Qy4wrwKV96cPGAXX492eEti`, commit `e280681`. The [ChatGPT Site](https://candle-desk-bonn.leqslbonn.chatgpt.site) is on v22, release `e910cd60a7ce31e30f701740da7b6546935a3ed9`. The push did not deploy: 3 minutes later production still served `chart-Dsgqniop.js` and guest `/api/market-cap` returned 401.
 
 ## Done
 

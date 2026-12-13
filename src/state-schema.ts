@@ -60,7 +60,7 @@ export interface ActiveStudies {
 }
 export const activeStudiesKey = 'studies:active';
 export interface ChartPreferences {
-  style: 'candles' | 'bars' | 'line' | 'area';
+  style: 'candles' | 'heikin' | 'bars' | 'line' | 'area';
   scale: 'normal' | 'log' | 'percent';
   grid: boolean;
   inverted: boolean;
@@ -155,7 +155,7 @@ export function validActiveStudies(value: unknown): value is ActiveStudies {
 export function validChartPreferences(value: unknown): value is ChartPreferences {
   if (!value || typeof value !== 'object') return false;
   const { style, scale, grid, inverted } = value as ChartPreferences;
-  return ['candles', 'bars', 'line', 'area'].includes(style) && ['normal', 'log', 'percent'].includes(scale)
+  return ['candles', 'heikin', 'bars', 'line', 'area'].includes(style) && ['normal', 'log', 'percent'].includes(scale)
     && typeof grid === 'boolean' && typeof inverted === 'boolean';
 }
 

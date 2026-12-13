@@ -43,8 +43,15 @@ export function bindChartView(chart: IChartApi, primary: ISeriesApi<'Candlestick
     return { style: cryptoStyle, scale: scaleMenu.value as Scale, grid: grid.checked, inverted: inverted.checked };
   }
 
+  // Heikin Ashi bars, rebuilt from the real candles. Studies, alerts and drawings keep using real prices.
+  let heikinBars: Candle[] = [];
+  function heikin(candle: Candle, previous?: Candle): Candle {
+    const close = (candle.open + candle.high + candle.low + candle.close) / 4;
+    const open = previous ? (previous.open + previous.close) / 2 : (candle.open + candle.close) / 2;
+    return { ...candle, open, close, high: Math.max(candle.high, open, close), low: Math.min(candle.low, open, close) };
+  }
   function candlePoint(candle: Candle) {
-    const zone = style === 'candles' ? color(candle.time) : undefined;
+    const zone = style === 'candles' || style === 'heikin' ? color(candle.time) : undefined;
     return zone ? { ...candle, color: zone, wickColor: zone } : candle;
   }
   function barPoint(candle: Candle) {
@@ -54,7 +61,9 @@ export function bindChartView(chart: IChartApi, primary: ISeriesApi<'Candlestick
     return { time: candle.time, value: candle.close };
   }
   function setData(candles: readonly Candle[]) {
-    primary.setData(candles.map(candlePoint));
+    heikinBars = [];
+    if (style === 'heikin') for (const candle of candles) heikinBars.push(heikin(candle, heikinBars.at(-1)));
+    primary.setData((style === 'heikin' ? heikinBars : candles).map(candlePoint));
     if (alternate?.seriesType() === 'Bar') (alternate as ISeriesApi<'Bar'>).setData(candles.map(barPoint));
     else (alternate as ISeriesApi<'Line' | 'Area'> | undefined)?.setData(candles.map(linePoint));
   }
@@ -64,7 +73,14 @@ export function bindChartView(chart: IChartApi, primary: ISeriesApi<'Candlestick
     alternate?.applyOptions({ priceFormat });
   }
   function update(candle: Candle) {
-    primary.update(candlePoint(candle));
+    if (style === 'heikin') {
+      // Each Heikin Ashi open depends on the bar before, so a live update recomputes from the previous bar.
+      const same = heikinBars.at(-1)?.time === candle.time;
+      const bar = heikin(candle, heikinBars.at(same ? -2 : -1));
+      if (same) heikinBars[heikinBars.length - 1] = bar;
+      else heikinBars.push(bar);
+      primary.update(candlePoint(bar));
+    } else primary.update(candlePoint(candle));
     if (alternate?.seriesType() === 'Bar') (alternate as ISeriesApi<'Bar'>).update(barPoint(candle));
     else (alternate as ISeriesApi<'Line' | 'Area'> | undefined)?.update(linePoint(candle));
   }
@@ -73,7 +89,7 @@ export function bindChartView(chart: IChartApi, primary: ISeriesApi<'Candlestick
     if (alternate) chart.removeSeries(alternate);
     alternate = undefined;
     style = next;
-    const candles = style === 'candles';
+    const candles = style === 'candles' || style === 'heikin';
     const showRise = candles ? rise : 'transparent';
     const showFall = candles ? fall : 'transparent';
     primary.applyOptions({
@@ -175,7 +191,7 @@ export function bindChartView(chart: IChartApi, primary: ISeriesApi<'Candlestick
     restore() {
       try {
         const saved = JSON.parse(localStorage.getItem(storageKey) ?? 'null');
-        if (saved && ['candles', 'bars', 'line', 'area'].includes(saved.style)) cryptoStyle = saved.style;
+        if (saved && ['candles', 'heikin', 'bars', 'line', 'area'].includes(saved.style)) cryptoStyle = saved.style;
         if (saved && Object.hasOwn(modes, saved.scale)) scaleMenu.value = saved.scale;
         if (typeof saved?.grid === 'boolean') grid.checked = saved.grid;
         if (typeof saved?.inverted === 'boolean') inverted.checked = saved.inverted;
@@ -184,6 +200,8 @@ export function bindChartView(chart: IChartApi, primary: ISeriesApi<'Candlestick
       setMarket(current().market);
     },
     setData, setMarket, update,
+    /** The bar the price axis shows: the Heikin Ashi bar in that style, otherwise the real candle. */
+    displayedBar(real?: Candle) { return style === 'heikin' ? heikinBars.at(-1) ?? real : real; },
     preferences,
     applyPreferences(value: ChartPreferences) {
       cryptoStyle = value.style;

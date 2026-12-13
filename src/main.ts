@@ -189,7 +189,7 @@ const drawings = bindDrawingTools(chart, priceSeries, chartElement, desk);
 enablePricePan(chart, drawings.canPanPrice);
 const indicators = bindIndicators(chart, (value) => formatPrice(value, currentMarket.digits));
 bindBarCountdown(chart, priceSeries, chartElement, () => ({
-  bar: visibleBars.at(-1),
+  bar: chartView.displayedBar(visibleBars.at(-1)),
   seconds: intervals[currentInterval].seconds,
   yearly: currentInterval === '1y',
   live: (liveStatus === 'live' || liveStatus === 'polling') && !replay.active(),

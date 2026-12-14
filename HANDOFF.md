@@ -1,6 +1,6 @@
 # Candle Wolf (Candle Desk)
 
-Last agent · Claude · 2026-12-13 Bangkok · M round committed and pushed (`55ec501`), NOT deployed.
+Last agent · Claude · 2026-12-13 Bangkok · M round plus phone layout committed and pushed (`3797f67`), NOT deployed.
 Live · [Candle Wolf on Vercel](https://candle-wolf.vercel.app/) production `dpl_BLGhLW7PmX3xJd8nUS1LGeiV8BoK` = `7fe263b` (S round: countdown, RSI MA, 4-colour MACD, BB basis, Fib extensions, CDC colours). A git push does not deploy; deploy with the Vercel connector `create_deployment` (team `team_GnsAjrVeFLelWqAmiF7ZKfZZ`, project `prj_F1OwPDQZoU1PAjIyE55rOiGvoqP6`, gitSource sha) only after the owner says so.
 
 ## Done locally (M round, on `main`, waiting for deploy OK)
@@ -10,6 +10,7 @@ Live · [Candle Wolf on Vercel](https://candle-wolf.vercel.app/) production `dpl
 - `ee25d78` Heikin Ashi chart style; studies, alerts, drawings stay on real prices; the countdown follows the HA close.
 - `d674ad6` 1M interval: calendar-month boundaries via `candleClose`/`barsBetween`/`addBars` in `src/timeframes.ts`. Picker: capital `M` = months.
 - `bda4d60` Custom intervals (TradingView-like): type 45, 45m, 2d, 2w… in the timeframe picker (I). Built by `mergeIntoBuckets` (`src/custom-candles.ts`) from the largest Binance interval that divides the size. Intraday sizes must divide a day; d ≤ 30, w ≤ 12 (weeks start Monday). No websocket: polls every 12 s. The timeframe button shows the current interval when it is not a quick button. Forex and market-cap charts keep fixed lists.
+- `3797f67` Phone layout (owner asked): pair, price and change on one row, status dot only, 28 px tool buttons, 26 px drawing buttons, 10 px axis numbers; header 164 → 95 px, chart 552 → 597 px at 375×812. Fixed the selected custom-interval timeframe button (white text on white).
 - `55ec501` Self-review fixes: fixed-timeframe CDC clears the old symbol's EMAs and retries failed loads (once a minute); custom intervals poll 500-candle pages; prefetch covers 1M.
 
 ## Verification (local preview, port 8787)
@@ -17,11 +18,11 @@ Live · [Candle Wolf on Vercel](https://candle-wolf.vercel.app/) production `dpl
 - TypeScript clean, 42/42 tests (`node --test scripts/*.test.mjs`, after `npm run build`).
 - BTC 15m VWAP legend and bands; CDC fixed 1d on 1h (one 1d klines request, red/blue step lines); smoothing 3; Heikin Ashi on 1h; 1M ("Dec 2026", countdown 18d 7h).
 - BTC 45m via picker "45"+Enter: 15m source, older pages load and join without gaps (back to 2 Dec), polling pages 500. ETH 2d by URL: countdown 1d 7h, no console errors.
-- Not verified: CDC fixed mode against TradingView numbers; VWAP band values vs TradingView (its band default could not be confirmed from docs); custom intervals on a mobile phone; fixed timeframe restore after reload looked unrestored once, not investigated.
+- Not verified: CDC fixed mode against TradingView numbers; VWAP band values vs TradingView (its band default could not be confirmed from docs); real phones (only a 375×812 emulation was checked: 45m picker, HA, VWAP, CDC fixed); fixed timeframe restore after reload looked unrestored once, not investigated.
 
 ## Next
 
-- Ask the owner to deploy `55ec501`, then check production (45m, 2d, 1M, Heikin Ashi, VWAP band, CDC fixed).
+- Ask the owner to deploy `3797f67`, then check production (45m, 2d, 1M, Heikin Ashi, VWAP band, CDC fixed).
 - Behaviour change to mention: a bare number + Enter in the picker now means minutes (4 → 4m, not 4h), as on TradingView.
 - Remaining plan after M: L-round items from the audit report [docs/tradingview-audit-2026-12-13.html](docs/tradingview-audit-2026-12-13.html).
 

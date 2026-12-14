@@ -1,6 +1,6 @@
 # Candle Wolf (Candle Desk)
 
-Last agent · Claude · 2026-12-14 Bangkok · production serves the M round plus phone layout (`98e47c9`).
+Last agent · Claude · 2026-12-14 Bangkok · production `dpl_7ZmXpCJLA9G78rJcXAiqKHU4uFfp` = `3a5355b` (linked pairs skip BTC). Local `main` is one fix ahead, not deployed.
 Live · [Candle Wolf on Vercel](https://candle-wolf.vercel.app/) production `dpl_8uqQjrzcQ55QpHyjEUj7DJe2gLzj` = `98e47c9`. Previous production `dpl_BLGhLW7PmX3xJd8nUS1LGeiV8BoK` (`7fe263b`, S round). Checked on production: BTC 45m (button shows 45m), ETH 2d at 375×812 (header 95 px, chart 597 px, countdown 19:09:53 to 00:00 UTC 15 Dec, 1d source pages of 1,000). A git push does not deploy; deploy with the Vercel connector `create_deployment` (team `team_GnsAjrVeFLelWqAmiF7ZKfZZ`, project `prj_F1OwPDQZoU1PAjIyE55rOiGvoqP6`, gitSource sha) only after the owner says so.
 
 ## M round (live)
@@ -23,7 +23,8 @@ Live · [Candle Wolf on Vercel](https://candle-wolf.vercel.app/) production `dpl
 ## Next
 
 - Production not yet checked by hand for 1M, Heikin Ashi, VWAP band and CDC fixed (all checked locally).
-- `685d7a3` (local, not deployed): a link to another pair no longer loads BTC first. Startup waits for the pair directory (8 s fallback to BTC). Checked locally: ETH 4h and NVDAUSDT.P send one klines request; ETH/BTC ratio two (both legs); an unknown symbol falls back to BTC. The 8 s fallback was not triggered in a test.
+- `685d7a3` (live in `3a5355b`): a link to another pair no longer loads BTC first. Startup waits for the pair directory (8 s fallback to BTC). Checked locally: ETH 4h and NVDAUSDT.P send one klines request; ETH/BTC ratio two (both legs); an unknown symbol falls back to BTC. The 8 s fallback was not triggered in a test.
+- Local, not deployed: the commit after `3a5355b` stops visibility/online/retry from loading BTCUSDT 1h while the chart still waits (seen once on production: the tab became visible during the wait). Checked locally with repeated visibilitychange and online events: only ETH requests.
 - Behaviour change to mention: a bare number + Enter in the picker now means minutes (4 → 4m, not 4h), as on TradingView.
 - Remaining plan after M: L-round items from the audit report [docs/tradingview-audit-2026-12-13.html](docs/tradingview-audit-2026-12-13.html).
 

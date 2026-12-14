@@ -1,9 +1,9 @@
 # Candle Wolf (Candle Desk)
 
-Last agent · Claude · 2026-12-13 Bangkok · M round plus phone layout committed and pushed (`3797f67`), NOT deployed.
-Live · [Candle Wolf on Vercel](https://candle-wolf.vercel.app/) production `dpl_BLGhLW7PmX3xJd8nUS1LGeiV8BoK` = `7fe263b` (S round: countdown, RSI MA, 4-colour MACD, BB basis, Fib extensions, CDC colours). A git push does not deploy; deploy with the Vercel connector `create_deployment` (team `team_GnsAjrVeFLelWqAmiF7ZKfZZ`, project `prj_F1OwPDQZoU1PAjIyE55rOiGvoqP6`, gitSource sha) only after the owner says so.
+Last agent · Claude · 2026-12-14 Bangkok · production serves the M round plus phone layout (`98e47c9`).
+Live · [Candle Wolf on Vercel](https://candle-wolf.vercel.app/) production `dpl_8uqQjrzcQ55QpHyjEUj7DJe2gLzj` = `98e47c9`. Previous production `dpl_BLGhLW7PmX3xJd8nUS1LGeiV8BoK` (`7fe263b`, S round). Checked on production: BTC 45m (button shows 45m), ETH 2d at 375×812 (header 95 px, chart 597 px, countdown 19:09:53 to 00:00 UTC 15 Dec, 1d source pages of 1,000). A git push does not deploy; deploy with the Vercel connector `create_deployment` (team `team_GnsAjrVeFLelWqAmiF7ZKfZZ`, project `prj_F1OwPDQZoU1PAjIyE55rOiGvoqP6`, gitSource sha) only after the owner says so.
 
-## Done locally (M round, on `main`, waiting for deploy OK)
+## M round (live)
 
 - `6c5b850` VWAP band: ±1 volume-weighted stdev of hlc3, green lines plus fill that restarts each UTC day (`src/band-fill.ts` groups).
 - `83eb5e9` CDC ActionZone V3: Smoothing input (xsmooth, default 1) and fixed timeframe 1h/4h/1d/1w. Fixed mode fetches 500 HTF klines, uses the previous closed HTF bar (like `f_secureSecurity`), step lines. Zones compare the smoothed price.
@@ -22,7 +22,8 @@ Live · [Candle Wolf on Vercel](https://candle-wolf.vercel.app/) production `dpl
 
 ## Next
 
-- Ask the owner to deploy `3797f67`, then check production (45m, 2d, 1M, Heikin Ashi, VWAP band, CDC fixed).
+- Production not yet checked by hand for 1M, Heikin Ashi, VWAP band and CDC fixed (all checked locally).
+- Pre-existing, not new: a chart for another symbol also requests BTCUSDT klines at the same interval on load (seen on ETH 4h). Find what asks for it before changing anything.
 - Behaviour change to mention: a bare number + Enter in the picker now means minutes (4 → 4m, not 4h), as on TradingView.
 - Remaining plan after M: L-round items from the audit report [docs/tradingview-audit-2026-12-13.html](docs/tradingview-audit-2026-12-13.html).
 

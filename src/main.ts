@@ -161,6 +161,8 @@ const initialParams = new URLSearchParams(location.search);
 const initialInterval = initialParams.get('interval');
 let desiredSymbol = initialParams.get('symbol')?.trim().toUpperCase();
 let currentMarket = bitcoin;
+/** The chart is waiting for the pair directory and has not started a feed. */
+let feedPending = false;
 const defaultInterval: Interval = '1d';
 let currentInterval: Interval = isInterval(initialInterval) ? initialInterval : defaultInterval;
 const chartShareStatus = element('chart-share-status');
@@ -471,7 +473,7 @@ const picker = bindMarketPicker(desk, (market) => {
   if (!desiredSymbol) return;
   const market = directory.get(desiredSymbol) ?? picker.resolve(desiredSymbol) ?? bitcoin;
   desiredSymbol = undefined;
-  if (market.symbol !== currentMarket.symbol) selectMarket(market, currentInterval);
+  if (market.symbol !== currentMarket.symbol || feedPending) selectMarket(market, currentInterval);
   else updateChartLink();
 });
 const comparison = bindComparison(chart, picker, () => ({
@@ -533,7 +535,12 @@ function changeInterval(interval: Interval) {
   selectMarket(currentMarket, interval);
 }
 
-function selectMarket(market: Market, interval: Interval) {
+/**
+ * Shows a market. With load false the chart waits empty instead of fetching: at startup a linked pair waits for
+ * the pair directory rather than loading Bitcoin first, which cost a wasted request and a flash of the BTC chart.
+ */
+function selectMarket(market: Market, interval: Interval, load = true) {
+  feedPending = !load;
   replay.exit(false);
   rangeRequest++;
   pendingRange = undefined;
@@ -633,8 +640,8 @@ function selectMarket(market: Market, interval: Interval) {
   comparison.reset();
   chart.timeScale().applyOptions({ timeVisible: intervals[interval].seconds < 86_400 });
   chartView.setMarket(market);
-  for (const feed of [cryptoFeed, forexFeed, ratioFeed, marketCapFeed]) if (feed !== activeFeed()) feed.stop();
-  activeFeed().select(market.symbol, interval);
+  for (const feed of [cryptoFeed, forexFeed, ratioFeed, marketCapFeed]) if (!load || feed !== activeFeed()) feed.stop();
+  if (load) activeFeed().select(market.symbol, interval);
 }
 
 chart.subscribeCrosshairMove(({ time }) => {
@@ -748,7 +755,11 @@ const initialFixed = initialForex ?? (capMarket(desiredSymbol)?.symbol === desir
 if (desiredSymbol === bitcoin.symbol || initialFixed) desiredSymbol = undefined;
 chartView.restore();
 advanced.restore();
-selectMarket(initialFixed ?? bitcoin, initialForex ? lastForexInterval : currentInterval);
+selectMarket(initialFixed ?? bitcoin, initialForex ? lastForexInterval : currentInterval, !desiredSymbol);
+// If the pair directory is slow or fails, show Bitcoin rather than an empty chart; the linked pair still opens when it arrives.
+if (feedPending) setTimeout(() => {
+  if (feedPending) selectMarket(currentMarket, currentInterval);
+}, 8_000);
 const rememberStudies = bindActiveStudies(desk, {
   defaults: {
     studies: { ema: false, rsi: false, enabled: [], settings: defaultCdcSettings, markers: true },

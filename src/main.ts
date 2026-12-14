@@ -73,6 +73,7 @@ bindTheme(element<HTMLButtonElement>('theme-toggle'), () => {
 });
 bindReadoutToggle(document.querySelector<HTMLElement>('.study-readouts')!, element<HTMLButtonElement>('readout-toggle'));
 bindStaticReadoutActions();
+const narrowScreen = matchMedia('(max-width: 720px)').matches;
 const appearance = chartAppearance();
 const chart = createChart(chartElement, {
   ...appearance,
@@ -81,12 +82,14 @@ const chart = createChart(chartElement, {
   layout: {
     ...appearance.layout,
     fontFamily: 'Segoe UI, system-ui, sans-serif',
+    // Phones get smaller axis numbers so the price scale takes less width.
+    fontSize: narrowScreen ? 10 : 12,
     attributionLogo: false,
   },
   rightPriceScale: {
     ...appearance.rightPriceScale,
     scaleMargins: { top: 0.09, bottom: 0.25 },
-    minimumWidth: 75,
+    minimumWidth: narrowScreen ? 56 : 75,
   },
   crosshair: {
     ...appearance.crosshair,

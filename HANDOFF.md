@@ -23,7 +23,7 @@ Live · [Candle Wolf on Vercel](https://candle-wolf.vercel.app/) production `dpl
 ## Next
 
 - Production not yet checked by hand for 1M, Heikin Ashi, VWAP band and CDC fixed (all checked locally).
-- Pre-existing, not new: a chart for another symbol also requests BTCUSDT klines at the same interval on load (seen on ETH 4h). Find what asks for it before changing anything.
+- `685d7a3` (local, not deployed): a link to another pair no longer loads BTC first. Startup waits for the pair directory (8 s fallback to BTC). Checked locally: ETH 4h and NVDAUSDT.P send one klines request; ETH/BTC ratio two (both legs); an unknown symbol falls back to BTC. The 8 s fallback was not triggered in a test.
 - Behaviour change to mention: a bare number + Enter in the picker now means minutes (4 → 4m, not 4h), as on TradingView.
 - Remaining plan after M: L-round items from the audit report [docs/tradingview-audit-2026-12-13.html](docs/tradingview-audit-2026-12-13.html).
 

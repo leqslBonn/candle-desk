@@ -664,13 +664,14 @@ volumeToggle.addEventListener('click', () => {
 });
 reset.addEventListener('click', showRecentRange);
 latestButton.addEventListener('click', () => chart.timeScale().scrollToRealTime());
-retry.addEventListener('click', () => activeFeed().reconnect());
+// While the chart waits for the pair directory no feed has a symbol yet, so reconnecting would load Bitcoin 1h.
+retry.addEventListener('click', () => { if (!feedPending) activeFeed().reconnect(); });
 olderRetry.addEventListener('click', () => void activeFeed().loadOlder(true));
 element<HTMLInputElement>('study-vwap').addEventListener('change', () => { if (!replay.active()) loadVwapSession(visibleBars); });
-window.addEventListener('online', () => activeFeed().reconnect());
-window.addEventListener('offline', () => activeFeed().reconnect());
+window.addEventListener('online', () => { if (!feedPending) activeFeed().reconnect(); });
+window.addEventListener('offline', () => { if (!feedPending) activeFeed().reconnect(); });
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible') activeFeed().resume();
+  if (document.visibilityState === 'visible' && !feedPending) activeFeed().resume();
 });
 bindChartMenu(chartElement, chart.timeScale(), { hasBars: () => visibleBars.length > 0, resetPriceScale });
 bindIntervalPicker(chartElement, () => ({ interval: currentInterval, available: availableIntervals(), custom: acceptsCustom(currentMarket) }), changeInterval);

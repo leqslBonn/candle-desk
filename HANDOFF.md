@@ -1,7 +1,7 @@
 # Candle Wolf (Candle Desk)
 
-Last agent · Claude · 2026-12-21 Bangkok · production `dpl_7DBdA8sx4PNizjVtrULdkpwc57Mg` = `c326d2b` (Strategy/ETF cost basis live; ETF works, **`/api/strategy-cost` returns 400 there**: Vercel's rewrite adds a query parameter). Fix `46e91c6` is on main and needs a deploy.
-Previous production `dpl_EpD85fHe4jYFYAL1F8tX6gcmQTds` = `442a8ab`. A git push does not deploy; deploy with the Vercel connector `create_deployment` (team `team_GnsAjrVeFLelWqAmiF7ZKfZZ`, project `prj_F1OwPDQZoU1PAjIyE55rOiGvoqP6`, gitSource github leqslBonn/candle-desk sha) only after the owner says so.
+Last agent · Claude · 2026-12-21 Bangkok · production `dpl_xnfxMvJyNJHezRhNvu5AwRep9eoM` = `9b7d285` (includes Strategy route fix `46e91c6`). Checked on production: `/api/strategy-cost` 200 (132 rows, last 21 Dec $75,340 · 855,000 BTC), all 5 cost lines on BTC 1d, ETF JSON read from raw.githubusercontent.com (200).
+Previous production `dpl_7DBdA8sx4PNizjVtrULdkpwc57Mg` = `c326d2b` (Strategy route answered 400: Vercel's rewrite adds a query parameter). A git push does not deploy; deploy with the Vercel connector `create_deployment` (team `team_GnsAjrVeFLelWqAmiF7ZKfZZ`, project `prj_F1OwPDQZoU1PAjIyE55rOiGvoqP6`, gitSource github leqslBonn/candle-desk sha) only after the owner says so. The ETF workflow commits to main daily: pull before working.
 
 ## Treasury cost basis (local, owner asked 2026-12-21)
 
@@ -21,7 +21,6 @@ Previous production `dpl_EpD85fHe4jYFYAL1F8tX6gcmQTds` = `442a8ab`. A git push d
 
 ## Next
 
-- Deploy `46e91c6` (owner approval needed), then check https://candle-wolf.vercel.app/api/strategy-cost returns rows and the Strategy line shows on BTC.
 - ETF workflow run 50825210377 (`48a5373`, push) passed: curl got Farside, rebuild reached Binance, no commit (no new flows). Node fetch was refused on the runner (run 50824951879), so the workflow downloads with curl. First real update expected at the 06:30 Bangkok run on 22 Dec. Watch the first scheduled runs. The runner fetches Binance from data-api.binance.vision; if that is ever blocked from US runners, the rebuild step fails and nothing is committed.
 - From before: production hand-check of 1M, Heikin Ashi, VWAP band, CDC fixed; L-round items in [docs/tradingview-audit-2026-12-13.html](docs/tradingview-audit-2026-12-13.html).
 

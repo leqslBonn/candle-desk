@@ -62,3 +62,18 @@ test('Strategy ledger rows are sorted, deduplicated and validated', () => {
   assert.ok(!validStrategyRows([...rows].reverse()));
   assert.throws(() => parseStrategyLedger({ data: [] }));
 });
+
+test('Farside HTML becomes the stored CSV and a broken update is refused', async () => {
+  const { farsideHtmlToCsv, checkFarsideUpdate } = await import('../src/farside-html.ts');
+  const cell = (value, tag = 'td') => `<${tag}><div align="right"><span class="tabletext">${value}</span></div></${tag}>`;
+  const html = `<table><tr>${cell('Total', 'th')}</tr></table>
+    <table><thead><tr>${cell('', 'th')}${['IBIT', 'GBTC', 'BTC', 'Total'].map((name) => cell(name, 'th')).join('')}</tr></thead>
+    <tbody><tr> <tr><td><span class="tabletext">11 Jan 2024</span></td>${cell('1,111.7')}${cell('<span class="redFont">(95.1)</span>')}${cell('-')}${cell('1,016.6')}</tr>
+    <tr><td><span class="tabletext">2 Feb 2024</span></td>${cell('(0.0)')}${cell('0.0')}${cell('-')}${cell('0.0')}</tr>
+    <tr><td><span class="tabletext">Total</span></td>${cell('1')}${cell('2')}${cell('3')}${cell('4')}</tr></tbody></table>`;
+  const csv = farsideHtmlToCsv(html);
+  assert.equal(csv, 'Date,IBIT,GBTC,BTC,Total\n2024-01-11,1111.7,-95.1,,1016.6\n2024-02-02,0.0,0.0,,0.0\n');
+  assert.deepEqual(checkFarsideUpdate(csv, csv + '2024-02-05,1,1,,2\n', '2024-03-01'), { added: 1, rewritten: 0 });
+  assert.throws(() => checkFarsideUpdate(csv, 'Date,IBIT,GBTC,BTC,Total\n2024-02-02,0.0,0.0,,0.0\n', '2024-03-01'), /lost 1 days/);
+  assert.throws(() => checkFarsideUpdate(csv, 'Date,IBIT,BTC,Total\n', '2024-03-01'), /dropped columns: GBTC/);
+});

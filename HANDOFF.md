@@ -1,6 +1,6 @@
 # Candle Wolf (Candle Desk)
 
-Last agent · Claude · 2026-12-21 Bangkok · local `main` (`2a51c6d` + fix commit after it) is ahead of production: Strategy/ETF cost basis, not pushed, not deployed.
+Last agent · Claude · 2026-12-21 Bangkok · `main` pushed to GitHub with the Strategy/ETF cost basis (`2a51c6d`, `96e020a`, daily ETF workflow commit after them); production not deployed.
 Live · [Candle Wolf on Vercel](https://candle-wolf.vercel.app/) production `dpl_EpD85fHe4jYFYAL1F8tX6gcmQTds` = `442a8ab` (bundle `chart-D-7vwIDj.js`). A git push does not deploy; deploy with the Vercel connector `create_deployment` (team `team_GnsAjrVeFLelWqAmiF7ZKfZZ`, project `prj_F1OwPDQZoU1PAjIyE55rOiGvoqP6`, gitSource sha) only after the owner says so.
 
 ## Treasury cost basis (local, owner asked 2026-12-21)
@@ -9,11 +9,11 @@ Live · [Candle Wolf on Vercel](https://candle-wolf.vercel.app/) production `dpl
 - Strategy: `/api/strategy-cost` (worker + Vercel, no account, no DB) proxies `api.strategy.com/v2/btc/ledgerData` (public JSON, no CORS) and returns the filing's own `avg_btc_cost_usd` per 8-K date. CDN 1 h, 15 min instance memo, 1 min failure backoff, any query string → 400 (no cache-busting). Each figure is dated the day before its filing (8-K holdings are as of that day). Updates without a deploy.
 - ETF: `public/btc-etf-costs.json`, built by `node scripts/build-etf-costs.mjs` from `data/farside-btc-etf-flows.csv` + Binance daily closes. Model (`src/etf-costs.ts`): inflow buys at UTC close, outflow sells at running average; GBTC starts with 619,220 BTC at the 10 Jan 2024 close; 26,935.84 BTC moved to Mini (BTC) on 31 Jul 2024. Total = sum of all 12 funds.
 - Check: model total 1,165,827 BTC vs strategy.com `etfBtcHeld` 1,182,331 (−1.4 %); GBTC 30 Jul 2024 271,699 vs filing-implied 269,358 (+0.9 %, fees not modelled).
-- Farside and DefiLlama block scripts (Cloudflare 403); DefiLlama ETF/DAT API is Pro-only. The CSV was copied once from Farside in the owner's Chrome. **ETF data is manual**: refresh the CSV (copy the table in a browser), run the build script, commit, deploy.
+- ETF data is automatic: `.github/workflows/update-etf-costs.yml` runs 23:30 and 03:30 UTC (06:30 / 10:30 Bangkok), `scripts/fetch-farside.mjs` parses the page (`src/farside-html.ts`, refuses lost days/columns or >20 rewritten rows older than 30 days), rebuilds the JSON and commits both when changed. The chart reads the JSON from raw.githubusercontent.com (falls back to the bundled copy; later `lastFlow` wins), so no deploy is needed. Farside answers GitHub runners (probe run 50823180764) but returns 403 to the home IP. DefiLlama ETF API is Pro-only.
 
 ## Verification (local preview, port 8787)
 
-- `npm run build:vercel` passes (run `npm run build` again before tests: it rewrites `dist`). TypeScript clean, 48/48 tests (`npm run build`, then `node --test scripts/*.test.mjs`); new `scripts/treasury-costs.test.mjs` and a Vercel route test (no account, no DATABASE_URL, query → 400, memo).
+- `npm run build:vercel` passes (run `npm run build` again before tests: it rewrites `dist`). TypeScript clean, 49/49 tests (`npm run build`, then `node --test scripts/*.test.mjs`); new `scripts/treasury-costs.test.mjs` and a Vercel route test (no account, no DATABASE_URL, query → 400, memo).
 - BTC 1d and 4h: 5 lines and legend (Strategy $75,340 · 855,000 BTC as of 20 Dec; ETF $75,771; IBIT $80,751; FBTC $75,128; GBTC $49,696), no console errors. ETH 4h: group and legend hidden. Selection restored after reload.
 - Phone 375×812: legend 101 px, five rows, readable, collapsible. Colours changed to mid tones for the light theme, but the light-theme screenshot did not switch, so contrast is not verified.
 - Not verified: Vercel route on production, per-fund holdings vs issuer sites.
@@ -22,7 +22,7 @@ Live · [Candle Wolf on Vercel](https://candle-wolf.vercel.app/) production `dpl
 ## Next
 
 - Owner: approve push + deploy. After deploy, first check https://candle-wolf.vercel.app/api/strategy-cost returns rows (only tested from a home IP).
-- Optional: GitHub workflow for the ETF CSV only if a runner can reach Farside (test with `workflow_dispatch` first); otherwise keep manual.
+- Watch the first scheduled ETF runs (Actions tab). The runner fetches Binance from data-api.binance.vision; if that is ever blocked from US runners, the rebuild step fails and nothing is committed.
 - From before: production hand-check of 1M, Heikin Ashi, VWAP band, CDC fixed; L-round items in [docs/tradingview-audit-2026-12-13.html](docs/tradingview-audit-2026-12-13.html).
 
 ## Still open from before

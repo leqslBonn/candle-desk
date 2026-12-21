@@ -24,6 +24,17 @@ const toDay = (iso: string) => Date.parse(iso + 'T00:00:00Z') / 1_000;
 const toPoints = (rows: readonly [string, number, number][]): HeldPoint[] =>
   rows.map(([day, value, held]) => ({ day: toDay(day), value, held }));
 
+// A GitHub workflow commits fresh ETF flows each morning, so the repository copy is newer than the
+// one bundled with the last deploy. Whichever has the later flow day wins.
+const etfSources = ['https://raw.githubusercontent.com/leqslBonn/candle-desk/main/public/btc-etf-costs.json', '/btc-etf-costs.json'];
+
+async function loadEtf() {
+  const files = (await Promise.allSettled(etfSources.map(async (source) => parseEtfCostFile(await getJson(source)))))
+    .flatMap((result) => (result.status === 'fulfilled' ? [result.value] : []));
+  if (!files.length) throw new Error('No ETF cost file');
+  return files.reduce((best, file) => (file.lastFlow > best.lastFlow ? file : best));
+}
+
 async function getJson(path: string) {
   const response = await fetch(path, { signal: AbortSignal.timeout(15_000), credentials: 'omit' });
   if (!response.ok) throw new Error(`${path} ${response.status}`);
@@ -121,7 +132,7 @@ export function bindTreasuryCosts(chart: IChartApi) {
     attempted = now;
     loading = true;
     paintLegend();
-    const [strategy, etf] = await Promise.allSettled([getJson('/api/strategy-cost'), getJson('/btc-etf-costs.json')]);
+    const [strategy, etf] = await Promise.allSettled([getJson('/api/strategy-cost'), loadEtf()]);
     const next = { ...payload };
     if (strategy.status === 'fulfilled') next.strategy = strategy.value?.rows;
     if (etf.status === 'fulfilled') next.etf = etf.value;

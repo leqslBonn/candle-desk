@@ -1,0 +1,51 @@
+name: Update ETF cost basis
+
+# Reads Farside's US spot bitcoin ETF flows, rebuilds public/btc-etf-costs.json and commits both files
+# when the table changed. The chart reads that JSON from raw.githubusercontent.com, so a commit is
+# enough: no deploy is needed. Farside fills each US trading day after the close (about 04:00 Bangkok);
+# the second run catches funds that report late. GitHub may start scheduled jobs late.
+on:
+  schedule:
+    - cron: '30 23 * * *' # 06:30 Bangkok
+    - cron: '30 3 * * *' # 10:30 Bangkok
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/update-etf-costs.yml
+      - scripts/fetch-farside.mjs
+      - scripts/build-etf-costs.mjs
+      - src/farside-html.ts
+      - src/etf-costs.ts
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-etf-costs
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Fetch Farside flows
+        id: farside
+        run: node scripts/fetch-farside.mjs
+      - name: Rebuild ETF cost file
+        if: steps.farside.outputs.changed == 'true'
+        run: node scripts/build-etf-costs.mjs
+      - name: Commit the new data
+        if: steps.farside.outputs.changed == 'true'
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add data/farside-btc-etf-flows.csv public/btc-etf-costs.json
+          git commit -m "Update ETF flows to $(tail -n 1 data/farside-btc-etf-flows.csv | cut -c1-10)"
+          git pull --rebase origin main
+          git push origin HEAD:main

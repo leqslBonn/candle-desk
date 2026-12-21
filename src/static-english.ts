@@ -72,7 +72,7 @@ export const staticEnglish: Readonly<Record<string, string>> = {
   "ต้นทุน ETF FBTC": "FBTC ETF cost basis",
   "ต้นทุน ETF GBTC": "GBTC ETF cost basis",
   "ETF รวม": "All ETFs",
-  "ETF: ประมาณจาก flow รายวัน": "ETF: estimated from daily flows",
+  "ETF: ประมาณจาก flow รายวัน · GBTC เดิมใช้ราคา 10 ม.ค. 2024": "ETF: estimated from daily flows · GBTC's pre-ETF coins at the 10 Jan 2024 price",
   "เงินไหลเข้าซื้อที่ราคาปิดรายวัน UTC เงินไหลออกขายที่ต้นทุนเฉลี่ย GBTC เหรียญก่อนเป็น ETF ใช้ราคาปิด 10 ม.ค. 2024": "Inflows buy at the UTC daily close; outflows sell at the average cost. GBTC's pre-ETF coins use the 10 Jan 2024 close.",
   "ขึ้น": "Up",
   "ลง": "Down",

@@ -17,7 +17,7 @@ const date = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', 
 const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
 const count = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
 const colors: Record<TreasuryCostKey, string> = {
-  strategy: '#f7931a', etf: '#c77dff', ibit: '#4cc9f0', fbtc: '#80ed99', gbtc: '#adb5bd',
+  strategy: '#f7931a', etf: '#c77dff', ibit: '#2ea8d6', fbtc: '#2fbf71', gbtc: '#8d99ae',
 };
 const dashed = new Set<TreasuryCostKey>(['ibit', 'fbtc', 'gbtc']);
 const toDay = (iso: string) => Date.parse(iso + 'T00:00:00Z') / 1_000;
@@ -32,7 +32,10 @@ async function getJson(path: string) {
 
 function parsePayload(payload: { strategy?: unknown; etf?: unknown }): Points {
   const points: Points = {};
-  if (validStrategyRows(payload.strategy)) points.strategy = toPoints(payload.strategy);
+  // An 8-K reports holdings as of the day before it is filed, so each figure is dated that day.
+  if (validStrategyRows(payload.strategy)) {
+    points.strategy = toPoints(payload.strategy).map((point) => ({ ...point, day: point.day - 86_400 }));
+  }
   if (payload.etf) {
     const file = parseEtfCostFile(payload.etf);
     for (const key of etfCostKeys) points[key] = toPoints(file.series[key]);
@@ -127,7 +130,8 @@ export function bindTreasuryCosts(chart: IChartApi) {
       payload = next;
       failed = strategy.status === 'rejected' || etf.status === 'rejected';
       if (!failed) fetched = Date.now();
-      try { localStorage.setItem(cacheKey, JSON.stringify({ at: Date.now(), payload })); }
+      // The stamp only advances when both sources loaded, so a reload retries a failed one at once.
+      try { localStorage.setItem(cacheKey, JSON.stringify({ at: fetched, payload })); }
       catch { /* Keep observations for the current page. */ }
     } catch { failed = true; }
     finally {

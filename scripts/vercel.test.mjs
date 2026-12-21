@@ -137,3 +137,32 @@ test('the shared Desk queries run on Postgres with isolated accounts, history, a
   assert.equal((await request('/api/state', 'google:1', { owner: 'google:1', operations: [] })).status, 429);
   assert.equal(await chargeWindow(DB, 'sync:GET:google:1', 120, minute, now + minute), 0);
 });
+
+test('Strategy cost is public, needs no database, refuses cache-busting queries and memoizes strategy.com', async (t) => {
+  const { resetStrategyCostMemo } = await import('../worker/strategy-cost.ts');
+  const realFetch = globalThis.fetch;
+  const previous = process.env.DATABASE_URL;
+  delete process.env.DATABASE_URL;
+  let calls = 0;
+  globalThis.fetch = async (input) => {
+    assert.equal(String(input), 'https://api.strategy.com/v2/btc/ledgerData');
+    calls++;
+    return Response.json({ data: [{ date: '2026-12-21', avg_btc_cost_usd: 75_340, btc_holdings: 855_000 }] });
+  };
+  resetStrategyCostMemo();
+  t.after(() => {
+    globalThis.fetch = realFetch;
+    resetStrategyCostMemo();
+    if (previous !== undefined) process.env.DATABASE_URL = previous;
+  });
+  const first = await vercel.fetch(new Request(`${origin}/api/candle?deskPath=strategy-cost`));
+  assert.equal(first.status, 200);
+  assert.match(first.headers.get('Cache-Control'), /s-maxage=3600/);
+  assert.deepEqual((await first.json()).rows, [['2026-12-21', 75_340, 855_000]]);
+  const busted = await vercel.fetch(new Request(`${origin}/api/candle?deskPath=strategy-cost&sample=1`));
+  assert.equal(busted.status, 400);
+  const again = await vercel.fetch(new Request(`${origin}/api/candle?deskPath=strategy-cost`));
+  assert.equal(again.status, 200);
+  assert.equal(calls, 1, 'a second request inside the memo window does not call strategy.com');
+  assert.equal((await vercel.fetch(new Request(`${origin}/api/candle?deskPath=strategy-cost`, { method: 'POST' }))).status, 405);
+});

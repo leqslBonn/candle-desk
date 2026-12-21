@@ -938,6 +938,6 @@ body[data-market-source="ecb"] .legend #close { color: var(--gold); }
 }
 #treasury-cost-strategy-value { color: #f7931a; }
 #treasury-cost-etf-value { color: #c77dff; }
-#treasury-cost-ibit-value { color: #4cc9f0; }
-#treasury-cost-fbtc-value { color: #80ed99; }
-#treasury-cost-gbtc-value { color: #adb5bd; }
+#treasury-cost-ibit-value { color: #2ea8d6; }
+#treasury-cost-fbtc-value { color: #2fbf71; }
+#treasury-cost-gbtc-value { color: #8d99ae; }

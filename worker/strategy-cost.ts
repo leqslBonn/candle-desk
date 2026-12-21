@@ -41,12 +41,11 @@ export function resetStrategyCostMemo() {
 }
 
 // strategy.com's ledger sends no CORS header, so the page reads it through this route.
-// The answer is the same for everyone: a CDN may keep it for an hour. Query strings are refused so
-// they cannot be used to skip that cache, and the instance memo limits calls to strategy.com.
+// The answer is the same for everyone: a CDN may keep it for an hour. Query strings are ignored (Vercel's
+// rewrite adds its own); a cache-busting query still reaches only the instance memo, not strategy.com.
 export async function strategyCostResponse(request: Request) {
   const noStore = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
   if (request.method !== 'GET') return new Response(null, { status: 405, headers: { ...noStore, Allow: 'GET' } });
-  if (new URL(request.url).search) return Response.json({ error: 'No query parameters' }, { status: 400, headers: noStore });
   try {
     const rows = await ledgerRows(Date.now());
     return Response.json({ source: 'strategy.com ledger (8-K filings)', rows }, {

@@ -36,9 +36,16 @@ jobs:
           node-version: 24
       - name: Fetch Farside flows
         id: farside
-        run: node scripts/fetch-farside.mjs
+        run: |
+          code=$(curl -s -o "$RUNNER_TEMP/farside.html" -w '%{http_code}' --max-time 30 --retry 2 --retry-delay 15 \
+            -A 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36' \
+            https://farside.co.uk/bitcoin-etf-flow-all-data/)
+          echo "Farside HTTP $code, $(wc -c < "$RUNNER_TEMP/farside.html") bytes"
+          test "$code" = 200
+          node scripts/fetch-farside.mjs "$RUNNER_TEMP/farside.html"
       - name: Rebuild ETF cost file
-        if: steps.farside.outputs.changed == 'true'
+        # Manual and push runs rebuild too, to prove the Binance step works; they commit only new flows.
+        if: steps.farside.outputs.changed == 'true' || github.event_name != 'schedule'
         run: node scripts/build-etf-costs.mjs
       - name: Commit the new data
         if: steps.farside.outputs.changed == 'true'

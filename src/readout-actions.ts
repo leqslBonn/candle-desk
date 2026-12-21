@@ -56,6 +56,8 @@ export function bindStaticReadoutActions() {
     ['rsi-values', 'RSI', ['study-rsi']],
     ['mvrv-legend', 'MVRV', ['study-mvrv']],
     ['btc-cost-legend', uiText('ต้นทุน BTC', "BTC cost basis"), ['study-btc-mean', 'study-btc-sth', 'study-btc-lth']],
+    ['treasury-cost-legend', uiText('ต้นทุน Strategy / ETF', 'Strategy / ETF cost basis'),
+      ['study-treasury-strategy', 'study-treasury-etf', 'study-treasury-ibit', 'study-treasury-fbtc', 'study-treasury-gbtc']],
     ['volume-profile-legend', 'Volume Profile', ['study-vp'], 'vp-rows'],
   ];
   for (const [id, label, studies, focus] of rows) {

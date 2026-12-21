@@ -228,6 +228,18 @@
             <small>ข้อมูล USD รายวัน · จัดตามช่วงกราฟ</small>
             <button id="btc-cost-retry" type="button" hidden>ลองใหม่</button>
           </div>
+          <div id="treasury-cost-legend" class="indicator-legend btc-cost-legend treasury-cost-legend" hidden>
+            <span id="treasury-cost-strategy" hidden>Strategy <strong id="treasury-cost-strategy-value">—</strong> <small id="treasury-cost-strategy-detail"></small></span>
+            <span id="treasury-cost-etf" hidden>ETF รวม <strong id="treasury-cost-etf-value">—</strong> <small id="treasury-cost-etf-detail"></small></span>
+            <span id="treasury-cost-ibit" hidden>IBIT <strong id="treasury-cost-ibit-value">—</strong> <small id="treasury-cost-ibit-detail"></small></span>
+            <span id="treasury-cost-fbtc" hidden>FBTC <strong id="treasury-cost-fbtc-value">—</strong> <small id="treasury-cost-fbtc-detail"></small></span>
+            <span id="treasury-cost-gbtc" hidden>GBTC <strong id="treasury-cost-gbtc-value">—</strong> <small id="treasury-cost-gbtc-detail"></small></span>
+            <span id="treasury-cost-status" role="status"></span>
+            <a href="https://www.strategy.com/purchases" target="_blank" rel="noopener">Strategy 8-K</a>
+            <a href="https://farside.co.uk/bitcoin-etf-flow-all-data/" target="_blank" rel="noopener">Farside</a>
+            <small title="เงินไหลเข้าซื้อที่ราคาปิดรายวัน UTC เงินไหลออกขายที่ต้นทุนเฉลี่ย GBTC เหรียญก่อนเป็น ETF ใช้ราคาปิด 10 ม.ค. 2024">ETF: ประมาณจาก flow รายวัน</small>
+            <button id="treasury-cost-retry" type="button" hidden>ลองใหม่</button>
+          </div>
           <div id="volume-profile-legend" class="indicator-legend volume-profile-legend" hidden>
             <span><strong>Volume Profile</strong> <span class="vp-up">ขึ้น</span> <span class="vp-down">ลง</span></span>
             <span id="vp-levels"></span>
@@ -504,6 +516,11 @@
           <label class="desk-check"><input id="study-btc-mean" type="checkbox"> True Market Mean</label>
           <label class="desk-check"><input id="study-btc-sth" type="checkbox"> Short-Term Holder Realized Price</label>
           <label class="desk-check"><input id="study-btc-lth" type="checkbox"> Long-Term Holder Realized Price</label>
+          <label class="desk-check"><input id="study-treasury-strategy" type="checkbox"> ต้นทุน Strategy (MSTR)</label>
+          <label class="desk-check"><input id="study-treasury-etf" type="checkbox"> ต้นทุน Spot BTC ETF รวม</label>
+          <label class="desk-check"><input id="study-treasury-ibit" type="checkbox"> ต้นทุน ETF IBIT</label>
+          <label class="desk-check"><input id="study-treasury-fbtc" type="checkbox"> ต้นทุน ETF FBTC</label>
+          <label class="desk-check"><input id="study-treasury-gbtc" type="checkbox"> ต้นทุน ETF GBTC</label>
         </fieldset>
       </div>
       <section class="desk-form study-preset-panel" aria-labelledby="study-preset-title">

@@ -19,6 +19,7 @@ import { bindBarCountdown } from './bar-countdown';
 import { bindAdvancedStudies, defaultCdcSettings } from './advanced-studies';
 import { bindMvrvStudy } from './mvrv-study';
 import { bindBtcCosts } from './btc-cost-study';
+import { bindTreasuryCosts } from './treasury-cost-study';
 import { bindVolumeProfile } from './volume-profile-study';
 import { defaultVolumeProfile } from './volume-profile';
 import { bindActiveStudies } from './active-studies';
@@ -248,17 +249,19 @@ const advanced = bindAdvancedStudies(chart, () => chartView.setData(visibleBars)
   (markers) => chartView.setMarkers(markers), (value) => formatPrice(value, currentMarket.digits));
 const mvrv = bindMvrvStudy(chart);
 const btcCosts = bindBtcCosts(chart);
+const treasuryCosts = bindTreasuryCosts(chart);
 const volumeProfile = bindVolumeProfile(chart, priceSeries,
   () => ({ market: currentMarket, interval: currentInterval, bars: visibleBars, replay: replay.active() }),
   (value) => formatPrice(value, currentMarket.digits));
 const studySetup = {
   setup: (): StudySetup => ({
-    ...advanced.setup(), mvrv: mvrv.enabled(), btcCosts: btcCosts.setup(), volumeProfile: volumeProfile.setup(),
+    ...advanced.setup(), mvrv: mvrv.enabled(), btcCosts: btcCosts.setup(), treasuryCosts: treasuryCosts.setup(), volumeProfile: volumeProfile.setup(),
   }),
   applySetup(value: StudySetup) {
     advanced.applySetup(value);
     mvrv.setEnabled(value.mvrv === true);
     btcCosts.apply(value.btcCosts);
+    treasuryCosts.apply(value.treasuryCosts);
     volumeProfile.apply(value.volumeProfile);
   },
 };
@@ -372,6 +375,7 @@ function paintHistory(candles: readonly Candle[], resetView = false) {
   chartView.setData(visibleBars);
   mvrv.setData(visibleBars);
   btcCosts.setData(visibleBars);
+  treasuryCosts.setData(visibleBars);
   volumeSeries.setData(hasBinanceBars(currentMarket) ? candles.map(volumePoint) : []);
   drawings.setBars(visibleBars);
   drawings.setCutoff(replay.active() ? visibleBars.at(-1)?.time : undefined);
@@ -395,6 +399,7 @@ function appendVisible(candle: Candle) {
   chartView.update(candle);
   mvrv.update(candle, visibleBars);
   btcCosts.update(candle, visibleBars);
+  treasuryCosts.update(candle, visibleBars);
   volumeProfile.refresh();
   if (hasBinanceBars(currentMarket)) volumeSeries.update(volumePoint(candle));
   indicators.update(candle);
@@ -636,6 +641,7 @@ function selectMarket(market: Market, interval: Interval, load = true) {
   advanced.setData([]);
   mvrv.setMarket(market.symbol, interval);
   btcCosts.setMarket(market.symbol, interval);
+  treasuryCosts.setMarket(market.symbol, interval);
   volumeProfile.setMarket(market);
   comparison.reset();
   chart.timeScale().applyOptions({ timeVisible: intervals[interval].seconds < 86_400 });
@@ -777,6 +783,7 @@ const rememberStudies = bindActiveStudies(desk, {
     advanced.applySetup(value.studies);
     mvrv.setEnabled(value.studies.mvrv === true);
     btcCosts.apply(value.studies.btcCosts);
+    treasuryCosts.apply(value.studies.treasuryCosts);
     volumeProfile.apply(value.studies.volumeProfile, value.volumeProfileSettings ?? defaultVolumeProfile);
     pine.apply(value.script, accountChanged);
     volumeToggle.setAttribute('aria-pressed', String(value.volume));

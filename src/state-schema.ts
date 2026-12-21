@@ -7,6 +7,7 @@ export const cdcTimeframes = ['1h', '4h', '1d', '1w'] as const;
 export type CdcTimeframe = typeof cdcTimeframes[number];
 import { validVolumeProfile, type VolumeProfileSettings } from './volume-profile';
 import { btcCostKeys, type BtcCostKey } from './btc-costs';
+import { treasuryCostKeys, type TreasuryCostKey } from './treasury-cost-keys';
 import { ratioLegs } from './ratio';
 import { capMarket } from './market-cap';
 
@@ -46,6 +47,7 @@ export interface StudySetup {
   rsi: boolean;
   mvrv?: boolean;
   btcCosts?: BtcCostKey[];
+  treasuryCosts?: TreasuryCostKey[];
   volumeProfile?: VolumeProfileSettings;
   enabled: AdvancedStudyKey[];
   settings: CdcSettings;
@@ -133,11 +135,13 @@ export function validCdcSettings(value: unknown): value is CdcSettings {
 
 function validStudySetup(value: unknown): value is StudySetup {
   if (!value || typeof value !== 'object') return false;
-  const { ema, rsi, mvrv, volumeProfile, btcCosts, enabled, settings, markers } = value as StudySetup;
+  const { ema, rsi, mvrv, volumeProfile, btcCosts, treasuryCosts, enabled, settings, markers } = value as StudySetup;
   return typeof ema === 'boolean' && typeof rsi === 'boolean' && typeof markers === 'boolean'
     && (mvrv === undefined || typeof mvrv === 'boolean')
     && (btcCosts === undefined || (Array.isArray(btcCosts) && btcCosts.length <= btcCostKeys.length
       && new Set(btcCosts).size === btcCosts.length && btcCosts.every((metric) => btcCostKeys.includes(metric))))
+    && (treasuryCosts === undefined || (Array.isArray(treasuryCosts) && treasuryCosts.length <= treasuryCostKeys.length
+      && new Set(treasuryCosts).size === treasuryCosts.length && treasuryCosts.every((metric) => treasuryCostKeys.includes(metric))))
     && (volumeProfile === undefined || validVolumeProfile(volumeProfile))
     && Array.isArray(enabled) && enabled.length <= advancedStudyKeys.length && new Set(enabled).size === enabled.length
     && enabled.every((study) => advancedStudyKeys.includes(study)) && validCdcSettings(settings);

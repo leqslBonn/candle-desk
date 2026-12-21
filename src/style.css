@@ -936,3 +936,8 @@ body[data-market-source="ecb"] .legend #close { color: var(--gold); }
   /* The slimmer header frees about 80 px: give it to the chart and keep the range buttons on screen. */
   .workspace-app .chart-stage { height: clamp(300px, calc(100svh - 215px), 850px); }
 }
+#treasury-cost-strategy-value { color: #f7931a; }
+#treasury-cost-etf-value { color: #c77dff; }
+#treasury-cost-ibit-value { color: #4cc9f0; }
+#treasury-cost-fbtc-value { color: #80ed99; }
+#treasury-cost-gbtc-value { color: #adb5bd; }

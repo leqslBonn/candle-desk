@@ -3,11 +3,11 @@ const storageKey = 'candle-desk.readouts.v1';
 // One row per indicator line, matching the stacked overlay in style.css.
 const rowSelector = ':is(#ema-values, #rsi-values, .study-line), :scope > .indicator-legend:not(#indicator-legend, #advanced-legend)';
 
-/** Collapses the indicator readouts to one labelled button. Phones start collapsed, since the text covers the candles there. */
+/** Collapses the indicator readouts to one labelled button. Touch screens start collapsed, since the text covers the candles there. */
 export function bindReadoutToggle(region: HTMLElement, button: HTMLButtonElement) {
   const count = button.querySelector<HTMLElement>('.readout-count')!;
   const word = button.querySelector<HTMLElement>('.readout-word')!;
-  let collapsed = matchMedia('(max-width: 720px)').matches;
+  let collapsed = matchMedia('(max-width: 720px), (pointer: coarse)').matches;
   try { collapsed = (localStorage.getItem(storageKey) ?? (collapsed ? 'collapsed' : 'expanded')) === 'collapsed'; }
   catch { /* The default for this screen size applies. */ }
 

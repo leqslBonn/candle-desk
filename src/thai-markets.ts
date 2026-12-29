@@ -19,9 +19,11 @@ const knownStocks = [
   ['GPSC', 'โกลบอล เพาเวอร์ ซินเนอร์ยี่', 'gpscgroup.com'], ['TOP', 'ไทยออยล์', 'thaioilgroup.com'],
 ] as const;
 
-// TradingView has no mark for these. Each site was matched to the listed company.
+// TradingView has no mark for the first five and a former company's mark for the rest. Each site was matched to the listed company.
 const issuerDomains = new Map(Object.entries({
   BANPU: 'banpu.com', FINNO: 'finnomena.com', FLE: 'front-line.co.th', QUICK: 'quick-transformation.com', TIPAK: 'tipak.co.th',
+  GST: 'gulfspacetech.com', ASTR: 'astr.co.th', TL: 'techleadnext.com', SPTX: 'sptx.co.th', RABBIT: 'rabbitholdings.co.th',
+  ALPHAX: 'alphadivisions.com', SMD100: 'smdrise.com', VIBE: 'vibe.co.th', GTV: 'gtv.co.th',
 }));
 
 const officialMarks = new Map(Object.entries({

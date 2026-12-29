@@ -10,7 +10,7 @@ Previous production `dpl_7DBdA8sx4PNizjVtrULdkpwc57Mg` = `c326d2b` (Strategy rou
 - 24 SET shares now open in our chart: หุ้นไทย dialog, stock search, favorites, layouts, drawings, `?symbol=PTT.BK`. Intervals 5m 15m 30m (60 days), 1h 4h (730 days), 1d 1w 1M 1y (all history, PTT from 2001). No alerts, compare, volume profile, second chart, SET index (Yahoo has no index history).
 - `/api/thai-stock` (`worker/thai-stock.ts`, worker + Vercel, no account or DB): allowlist, 60 s memo, 30 s backoff. Parsing and merging in `src/thai-candles.ts`, list in `src/thai-markets.ts`, feed in `src/thai-feed.ts`.
 - Checked on 8787: PTT 1d matches tradingvibe (38.80, +1.57 %, vol 79,556,904), all quick intervals except 1m, DELTA 1M, phone size, favorite, drawing after reload, back to BTC live. 54/54 tests, `build:vercel` passes.
-- Before deploy: owner must decide on the licence. The endpoint is unofficial and no public-display permission from Yahoo or SET was found (the earlier rule was free *with* permission). Not verified: Yahoo answering Vercel IPs, updates during market hours. Yahoo reports zero volume for the first intraday bar of a day.
+- **Owner decided 2026-12-29: local use only. Do not push or deploy `253a98b`** (any deploy of a later main would ship it; take it out or gate it first). The endpoint is unofficial and no public-display permission from Yahoo or SET was found (the earlier rule was free *with* permission). Not verified: Yahoo answering Vercel IPs, updates during market hours. Yahoo reports zero volume for the first intraday bar of a day.
 
 ## Treasury cost basis (local, owner asked 2026-12-21)
 

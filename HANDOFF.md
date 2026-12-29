@@ -1,8 +1,8 @@
 # Candle Wolf (Candle Desk)
 
-Last agent · Claude · 2026-12-29 Bangkok · Thai stock release ordered by the owner, deployment below.
-Verified live release (21 Dec) · production `dpl_xnfxMvJyNJHezRhNvu5AwRep9eoM` = `9b7d285` (includes Strategy route fix `46e91c6`). Checked on production: `/api/strategy-cost` 200 (132 rows, last 21 Dec $75,340 · 855,000 BTC), all 5 cost lines on BTC 1d, ETF JSON read from raw.githubusercontent.com (200).
-Previous production `dpl_7DBdA8sx4PNizjVtrULdkpwc57Mg` = `c326d2b` (Strategy route answered 400: Vercel's rewrite adds a query parameter). A git push does not deploy; deploy with the Vercel connector `create_deployment` (team `team_GnsAjrVeFLelWqAmiF7ZKfZZ`, project `prj_F1OwPDQZoU1PAjIyE55rOiGvoqP6`, gitSource github leqslBonn/candle-desk sha) only after the owner says so. The ETF workflow commits to main daily: pull before working.
+Last agent · Claude · 2026-12-29 Bangkok · production `dpl_GxnHi7SNCf7rkAU7LHF3i2ZbQ9ix` = `0bfc3a0` (Thai stocks, public). Checked live: Yahoo answers Vercel; PTT, KBANK, SE-ED, YGG, CPNREIT, S&J, F&D, L&E return candles, unknown symbols 400, Strategy route and `/api/ready` 200.
+Previous production `dpl_xnfxMvJyNJHezRhNvu5AwRep9eoM` = `9b7d285` (includes Strategy route fix `46e91c6`). Checked on production: `/api/strategy-cost` 200 (132 rows, last 21 Dec $75,340 · 855,000 BTC), all 5 cost lines on BTC 1d, ETF JSON read from raw.githubusercontent.com (200).
+Older production `dpl_7DBdA8sx4PNizjVtrULdkpwc57Mg` = `c326d2b` (Strategy route answered 400: Vercel's rewrite adds a query parameter). A git push does not deploy; deploy with the Vercel connector `create_deployment` (team `team_GnsAjrVeFLelWqAmiF7ZKfZZ`, project `prj_F1OwPDQZoU1PAjIyE55rOiGvoqP6`, gitSource github leqslBonn/candle-desk sha) only after the owner says so. The ETF workflow commits to main daily: pull before working.
 
 ## Thai stocks (owner asked 2026-12-29 to chart them "like tradingvibe.co")
 

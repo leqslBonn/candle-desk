@@ -122,7 +122,7 @@ export const staticEnglish: Readonly<Record<string, string>> = {
   "ปิดหุ้นไทย": "Close Thai stocks",
   "ค้นหาหุ้นไทย": "Search Thai stocks",
   "เช่น PTT หรือ กสิกรไทย": "e.g. PTT or KBANK",
-  "เลือกหุ้นเพื่อเปิดกราฟ SET บน TradingView": "Choose a stock to open its SET chart on TradingView",
+  "ราคาจาก Yahoo Finance ช้าประมาณ 15 นาที": "Prices from Yahoo Finance, delayed about 15 minutes",
   "ไม่พบหุ้นที่ตรงกับคำค้น": "No stocks match your search",
   "ปิดตลาด Forex": "Close Forex market",
   "อัตราอ้างอิงรายวันและสิ้นปีจาก ECB": "Daily and year-end ECB reference rates",

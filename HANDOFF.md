@@ -1,7 +1,16 @@
 # Candle Wolf (Candle Desk)
 
-Last agent · Claude · 2026-12-21 Bangkok · production `dpl_xnfxMvJyNJHezRhNvu5AwRep9eoM` = `9b7d285` (includes Strategy route fix `46e91c6`). Checked on production: `/api/strategy-cost` 200 (132 rows, last 21 Dec $75,340 · 855,000 BTC), all 5 cost lines on BTC 1d, ETF JSON read from raw.githubusercontent.com (200).
+Last agent · Claude · 2026-12-29 Bangkok · Thai stock charts are committed locally only: not pushed, not deployed.
+Verified live release (21 Dec) · production `dpl_xnfxMvJyNJHezRhNvu5AwRep9eoM` = `9b7d285` (includes Strategy route fix `46e91c6`). Checked on production: `/api/strategy-cost` 200 (132 rows, last 21 Dec $75,340 · 855,000 BTC), all 5 cost lines on BTC 1d, ETF JSON read from raw.githubusercontent.com (200).
 Previous production `dpl_7DBdA8sx4PNizjVtrULdkpwc57Mg` = `c326d2b` (Strategy route answered 400: Vercel's rewrite adds a query parameter). A git push does not deploy; deploy with the Vercel connector `create_deployment` (team `team_GnsAjrVeFLelWqAmiF7ZKfZZ`, project `prj_F1OwPDQZoU1PAjIyE55rOiGvoqP6`, gitSource github leqslBonn/candle-desk sha) only after the owner says so. The ETF workflow commits to main daily: pull before working.
+
+## Thai stocks (local, owner asked 2026-12-29 to chart them "like tradingvibe.co")
+
+- tradingvibe.co proxies Yahoo Finance (`PTT.BK`) through its own server and shows "15 min delayed". We call Yahoo ourselves; nothing of theirs is used.
+- 24 SET shares now open in our chart: หุ้นไทย dialog, stock search, favorites, layouts, drawings, `?symbol=PTT.BK`. Intervals 5m 15m 30m (60 days), 1h 4h (730 days), 1d 1w 1M 1y (all history, PTT from 2001). No alerts, compare, volume profile, second chart, SET index (Yahoo has no index history).
+- `/api/thai-stock` (`worker/thai-stock.ts`, worker + Vercel, no account or DB): allowlist, 60 s memo, 30 s backoff. Parsing and merging in `src/thai-candles.ts`, list in `src/thai-markets.ts`, feed in `src/thai-feed.ts`.
+- Checked on 8787: PTT 1d matches tradingvibe (38.80, +1.57 %, vol 79,556,904), all quick intervals except 1m, DELTA 1M, phone size, favorite, drawing after reload, back to BTC live. 54/54 tests, `build:vercel` passes.
+- Before deploy: owner must decide on the licence. The endpoint is unofficial and no public-display permission from Yahoo or SET was found (the earlier rule was free *with* permission). Not verified: Yahoo answering Vercel IPs, updates during market hours. Yahoo reports zero volume for the first intraday bar of a day.
 
 ## Treasury cost basis (local, owner asked 2026-12-21)
 
@@ -26,6 +35,6 @@ Previous production `dpl_7DBdA8sx4PNizjVtrULdkpwc57Mg` = `c326d2b` (Strategy rou
 
 ## Still open from before
 
-- Thai stocks paused per owner. Google OAuth External/Testing. Neon Free `iad1`. Optional `COINGECKO_DEMO_API_KEY`.
+- Google OAuth External/Testing. Neon Free `iad1`. Optional `COINGECKO_DEMO_API_KEY`.
 - Confirm the GitHub TOTAL sampler runs (`.github/workflows/sample-market-cap.yml`); public-repo schedules stop after 60 days without activity.
 - Real-phone speed, LINE/Facebook share previews, alert chime and notifications are unverified.

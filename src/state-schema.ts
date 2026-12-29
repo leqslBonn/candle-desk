@@ -10,6 +10,7 @@ import { btcCostKeys, type BtcCostKey } from './btc-costs';
 import { treasuryCostKeys, type TreasuryCostKey } from './treasury-cost-keys';
 import { ratioLegs } from './ratio';
 import { capMarket } from './market-cap';
+import { thaiMarket } from './thai-markets';
 
 export const drawingKinds = ['trend', 'horizontal', 'vertical', 'ray', 'rectangle', 'fibonacci', 'channel', 'extension', 'measure'] as const;
 export type DrawingKind = typeof drawingKinds[number];
@@ -167,7 +168,7 @@ function validLayoutChart(value: unknown, primary: boolean): value is LayoutChar
   if (!value || typeof value !== 'object') return false;
   const { symbol: pair, interval } = value as LayoutChart;
   if (typeof pair !== 'string' || !isInterval(interval)) return false;
-  return symbol.test(pair) || futuresSymbol.test(pair) || (primary && (ratioLegs(pair) !== undefined || capMarket(pair)?.symbol === pair
+  return symbol.test(pair) || futuresSymbol.test(pair) || (primary && (ratioLegs(pair) !== undefined || capMarket(pair)?.symbol === pair || Boolean(thaiMarket(pair))
     || ((interval === '1d' || interval === '1y') && Boolean(forexMarket(pair)))));
 }
 
@@ -199,7 +200,7 @@ export function validOperation(op: unknown): op is Operation {
       && typeof value.name === 'string' && value.name.trim().length > 0 && value.name.length <= 64
       && validStudySetup(value));
   }
-  if (!pair || (!chartSymbol(pair) && !forexMarket(pair))) return false;
+  if (!pair || (!chartSymbol(pair) && !forexMarket(pair) && !thaiMarket(pair))) return false;
   if (type === 'favorite') return !period && key === `favorite:${pair}` && (value === true || value === null);
   if (type === 'alert') {
     if (!symbol.test(pair)) return false;

@@ -6,6 +6,7 @@ import { ensureSecuritySchema } from './security-schema';
 import type { Database } from '../worker/alert-monitor';
 import { handleDeskApi } from '../worker/api';
 import { strategyCostResponse } from '../worker/strategy-cost';
+import { thaiStockResponse } from '../worker/thai-stock';
 
 const apiPaths = new Set(['/api/account', '/api/state', '/api/drawing-history', '/api/alerts/check', '/api/market-cap', '/api/ready']);
 const privateHeaders = { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' };
@@ -55,6 +56,7 @@ export default {
     }
     // Public market data that needs neither an account nor the database.
     if (url.pathname === '/api/strategy-cost') return strategyCostResponse(restored);
+    if (url.pathname === '/api/thai-stock') return thaiStockResponse(restored);
     if (!apiPaths.has(url.pathname)) return json({ error: 'Not found' }, 404);
 
     // Readiness and shared market-cap history need no account.

@@ -524,11 +524,10 @@ body[data-market-source="ecb"] .legend #close { color: var(--gold); }
 .market-source-switch { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: auto; padding: 7px 12px; border-top: 1px solid var(--rule); }
 .market-source-switch button { width: 100%; border: 1px solid var(--rule); background: var(--control); color: var(--text); border-radius: 6px; min-height: 33px; font-size: .875rem; }
 .thai-stock-list { max-height: min(50dvh, 430px); overflow-y: auto; padding-inline: 15px; margin-bottom: 12px; }
-.thai-stock-row { display: flex; align-items: center; gap: 9px; min-height: 42px; border-bottom: 1px solid var(--rule); }
+.thai-stock-row { width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; display: flex; align-items: center; gap: 9px; min-height: 42px; border-bottom: 1px solid var(--rule); }
 .thai-stock-row:hover { background: var(--hover); text-decoration: none; }
 .thai-stock-row .ticker-monogram { --ticker-hue: 217; flex-basis: 24px; height: 24px; }
 .thai-stock-row strong { display: inline-block; min-width: 64px; margin-right: 7px; }
-.thai-stock-row > :last-child { margin-left: auto; color: var(--muted); }
 .study-preset-panel { border-top: 1px solid var(--rule); }
 .study-preset-panel h3 { margin: 0; font-size: 1rem; }
 .study-preset-panel button:disabled { opacity: .48; cursor: default; }

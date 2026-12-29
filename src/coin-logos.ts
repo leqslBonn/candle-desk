@@ -1,6 +1,7 @@
 import { loadCoinLogoCatalog, validateCoinLogos } from './coin-logo-catalog';
 import snapshot from './coin-logo-snapshot.json';
 import type { Market } from './markets';
+import { isThai, thaiIssuer } from './thai-markets';
 import { commodityMark, flagMark, issuerMark, stockMark } from './market-marks';
 
 const key = 'candle-desk.coin-logos.v1';
@@ -47,6 +48,11 @@ export function startCoinLogoRefresh() {
 
 export function setMarketLogo(badge: HTMLElement, target: Market, eager = false) {
   const market = target.legs?.[0] ?? target;
+  if (isThai(market)) {
+    const { domain, officialImage } = thaiIssuer(market);
+    setBadgeLogo(badge, [officialImage ?? issuerMark(domain)], market.base[0], eager, true, false);
+    return;
+  }
   const flags = market.source === 'ecb';
   const stock = market.asset === 'stock';
   const sources = (flags ? [flagMark(market.base), flagMark(market.quote)]
@@ -54,10 +60,6 @@ export function setMarketLogo(badge: HTMLElement, target: Market, eager = false)
     .filter((source): source is string => Boolean(source));
   const fallback = flags ? '€' : market.source === 'cap' ? 'Σ' : market.base === 'BTC' ? '₿' : Array.from(market.base)[0] ?? '';
   setBadgeLogo(badge, sources, fallback, eager, stock, flags);
-}
-
-export function setIssuerLogo(badge: HTMLElement, domain: string, fallback: string, officialImage?: string) {
-  setBadgeLogo(badge, [officialImage ?? issuerMark(domain)], fallback, false, true, false);
 }
 
 function setBadgeLogo(badge: HTMLElement, sources: string[], fallback: string, eager: boolean, stock: boolean, flags: boolean) {

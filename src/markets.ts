@@ -11,7 +11,7 @@ export interface Market {
   tick: number;
   digits: number;
   quote?: string;
-  source?: 'ecb' | 'ratio' | 'cap' | 'futures';
+  source?: 'ecb' | 'ratio' | 'cap' | 'futures' | 'thai';
   legs?: readonly [Market, Market];
   /** Binance Futures TradFi contracts only: what the perpetual tracks. */
   asset?: 'stock' | 'commodity';
@@ -92,6 +92,11 @@ export function isFutures(market: Market) {
 /** Spot pairs and futures contracts both chart real Binance klines, volume included. */
 export function hasBinanceBars(market: Market) {
   return !market.source || market.source === 'futures';
+}
+
+/** Markets whose bars carry traded volume. Unlike hasBinanceBars, this says nothing about where the bars come from. */
+export function hasVolume(market: Market) {
+  return hasBinanceBars(market) || market.source === 'thai';
 }
 
 interface ExchangeSymbol {

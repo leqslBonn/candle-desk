@@ -4,6 +4,7 @@ import type { AlertMarketData } from '../src/alert-market-data';
 import { captureMarketCap, marketCapPage, pageSize } from './market-cap';
 import { chargeWindow } from './rate-window';
 import { strategyCostResponse } from './strategy-cost';
+import { thaiStockResponse } from './thai-stock';
 interface Env { DB: Database; coinGeckoKey?: string }
 
 const insert = `
@@ -170,6 +171,7 @@ async function alertMcp(request: Request, env: Env) {
 export async function handleDeskApi(request: Request, env: Env): Promise<Response | undefined> {
   const url = new URL(request.url);
   if (url.pathname === '/api/strategy-cost') return strategyCostResponse(request);
+  if (url.pathname === '/api/thai-stock') return thaiStockResponse(request);
   if (url.pathname === '/api/ready' && request.method === 'GET') {
     try {
       await Promise.all([

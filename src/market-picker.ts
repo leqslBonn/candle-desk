@@ -7,6 +7,7 @@ import { isWatchlistOrder, type WatchlistOrder } from './state-schema';
 import { coinLogoEvents, setMarketLogo } from './coin-logos';
 import { isRatio, parseRatioQuery, ratioDigits, ratioLegs, ratioMarket, type RatioMarket } from './ratio';
 import { capMarket, searchCaps } from './market-cap';
+import { isThai, thaiMarket, thaiMarkets } from './thai-markets';
 
 const priceFormats = new Map<number, Intl.NumberFormat>();
 const bigCap = new Set([
@@ -162,7 +163,7 @@ export function bindMarketPicker(
   /** Which section a market lives in; a ratio follows its first leg. */
   function sectionOf(market: Market): Section {
     const lead = isRatio(market) ? market.legs[0] : market;
-    return lead.asset ?? 'crypto';
+    return lead.asset ?? (isThai(lead) ? 'stock' : 'crypto');
   }
 
   function resolveRatio(legs: readonly [string, string]): RatioMarket | undefined {
@@ -179,6 +180,8 @@ export function bindMarketPicker(
     const legs = ratioLegs(symbol);
     if (legs) return resolveRatio(legs);
     if (isFuturesSymbol(symbol)) return futuresDirectory?.get(symbol);
+    const thai = thaiMarket(symbol);
+    if (thai) return thai;
     const cap = capMarket(symbol);
     return cap?.symbol === symbol ? cap : directory?.get(symbol);
   }
@@ -213,6 +216,12 @@ export function bindMarketPicker(
       value.title = uiText(`${market.name} จากราคาล่าสุด`, `${market.name} based on the latest prices`);
       kind.textContent = 'Ratio';
       kind.title = market.legs.some(isFutures) ? uiText('คำนวณจากราคาบน Binance Spot และ Futures', "Calculated from Binance Spot and Futures prices") : uiText('คำนวณจากสองคู่ USDT บน Binance Spot', "Calculated from two Binance Spot USDT pairs");
+    } else if (isThai(market)) {
+      text.textContent = market.base;
+      value.textContent = uiText('หุ้นไทย', "Thai stock");
+      value.title = market.name;
+      kind.textContent = 'SET';
+      kind.title = uiText('Yahoo Finance · ช้าประมาณ 15 นาที', "Yahoo Finance · Delayed about 15 minutes");
     } else {
       text.textContent = market.symbol;
       value.textContent = uiText('มูลค่าตลาด', "Market cap");
@@ -270,6 +279,7 @@ export function bindMarketPicker(
   }
 
   function matches(market: Market, query: string) {
+    if (isThai(market)) return market.base.includes(query) || market.symbol === query || market.name.toUpperCase().replace(/\s/g, '').includes(query);
     return market.symbol.includes(query) || pairName(market).replace('/', '').includes(query)
       || market.name.toUpperCase().replace(/\s/g, '').includes(query);
   }
@@ -294,7 +304,8 @@ export function bindMarketPicker(
     if (section !== 'crypto') found.set('crypto', tally(markets));
     for (const asset of ['stock', 'commodity'] as const) {
       if (asset === section || !futuresDirectory) continue;
-      found.set(asset, tally(Array.from(futuresDirectory.values()).filter((market) => market.asset === asset)));
+      found.set(asset, tally([...Array.from(futuresDirectory.values()).filter((market) => market.asset === asset),
+        ...(asset === 'stock' ? thaiMarkets : [])]));
     }
     return found;
   }
@@ -320,7 +331,9 @@ export function bindMarketPicker(
     const rows = query ? visible.filter((market) => matches(market, query)) : visible;
     const typedRatio = parseRatioQuery(search.value);
     const searchedRatio = typedRatio && resolveRatio(typedRatio);
-    const ratios: Market[] = searchedRatio ? [searchedRatio] : favoritesOnly && !query ? favoriteDerived() : [];
+    const ratios: Market[] = searchedRatio ? [searchedRatio] : favoritesOnly && !query ? favoriteDerived()
+      : asset === 'stock' && query ? thaiMarkets.filter((market) => matches(market, query)
+        && (!favoritesOnly || items[`favorite:${market.symbol}`] === true)) : [];
     const focused = list.contains(document.activeElement)
       ? (document.activeElement as HTMLButtonElement).dataset.symbol
       : undefined;
@@ -340,7 +353,7 @@ export function bindMarketPicker(
     nextFocus?.focus({ preventScroll: true });
     const text = sectionText[asset];
     summary.textContent = searchedRatio ? uiText(`อัตราส่วน ${searchedRatio.name}`, `${searchedRatio.name} ratio`)
-      : query ? uiText(`${rows.length} ผลการค้นหาใน${favoritesOnly ? uiText('รายการโปรด', "Favorites") : text.label}`, `${rows.length} search results in ${favoritesOnly ? uiText('รายการโปรด', "Favorites") : text.label}`)
+      : query ? uiText(`${rows.length + ratios.length} ผลการค้นหาใน${favoritesOnly ? uiText('รายการโปรด', "Favorites") : text.label}`, `${rows.length + ratios.length} search results in ${favoritesOnly ? uiText('รายการโปรด', "Favorites") : text.label}`)
       : favoritesOnly ? uiText(`${rows.length + ratios.length} ${text.noun}โปรด`, `${rows.length + ratios.length} favorite ${text.noun}`)
         : pool.length ? uiText(`${rows.length} ${text.noun} · ${asset === 'stock' ? stockGroupText[stockGroup] : uiText('เรียงตามมูลค่าซื้อขาย 24 ชม.', "Sorted by 24h trading value")} · ราคา Perp`, `${rows.length} ${text.noun} · ${asset === 'stock' ? stockGroupText[stockGroup] : uiText('เรียงตามมูลค่าซื้อขาย 24 ชม.', "Sorted by 24h trading value")} · Perpetual prices`)
           : uiText('กำลังจัดรายการ', "Preparing markets…");
@@ -519,7 +532,8 @@ export function bindMarketPicker(
     const typedRatio = parseRatioQuery(search.value);
     const ratio = typedRatio && (resolveRatio(typedRatio)?.symbol ?? typedRatio.join('/'));
     const match = results.find(({ dataset }) => dataset.symbol === ratio || dataset.symbol === query
-      || dataset.symbol === `${query}USDT` || dataset.symbol === `${query}USDT.P`);
+      || dataset.symbol === `${query}USDT` || dataset.symbol === `${query}USDT.P`)
+      ?? results.find(({ dataset }) => dataset.symbol === `${query}.BK`);
     const target = match ?? (results.length === 1 ? results[0] : undefined);
     if (!target) return;
     event.preventDefault();

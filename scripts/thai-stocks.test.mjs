@@ -109,3 +109,17 @@ test('the list covers SET and mai, and search puts the exact ticker first', asyn
   assert.equal(searchThai('kasikorn')[0].symbol, 'KBANK.BK');
   assert.equal(searchThai('zzzzzz').length, 0);
 });
+
+test('every Thai listing has a clean Thai name and a logo, and is found by ticker, Thai name or English name', async () => {
+  const [{ searchThai, thaiLogo, thaiMarkets }, { thaiStockList }] = await Promise.all([
+    import('../src/thai-markets.ts'), import('../src/thai-stock-list.ts'),
+  ]);
+  assert.ok(thaiMarkets.length >= 900);
+  for (const market of thaiMarkets) {
+    assert.match(market.name, /[ก-๙]/, market.base);
+    assert.doesNotMatch(market.name, /มหาชน|จำกัด|^บริษัท(?!หลักทรัพย์)/, market.base);
+    assert.match(thaiLogo(market) ?? '', /^https:\/\//, market.base);
+  }
+  assert.equal(thaiStockList.find(([symbol]) => symbol === 'EGCO')[3], 'ผลิตไฟฟ้า');
+  for (const text of ['TIDLOR', 'ติดล้อ', 'tidlor holdings']) assert.equal(searchThai(text)[0].base, 'TIDLOR');
+});

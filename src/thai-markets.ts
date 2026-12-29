@@ -1,8 +1,9 @@
+import { issuerMark } from './market-marks';
 import type { Market } from './markets';
 import { thaiStockList } from './thai-stock-list';
 import type { Interval } from './timeframes';
 
-// Thai names and logos for the best-known companies. Each domain identifies the issuer rather than an unrelated ticker with the same name.
+// Preferred Thai names and marks for the best-known companies; every other listing uses the generated list. Each domain identifies the issuer rather than an unrelated ticker with the same name.
 const knownStocks = [
   ['PTT', 'ปตท.', 'pttplc.com'], ['AOT', 'ท่าอากาศยานไทย', 'airportthai.co.th'],
   ['ADVANC', 'แอดวานซ์ อินโฟร์ เซอร์วิส', 'ais.co.th'], ['DELTA', 'เดลต้า อีเลคโทรนิคส์ (ประเทศไทย)', 'deltathailand.com'],
@@ -18,28 +19,41 @@ const knownStocks = [
   ['GPSC', 'โกลบอล เพาเวอร์ ซินเนอร์ยี่', 'gpscgroup.com'], ['TOP', 'ไทยออยล์', 'thaioilgroup.com'],
 ] as const;
 
+// TradingView has no mark for these. Each site was matched to the listed company.
+const issuerDomains = new Map(Object.entries({
+  BANPU: 'banpu.com', FINNO: 'finnomena.com', FLE: 'front-line.co.th', QUICK: 'quick-transformation.com', TIPAK: 'tipak.co.th',
+}));
+
 const officialMarks = new Map(Object.entries({
+  ITD: 'https://www.itd.co.th/images/shared/logo-footer.png',
   SCB: 'https://www.scbx.com/wp-content/uploads/2023/06/apple-touch-icon.webp',
   BAY: 'https://www.krungsri.com/getmedia/88619fad-764b-4582-b053-4b3acc50026f/logo-krungsri-m.webp?ext=.webp',
   SCC: 'https://www.scg.com/icon/favicon.ico',
   CPN: 'https://www.centralpattana.co.th/storage/favicon-cpn.jpg',
-  CRC: 'https://www.centralretail.com/storage/favicon-app.png',
+  CRC: 'https://s3-symbol-logo.tradingview.com/central-retail-corporation.svg',
   TOP: 'https://thaioilwebsite.s3.ap-southeast-1.amazonaws.com/wp-content/uploads/2025/10/30101948/cropped-Thaioil-Logo-1.jpg',
 }));
 
 /** Keyed like Yahoo Finance (`PTT.BK`). A colon would break saved keys such as `favorite:PTT.BK`. */
 const known = new Map<string, readonly [string, string, string]>(knownStocks.map((stock) => [stock[0], stock]));
-export const thaiMarkets: Market[] = thaiStockList.map(([base, name]) => ({
-  symbol: `${base}.BK`, base, quote: 'THB', name: known.get(base)?.[1] ?? name, digits: 2, tick: 0.01, source: 'thai',
+export const thaiMarkets: Market[] = thaiStockList.map(([base, , , thai]) => ({
+  symbol: `${base}.BK`, base, quote: 'THB', name: known.get(base)?.[1] ?? thai, digits: 2, tick: 0.01, source: 'thai',
 }));
 const bySymbol = new Map(thaiMarkets.map((market) => [market.symbol, market]));
 const boards = new Map(thaiStockList.map(([base, , board]) => [base, board]));
+const listLogos = new Map(thaiStockList.map(([base, , , , logo]) => [base, logo]));
 const englishNames = new Map(thaiStockList.map(([base, name]) => [base, name]));
 
 export function thaiMarket(symbol: string | undefined) { return symbol ? bySymbol.get(symbol) : undefined; }
 export function isThai(market: Market) { return market.source === 'thai'; }
-export function thaiIssuer(market: Market) {
-  return { domain: known.get(market.base)?.[2], officialImage: officialMarks.get(market.base) };
+/** One image address per listing: the issuer's own file, its site's mark, or TradingView's symbol logo. */
+export function thaiLogo(market: Market) {
+  const official = officialMarks.get(market.base);
+  if (official) return official;
+  const domain = known.get(market.base)?.[2] ?? issuerDomains.get(market.base);
+  if (domain) return issuerMark(domain);
+  const logo = listLogos.get(market.base);
+  return logo ? `https://s3-symbol-logo.tradingview.com/${logo}.svg` : undefined;
 }
 export function thaiBoard(market: Market) { return boards.get(market.base) ?? 'SET'; }
 

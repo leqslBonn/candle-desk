@@ -518,6 +518,8 @@ body[data-market-source="ecb"] .legend #close { color: var(--gold); }
 .has-coin-logo { color: transparent; background: transparent; border-color: transparent; }
 .has-coin-logo img { visibility: visible; }
 .has-stock-logo img { background: #fff; padding: 2px; }
+/* ITD publishes only a wide wordmark: show the round mark at its left end. */
+.has-stock-logo img[src*="itd.co.th"] { object-fit: cover; object-position: left; }
 .has-forex-flags img { inset: auto; width: 67%; height: 67%; object-fit: cover; border: 1px solid var(--rule); }
 .has-forex-flags img:first-child { left: 0; top: 0; }
 .has-forex-flags img:last-child { right: 0; bottom: 0; }
@@ -527,8 +529,9 @@ body[data-market-source="ecb"] .legend #close { color: var(--gold); }
 .thai-stock-row { width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; display: flex; align-items: center; gap: 9px; min-height: 42px; border-bottom: 1px solid var(--rule); }
 .thai-stock-row:hover { background: var(--hover); text-decoration: none; }
 .thai-stock-row .ticker-monogram { --ticker-hue: 217; flex-basis: 24px; height: 24px; }
-.thai-stock-row .thai-board { margin-left: auto; color: var(--muted); font-size: .8rem; }
+.thai-stock-row .thai-board { margin-left: auto; flex: none; color: var(--muted); font-size: .8rem; }
 .thai-stock-row strong { display: inline-block; min-width: 64px; margin-right: 7px; }
+@media (max-width: 720px) { .thai-stock-row { padding-block: 6px; } .thai-stock-row strong { display: block; } }
 .study-preset-panel { border-top: 1px solid var(--rule); }
 .study-preset-panel h3 { margin: 0; font-size: 1rem; }
 .study-preset-panel button:disabled { opacity: .48; cursor: default; }
@@ -716,6 +719,9 @@ body[data-market-source="ecb"] .legend #close { color: var(--gold); }
   display: inline-flex; align-items: center; gap: 2px; height: 15px; min-width: 17px; margin-bottom: 1px; padding: 0 3px;
   border: 1px solid var(--rule); border-radius: 3px; background: color-mix(in srgb, var(--chart-bg) 70%, transparent);
   color: var(--muted); font: inherit; font-size: .625rem; font-variant-numeric: tabular-nums; text-shadow: none;
+}
+@media (max-width: 720px), (pointer: coarse) {
+  .readout-toggle { gap: 5px; height: 28px; margin-block: 2px 3px; padding: 0 9px; border-radius: 6px; color: var(--text); font-size: .75rem; background: color-mix(in srgb, var(--chart-bg) 85%, transparent); }
 }
 .readout-toggle:hover { color: var(--text); border-color: var(--border-strong); }
 .readout-toggle svg { width: 9px; height: 9px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; transition: transform .15s; }

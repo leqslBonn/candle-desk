@@ -1,8 +1,8 @@
 import { loadCoinLogoCatalog, validateCoinLogos } from './coin-logo-catalog';
 import snapshot from './coin-logo-snapshot.json';
 import type { Market } from './markets';
-import { isThai, thaiIssuer } from './thai-markets';
-import { commodityMark, flagMark, issuerMark, stockMark } from './market-marks';
+import { isThai, thaiLogo } from './thai-markets';
+import { commodityMark, flagMark, stockMark } from './market-marks';
 
 const key = 'candle-desk.coin-logos.v1';
 const refreshInterval = 60 * 60_000;
@@ -49,8 +49,8 @@ export function startCoinLogoRefresh() {
 export function setMarketLogo(badge: HTMLElement, target: Market, eager = false) {
   const market = target.legs?.[0] ?? target;
   if (isThai(market)) {
-    const { domain, officialImage } = thaiIssuer(market);
-    setBadgeLogo(badge, officialImage ? [officialImage] : domain ? [issuerMark(domain)] : [], market.base[0], eager, true, false);
+    const logo = thaiLogo(market);
+    setBadgeLogo(badge, logo ? [logo] : [], market.base[0], eager, true, false);
     return;
   }
   const flags = market.source === 'ecb';

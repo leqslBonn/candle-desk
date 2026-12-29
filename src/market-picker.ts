@@ -7,7 +7,7 @@ import { isWatchlistOrder, type WatchlistOrder } from './state-schema';
 import { coinLogoEvents, setMarketLogo } from './coin-logos';
 import { isRatio, parseRatioQuery, ratioDigits, ratioLegs, ratioMarket, type RatioMarket } from './ratio';
 import { capMarket, searchCaps } from './market-cap';
-import { isThai, thaiMarket, thaiMarkets } from './thai-markets';
+import { isThai, searchThai, thaiBoard, thaiMarket } from './thai-markets';
 
 const priceFormats = new Map<number, Intl.NumberFormat>();
 const bigCap = new Set([
@@ -220,7 +220,7 @@ export function bindMarketPicker(
       text.textContent = market.base;
       value.textContent = uiText('หุ้นไทย', "Thai stock");
       value.title = market.name;
-      kind.textContent = 'SET';
+      kind.textContent = thaiBoard(market);
       kind.title = uiText('Yahoo Finance · ช้าประมาณ 15 นาที', "Yahoo Finance · Delayed about 15 minutes");
     } else {
       text.textContent = market.symbol;
@@ -279,7 +279,6 @@ export function bindMarketPicker(
   }
 
   function matches(market: Market, query: string) {
-    if (isThai(market)) return market.base.includes(query) || market.symbol === query || market.name.toUpperCase().replace(/\s/g, '').includes(query);
     return market.symbol.includes(query) || pairName(market).replace('/', '').includes(query)
       || market.name.toUpperCase().replace(/\s/g, '').includes(query);
   }
@@ -304,8 +303,13 @@ export function bindMarketPicker(
     if (section !== 'crypto') found.set('crypto', tally(markets));
     for (const asset of ['stock', 'commodity'] as const) {
       if (asset === section || !futuresDirectory) continue;
-      found.set(asset, tally([...Array.from(futuresDirectory.values()).filter((market) => market.asset === asset),
-        ...(asset === 'stock' ? thaiMarkets : [])]));
+      const hit = tally([...Array.from(futuresDirectory.values()).filter((market) => market.asset === asset)]);
+      if (asset === 'stock') {
+        const thai = searchThai(query);
+        hit.count += thai.length;
+        hit.exact ||= thai.some((market) => market.base === query);
+      }
+      found.set(asset, hit);
     }
     return found;
   }
@@ -332,8 +336,7 @@ export function bindMarketPicker(
     const typedRatio = parseRatioQuery(search.value);
     const searchedRatio = typedRatio && resolveRatio(typedRatio);
     const ratios: Market[] = searchedRatio ? [searchedRatio] : favoritesOnly && !query ? favoriteDerived()
-      : asset === 'stock' && query ? thaiMarkets.filter((market) => matches(market, query)
-        && (!favoritesOnly || items[`favorite:${market.symbol}`] === true)) : [];
+      : asset === 'stock' && query ? searchThai(query).filter((market) => !favoritesOnly || items[`favorite:${market.symbol}`] === true).slice(0, 50) : [];
     const focused = list.contains(document.activeElement)
       ? (document.activeElement as HTMLButtonElement).dataset.symbol
       : undefined;
@@ -533,7 +536,7 @@ export function bindMarketPicker(
     const ratio = typedRatio && (resolveRatio(typedRatio)?.symbol ?? typedRatio.join('/'));
     const match = results.find(({ dataset }) => dataset.symbol === ratio || dataset.symbol === query
       || dataset.symbol === `${query}USDT` || dataset.symbol === `${query}USDT.P`)
-      ?? results.find(({ dataset }) => dataset.symbol === `${query}.BK`);
+      ?? results.find(({ dataset }) => dataset.symbol?.replace('-', '') === `${query}.BK`);
     const target = match ?? (results.length === 1 ? results[0] : undefined);
     if (!target) return;
     event.preventDefault();

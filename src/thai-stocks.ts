@@ -1,6 +1,6 @@
 import { setMarketLogo } from './coin-logos';
 import type { Market } from './markets';
-import { thaiMarkets } from './thai-markets';
+import { searchThai, thaiBoard } from './thai-markets';
 
 export function bindThaiStocks(onSelect: (market: Market) => void) {
   const button = document.querySelector<HTMLButtonElement>('#markets-thai-stocks')!;
@@ -8,11 +8,17 @@ export function bindThaiStocks(onSelect: (market: Market) => void) {
   const search = document.querySelector<HTMLInputElement>('#thai-stock-search')!;
   const list = document.getElementById('thai-stock-list')!;
   const empty = document.getElementById('thai-stock-empty')!;
-  const rows = thaiMarkets.map((market) => {
+  // About 900 rows: each is built the first time it is shown.
+  const rows = new Map<Market, HTMLButtonElement>();
+
+  function rowFor(market: Market) {
+    const built = rows.get(market);
+    if (built) return built;
     const row = document.createElement('button');
     const badge = document.createElement('span');
     const name = document.createElement('span');
     const ticker = document.createElement('strong');
+    const board = document.createElement('span');
     row.type = 'button';
     row.className = 'thai-stock-row';
     badge.className = 'ticker-monogram';
@@ -20,30 +26,29 @@ export function bindThaiStocks(onSelect: (market: Market) => void) {
     setMarketLogo(badge, market);
     ticker.textContent = market.base;
     name.append(ticker, market.name);
-    row.append(badge, name);
+    board.className = 'thai-board';
+    board.textContent = thaiBoard(market);
+    row.append(badge, name, board);
     row.addEventListener('click', () => { onSelect(market); dialog.close(); });
-    return { row, label: `${market.base} ${market.name}`.toLowerCase() };
-  });
-
-  function filter() {
-    const term = search.value.trim().toLowerCase();
-    let visible = 0;
-    for (const { row, label } of rows) {
-      row.hidden = !label.includes(term);
-      if (!row.hidden) visible++;
-    }
-    empty.hidden = visible > 0;
+    rows.set(market, row);
+    return row;
   }
 
-  list.append(...rows.map(({ row }) => row));
+  function filter() {
+    const found = searchThai(search.value);
+    list.replaceChildren(...found.map(rowFor));
+    list.scrollTop = 0;
+    empty.hidden = found.length > 0;
+    return found;
+  }
+
   search.addEventListener('input', filter);
   search.addEventListener('keydown', (event) => {
     if (event.key !== 'Enter' || event.isComposing) return;
     event.preventDefault();
-    const term = search.value.trim().toLowerCase();
-    const exact = rows.find(({ label }) => label.startsWith(`${term} `));
-    const visible = rows.filter(({ row }) => !row.hidden);
-    (exact ?? (visible.length === 1 ? visible[0] : undefined))?.row.click();
+    if (!search.value.trim()) return;
+    const [first] = filter();
+    if (first) rowFor(first).click();
   });
   button.addEventListener('click', () => {
     const parentDialog = button.closest('dialog');

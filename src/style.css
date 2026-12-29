@@ -527,6 +527,7 @@ body[data-market-source="ecb"] .legend #close { color: var(--gold); }
 .thai-stock-row { width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; display: flex; align-items: center; gap: 9px; min-height: 42px; border-bottom: 1px solid var(--rule); }
 .thai-stock-row:hover { background: var(--hover); text-decoration: none; }
 .thai-stock-row .ticker-monogram { --ticker-hue: 217; flex-basis: 24px; height: 24px; }
+.thai-stock-row .thai-board { margin-left: auto; color: var(--muted); font-size: .8rem; }
 .thai-stock-row strong { display: inline-block; min-width: 64px; margin-right: 7px; }
 .study-preset-panel { border-top: 1px solid var(--rule); }
 .study-preset-panel h3 { margin: 0; font-size: 1rem; }

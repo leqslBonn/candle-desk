@@ -1,8 +1,9 @@
 import type { Market } from './markets';
+import { thaiStockList } from './thai-stock-list';
 import type { Interval } from './timeframes';
 
-// SET-listed companies. Each domain identifies the issuer rather than an unrelated ticker with the same name.
-const thaiStocks = [
+// Thai names and logos for the best-known companies. Each domain identifies the issuer rather than an unrelated ticker with the same name.
+const knownStocks = [
   ['PTT', 'ปตท.', 'pttplc.com'], ['AOT', 'ท่าอากาศยานไทย', 'airportthai.co.th'],
   ['ADVANC', 'แอดวานซ์ อินโฟร์ เซอร์วิส', 'ais.co.th'], ['DELTA', 'เดลต้า อีเลคโทรนิคส์ (ประเทศไทย)', 'deltathailand.com'],
   ['CPALL', 'ซีพี ออลล์', 'cpall.co.th'], ['CPAXT', 'ซีพี แอ็กซ์ตร้า', 'cpaxtra.com'],
@@ -27,16 +28,36 @@ const officialMarks = new Map(Object.entries({
 }));
 
 /** Keyed like Yahoo Finance (`PTT.BK`). A colon would break saved keys such as `favorite:PTT.BK`. */
-export const thaiMarkets: Market[] = thaiStocks.map(([base, name]) => ({
-  symbol: `${base}.BK`, base, quote: 'THB', name, digits: 2, tick: 0.01, source: 'thai',
+const known = new Map<string, readonly [string, string, string]>(knownStocks.map((stock) => [stock[0], stock]));
+export const thaiMarkets: Market[] = thaiStockList.map(([base, name]) => ({
+  symbol: `${base}.BK`, base, quote: 'THB', name: known.get(base)?.[1] ?? name, digits: 2, tick: 0.01, source: 'thai',
 }));
 const bySymbol = new Map(thaiMarkets.map((market) => [market.symbol, market]));
-const domains = new Map<string, string>(thaiStocks.map(([base, , domain]) => [base, domain]));
+const boards = new Map(thaiStockList.map(([base, , board]) => [base, board]));
+const englishNames = new Map(thaiStockList.map(([base, name]) => [base, name]));
 
 export function thaiMarket(symbol: string | undefined) { return symbol ? bySymbol.get(symbol) : undefined; }
 export function isThai(market: Market) { return market.source === 'thai'; }
 export function thaiIssuer(market: Market) {
-  return { domain: domains.get(market.base) ?? '', officialImage: officialMarks.get(market.base) };
+  return { domain: known.get(market.base)?.[2], officialImage: officialMarks.get(market.base) };
+}
+export function thaiBoard(market: Market) { return boards.get(market.base) ?? 'SET'; }
+
+const compact = (text: string) => text.toUpperCase().replace(/[\s/_-]/g, '');
+
+/** Shares matching a ticker or a Thai or English name: the exact ticker first, then tickers that start with the query. */
+export function searchThai(text: string) {
+  const query = compact(text);
+  if (!query) return thaiMarkets;
+  const rank = (market: Market) => {
+    const base = compact(market.base);
+    if (base === query || market.symbol === text.trim().toUpperCase()) return 0;
+    if (base.startsWith(query)) return 1;
+    if (base.includes(query)) return 2;
+    return compact(`${market.name} ${englishNames.get(market.base)}`).includes(query) ? 3 : 4;
+  };
+  return thaiMarkets.map((market) => ({ market, order: rank(market) })).filter(({ order }) => order < 4)
+    .sort((a, b) => a.order - b.order).map(({ market }) => market);
 }
 export function thaiQuoteUrl(market: Market) {
   return `https://finance.yahoo.com/quote/${encodeURIComponent(market.symbol)}`;

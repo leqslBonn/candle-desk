@@ -45,7 +45,8 @@ export function parseYahooChart(body: unknown, interval: ThaiSource): ThaiBars {
     else rows.push(row);
   });
   if (!rows.length) throw new Error('Empty Yahoo chart');
-  return { rows, marketTime: Number(result.meta.regularMarketTime) || rows.at(-1)![0] };
+  // Some funds keep a years-old quote time beside current bars.
+  return { rows, marketTime: Math.max(Number(result.meta.regularMarketTime) || 0, rows.at(-1)![0]) };
 }
 
 export function validThaiBars(value: unknown): value is ThaiBars {

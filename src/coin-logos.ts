@@ -50,7 +50,7 @@ export function setMarketLogo(badge: HTMLElement, target: Market, eager = false)
   const market = target.legs?.[0] ?? target;
   if (isThai(market)) {
     const { domain, officialImage } = thaiIssuer(market);
-    setBadgeLogo(badge, [officialImage ?? issuerMark(domain)], market.base[0], eager, true, false);
+    setBadgeLogo(badge, officialImage ? [officialImage] : domain ? [issuerMark(domain)] : [], market.base[0], eager, true, false);
     return;
   }
   const flags = market.source === 'ecb';

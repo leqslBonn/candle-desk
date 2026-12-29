@@ -4,7 +4,8 @@ import { thaiMarket, thaiSources, type ThaiSource } from '../src/thai-markets';
 const memoFor = 60_000;
 const failureBackoff = 30_000;
 interface Entry { bars?: ThaiBars; at: number; failedAt: number; pending?: Promise<ThaiBars> }
-// Bounded by the allowlist: 24 symbols by 5 intervals.
+/** The most recently used charts; about 900 symbols by 5 intervals would not fit in memory. */
+const memoSize = 60;
 const memo = new Map<string, Entry>();
 
 function yahooUrl(symbol: string, interval: ThaiSource, now: number) {
@@ -23,7 +24,9 @@ async function thaiBars(symbol: string, interval: ThaiSource): Promise<ThaiBars>
   const key = `${symbol}|${interval}`;
   const now = Date.now();
   const entry = memo.get(key) ?? { at: 0, failedAt: 0 };
+  memo.delete(key);
   memo.set(key, entry);
+  if (memo.size > memoSize) memo.delete(memo.keys().next().value!);
   if (entry.bars && now - entry.at < memoFor) return entry.bars;
   if (now - entry.failedAt < failureBackoff) throw new Error('Yahoo recently failed');
   entry.pending ??= (async () => {

@@ -97,3 +97,15 @@ test('the Thai stock route is public, allowlisted, memoized and backs off after 
   assert.equal((await get('symbol=AOT.BK&interval=1d')).status, 503);
   assert.equal(calls.length, 2, 'a failure is not retried at once');
 });
+
+test('the list covers SET and mai, and search puts the exact ticker first', async () => {
+  const { searchThai, thaiBoard, thaiMarket, thaiMarkets } = await import('../src/thai-markets.ts');
+  assert.ok(thaiMarkets.length > 850);
+  assert.ok(thaiMarkets.filter((market) => thaiBoard(market) === 'mai').length > 150);
+  for (const symbol of ['PTT.BK', 'S&J.BK', 'SE-ED.BK', 'CPNREIT.BK']) assert.ok(thaiMarket(symbol), symbol);
+  assert.equal(searchThai('or')[0].symbol, 'OR.BK');
+  assert.equal(searchThai('se-ed')[0].symbol, 'SE-ED.BK');
+  assert.equal(searchThai('กสิกร')[0].symbol, 'KBANK.BK');
+  assert.equal(searchThai('kasikorn')[0].symbol, 'KBANK.BK');
+  assert.equal(searchThai('zzzzzz').length, 0);
+});

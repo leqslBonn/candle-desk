@@ -30,9 +30,13 @@ export function parseYahooChart(body: unknown, interval: ThaiSource): ThaiBars {
   if (!Number.isFinite(offset)) throw new Error('Missing Yahoo time zone');
   const size = intervals[interval].seconds;
   const shift = interval === '1d' ? offset : 0;
+  // Overnight Yahoo blanks the close of the latest daily bar but still reports it as the market price of that day.
+  const day = (stamp: number) => Math.floor((stamp + offset) / 86_400);
+  const latestClose = (stamp: unknown, index: number) => interval === '1d' && index === times.length - 1
+    && typeof stamp === 'number' && day(stamp) === day(Number(result.meta.regularMarketTime)) ? result.meta.regularMarketPrice : null;
   const rows: ThaiRow[] = [];
   times.forEach((stamp: unknown, index: number) => {
-    const values = [quote.open?.[index], quote.high?.[index], quote.low?.[index], quote.close?.[index]];
+    const values = [quote.open?.[index], quote.high?.[index], quote.low?.[index], quote.close?.[index] ?? latestClose(stamp, index)];
     if (typeof stamp !== 'number' || !values.every((value) => typeof value === 'number' && Number.isFinite(value) && value > 0)) return;
     const [open, high, low, close] = values.map(round);
     const time = Math.floor((stamp + shift) / size) * size;

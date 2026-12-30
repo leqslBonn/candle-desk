@@ -29,6 +29,17 @@ test('Yahoo daily bars lose null rows and float noise and open at 00:00 UTC of t
   ]);
 });
 
+test('a latest daily bar without a close takes the market price of the same day only', () => {
+  const body = yahoo('1d', [
+    [at('2026-12-29T03:00:00Z'), 38.3, 38.8, 38.2, 38.8, 79],
+    [at('2026-12-30T03:00:00Z'), 38.8, 38.9, 38.6, null, 55],
+  ], at('2026-12-30T09:39:22Z'));
+  body.chart.result[0].meta.regularMarketPrice = 38.7;
+  assert.deepEqual(parseYahooChart(body, '1d').rows.at(-1), [at('2026-12-30T00:00:00Z'), 38.8, 38.9, 38.6, 38.7, 55]);
+  body.chart.result[0].meta.regularMarketTime = at('2026-12-29T09:39:22Z');
+  assert.equal(parseYahooChart(body, '1d').rows.length, 1);
+});
+
 test('the closing row joins its hour, and coarser answers than asked for are refused', () => {
   const body = yahoo('1h', [
     [at('2026-12-29T09:00:00Z'), 38.6, 38.7, 38.6, 38.7, 70],

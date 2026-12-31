@@ -1,8 +1,8 @@
 # Candle Wolf (Candle Desk)
 
-Last agent · Claude · 2026-12-31 Bangkok · production `dpl_A55M56LZQD4nxFT7GwHZzZ5dNoWE` = `9a4ec80` (Thai names, logos, labelled indicator toggle). Checked live: 915 rows with Thai names, first logos, GST and PTT candles, unknown symbol 400, Strategy route and `/api/ready` 200.
-**Committed, not deployed:** Yahoo blanks the close of the newest daily bar after hours, so the live 1d/1w/1M/1y charts lack 30 Dec; `src/thai-candles.ts` now fills it from the market price (57/57 tests, 8 listings checked). Needs the owner's word to deploy.
-Previous production `dpl_GxnHi7SNCf7rkAU7LHF3i2ZbQ9ix` = `0bfc3a0` (Thai stocks, public). Checked live: Yahoo answers Vercel; PTT, KBANK, SE-ED, YGG, CPNREIT, S&J, F&D, L&E return candles, unknown symbols 400, Strategy route and `/api/ready` 200.
+Last agent · Claude · 2026-12-31 Bangkok · production `dpl_BxydL18CBFqRiZbJF2ztb3hw7WN6` = `c7752ec` (newest Thai daily bar fixed: Yahoo blanks its close after hours, `src/thai-candles.ts` fills it from the market price; 7 listings show 30 Dec live, 57/57 tests).
+Previous production `dpl_A55M56LZQD4nxFT7GwHZzZ5dNoWE` = `9a4ec80` (Thai names, logos, labelled indicator toggle). Checked live: 915 rows with Thai names, first logos, GST and PTT candles, unknown symbol 400, Strategy route and `/api/ready` 200.
+Older production `dpl_GxnHi7SNCf7rkAU7LHF3i2ZbQ9ix` = `0bfc3a0` (Thai stocks, public). Checked live: Yahoo answers Vercel; PTT, KBANK, SE-ED, YGG, CPNREIT, S&J, F&D, L&E return candles, unknown symbols 400, Strategy route and `/api/ready` 200.
 Older production `dpl_xnfxMvJyNJHezRhNvu5AwRep9eoM` = `9b7d285` (includes Strategy route fix `46e91c6`). Checked on production: `/api/strategy-cost` 200 (132 rows, last 21 Dec $75,340 · 855,000 BTC), all 5 cost lines on BTC 1d, ETF JSON read from raw.githubusercontent.com (200).
 Older production `dpl_7DBdA8sx4PNizjVtrULdkpwc57Mg` = `c326d2b` (Strategy route answered 400: Vercel's rewrite adds a query parameter). A git push does not deploy; deploy with the Vercel connector `create_deployment` (team `team_GnsAjrVeFLelWqAmiF7ZKfZZ`, project `prj_F1OwPDQZoU1PAjIyE55rOiGvoqP6`, gitSource github leqslBonn/candle-desk sha) only after the owner says so. The ETF workflow commits to main daily: pull before working.
 

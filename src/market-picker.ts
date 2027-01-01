@@ -28,6 +28,15 @@ const groupNames: Record<Group, string> = { bigcap: 'Big Cap', fast: uiText('ซ
 /** Crypto, stocks and commodities never share one list: each section has its own rows, search and filters. */
 type Section = 'crypto' | FuturesAsset;
 const sections: Section[] = ['crypto', 'stock', 'commodity'];
+const sortLabels = {
+  base: uiText('ชื่อย่อ', 'symbol'),
+  price: uiText('ราคา', 'price'),
+  priceChange: uiText('ส่วนต่างราคา 24 ชม.', '24h price change'),
+  change: uiText('เปอร์เซ็นต์เปลี่ยนแปลง 24 ชม.', '24h percentage change'),
+};
+type SortColumn = keyof typeof sortLabels;
+type SortDirection = 'ascending' | 'descending';
+const marketSymbols = new Intl.Collator('en', { numeric: true });
 const sectionText: Record<Section, { title: string; column: string; search: string; label: string; noun: string }> = {
   crypto: { title: uiText('ตลาดคริปโต', "Crypto market"), column: uiText('คู่ USDT', "USDT pair"), search: uiText('ค้นหา เช่น ETH, SOL หรือ ETH/BTC', "Search e.g. ETH, SOL, or ETH/BTC"), label: uiText('คริปโต', "Crypto"), noun: uiText('คู่', "pairs") },
   stock: { title: uiText('หุ้น · Binance Futures', "Stocks · Binance Futures"), column: uiText('หุ้น · Perp', "Stock · Perp"), search: uiText('ค้นหาหุ้น เช่น NVDA, AAPL หรือ QQQ', "Search stocks e.g. NVDA, AAPL, or QQQ"), label: uiText('หุ้น', "Stocks"), noun: uiText('ตัว', "markets") },
@@ -67,6 +76,7 @@ export function bindMarketPicker(
   const size = document.getElementById('market-size')!;
   const search = document.querySelector<HTMLInputElement>('#market-search')!;
   const list = document.getElementById('market-list')!;
+  const sortButtons = document.querySelectorAll<HTMLButtonElement>('#market-columns [data-market-sort]');
   const summary = document.getElementById('market-summary')!;
   const note = document.getElementById('market-feedback')!;
   const retry = document.getElementById('markets-retry')!;
@@ -101,6 +111,7 @@ export function bindMarketPicker(
   let futuresFailed = false;
   let futuresLoading = false;
   let section: Section = 'crypto';
+  const sorts = new Map<Section, { column: SortColumn; direction: SortDirection }>();
   let stockGroup: StockGroup = 'tech';
   try {
     const savedSection = localStorage.getItem(sectionKey);
@@ -154,6 +165,12 @@ export function bindMarketPicker(
     return (isFuturesSymbol(symbol) ? futuresMarkets : markets).find((market) => market.symbol === symbol)?.price;
   }
 
+  function ratioPrice(first: Market, second: Market) {
+    const top = tickerPrice(first.symbol);
+    const bottom = tickerPrice(second.symbol);
+    return top && bottom ? top / bottom : undefined;
+  }
+
   /** A ratio leg: a spot pair, or a stock or commodity contract when no spot pair has that name. */
   function lookupLeg(leg: string) {
     if (isFuturesSymbol(leg)) return futuresDirectory?.get(leg);
@@ -170,9 +187,7 @@ export function bindMarketPicker(
     const first = lookupLeg(legs[0]);
     const second = lookupLeg(legs[1]);
     if (!first || !second) return;
-    const top = tickerPrice(first.symbol);
-    const bottom = tickerPrice(second.symbol);
-    return ratioMarket(first, second, top && bottom ? top / bottom : undefined);
+    return ratioMarket(first, second, ratioPrice(first, second));
   }
 
   function resolve(symbol: string): Market | undefined {
@@ -209,9 +224,7 @@ export function bindMarketPicker(
     kind.className = 'ratio-kind';
     if (isRatio(market)) {
       text.textContent = pairName(market);
-      const top = tickerPrice(market.legs[0].symbol);
-      const bottom = tickerPrice(market.legs[1].symbol);
-      const ratio = top && bottom ? top / bottom : undefined;
+      const ratio = ratioPrice(...market.legs);
       value.textContent = ratio === undefined ? '—' : formatPrice(ratio, ratioDigits(ratio));
       value.title = uiText(`${market.name} จากราคาล่าสุด`, `${market.name} based on the latest prices`);
       kind.textContent = 'Ratio';
@@ -272,6 +285,63 @@ export function bindMarketPicker(
     change.dataset.direction = direction(row.change);
     button.append(base, value, difference, change);
     return button;
+  }
+
+  function sortDirectionText(column: SortColumn, direction: SortDirection) {
+    if (column === 'base') return direction === 'ascending' ? uiText('ก → ฮ / A → Z', 'A → Z') : uiText('ฮ → ก / Z → A', 'Z → A');
+    return direction === 'ascending' ? uiText('น้อยไปมาก', 'low to high') : uiText('มากไปน้อย', 'high to low');
+  }
+
+  function nextSortDirection(column: SortColumn): SortDirection {
+    const sort = sorts.get(section);
+    if (sort?.column === column) return sort.direction === 'ascending' ? 'descending' : 'ascending';
+    return column === 'base' ? 'ascending' : 'descending';
+  }
+
+  function sortSummary() {
+    const sort = sorts.get(section);
+    if (!sort) return;
+    return uiText(`เรียงตาม${sortLabels[sort.column]} ${sortDirectionText(sort.column, sort.direction)}`,
+      `Sorted by ${sortLabels[sort.column]} (${sortDirectionText(sort.column, sort.direction)})`);
+  }
+
+  function renderRows(tickers: MarketTicker[], derived: Market[]) {
+    const sort = sorts.get(section);
+    const rows: (Market | MarketTicker)[] = [...derived, ...tickers];
+    if (sort) {
+      const { column, direction } = sort;
+      const sign = direction === 'ascending' ? 1 : -1;
+      if (column === 'base') {
+        rows.sort((a, b) => sign * marketSymbols.compare(a.base, b.base));
+      } else {
+        const values = new Map<Market, number>();
+        for (const market of rows) {
+          const value = 'price' in market ? market[column]
+            : column === 'price' && isRatio(market) ? ratioPrice(...market.legs) : undefined;
+          if (value !== undefined) values.set(market, value);
+        }
+        rows.sort((a, b) => {
+          const first = values.get(a);
+          const second = values.get(b);
+          if (first === undefined) return second === undefined ? 0 : 1;
+          if (second === undefined) return -1;
+          return sign * (first - second);
+        });
+      }
+    }
+
+    const focused = list.contains(document.activeElement)
+      ? (document.activeElement as HTMLButtonElement).dataset.symbol
+      : undefined;
+    const fragment = document.createDocumentFragment();
+    let nextFocus: HTMLButtonElement | undefined;
+    for (const row of rows) {
+      const button = 'price' in row ? tickerRow(row) : derivedRow(row);
+      fragment.append(button);
+      if (row.symbol === focused) nextFocus = button;
+    }
+    list.replaceChildren(fragment);
+    nextFocus?.focus({ preventScroll: true });
   }
 
   function normalized(value: string) {
@@ -337,28 +407,13 @@ export function bindMarketPicker(
     const searchedRatio = typedRatio && resolveRatio(typedRatio);
     const ratios: Market[] = searchedRatio ? [searchedRatio] : favoritesOnly && !query ? favoriteDerived()
       : asset === 'stock' && query ? searchThai(query).filter((market) => !favoritesOnly || items[`favorite:${market.symbol}`] === true).slice(0, 50) : [];
-    const focused = list.contains(document.activeElement)
-      ? (document.activeElement as HTMLButtonElement).dataset.symbol
-      : undefined;
-    const fragment = document.createDocumentFragment();
-    let nextFocus: HTMLButtonElement | undefined;
-    for (const ratio of ratios) {
-      const button = derivedRow(ratio);
-      fragment.append(button);
-      if (ratio.symbol === focused) nextFocus = button;
-    }
-    for (const row of rows) {
-      const button = tickerRow(row);
-      fragment.append(button);
-      if (row.symbol === focused) nextFocus = button;
-    }
-    list.replaceChildren(fragment);
-    nextFocus?.focus({ preventScroll: true });
+    renderRows(rows, ratios);
     const text = sectionText[asset];
+    const ordering = sortSummary() ?? (asset === 'stock' ? stockGroupText[stockGroup] : stockGroupText.all);
     summary.textContent = searchedRatio ? uiText(`อัตราส่วน ${searchedRatio.name}`, `${searchedRatio.name} ratio`)
       : query ? uiText(`${rows.length + ratios.length} ผลการค้นหาใน${favoritesOnly ? uiText('รายการโปรด', "Favorites") : text.label}`, `${rows.length + ratios.length} search results in ${favoritesOnly ? uiText('รายการโปรด', "Favorites") : text.label}`)
       : favoritesOnly ? uiText(`${rows.length + ratios.length} ${text.noun}โปรด`, `${rows.length + ratios.length} favorite ${text.noun}`)
-        : pool.length ? uiText(`${rows.length} ${text.noun} · ${asset === 'stock' ? stockGroupText[stockGroup] : uiText('เรียงตามมูลค่าซื้อขาย 24 ชม.', "Sorted by 24h trading value")} · ราคา Perp`, `${rows.length} ${text.noun} · ${asset === 'stock' ? stockGroupText[stockGroup] : uiText('เรียงตามมูลค่าซื้อขาย 24 ชม.', "Sorted by 24h trading value")} · Perpetual prices`)
+        : pool.length ? uiText(`${rows.length} ${text.noun} · ${ordering} · ราคา Perp`, `${rows.length} ${text.noun} · ${ordering} · Perpetual prices`)
           : uiText('กำลังจัดรายการ', "Preparing markets…");
     summary.classList.toggle('is-searching', Boolean(query));
     note.textContent = futuresFailed && !pool.length ? uiText('อัปเดตรายการจาก Binance Futures ไม่ได้', "Could not refresh the Binance Futures watchlist.")
@@ -371,6 +426,16 @@ export function bindMarketPicker(
   }
 
   function render() {
+    const sort = sorts.get(section);
+    for (const button of sortButtons) {
+      const column = button.dataset.marketSort as SortColumn;
+      const active = sort?.column === column;
+      const label = uiText(`เรียงตาม${sortLabels[column]}`, `Sort by ${sortLabels[column]}`);
+      button.title = `${label} · ${sortDirectionText(column, nextSortDirection(column))}`;
+      button.setAttribute('aria-label', active ? `${label} · ${sortDirectionText(column, sort.direction)}` : label);
+      button.setAttribute('aria-pressed', String(active));
+      button.querySelector('.market-sort-arrow')!.textContent = active ? (sort.direction === 'ascending' ? '↑' : '↓') : '↕';
+    }
     if (section !== 'crypto') {
       renderFutures(section);
       return;
@@ -384,27 +449,13 @@ export function bindMarketPicker(
       || market.name.toUpperCase().replace(/\s/g, '').includes(query));
     const searchedRatio = typedRatio && resolveRatio(typedRatio);
     const ratios: Market[] = searchedRatio ? [searchedRatio] : query ? searchCaps(query) : favoritesOnly ? favoriteDerived() : [];
-    const focused = list.contains(document.activeElement)
-      ? (document.activeElement as HTMLButtonElement).dataset.symbol
-      : undefined;
-    const fragment = document.createDocumentFragment();
-    let nextFocus: HTMLButtonElement | undefined;
-    for (const ratio of ratios) {
-      const button = derivedRow(ratio);
-      fragment.append(button);
-      if (ratio.symbol === focused) nextFocus = button;
-    }
-    for (const row of rows) {
-      const button = tickerRow(row);
-      fragment.append(button);
-      if (row.symbol === focused) nextFocus = button;
-    }
-    list.replaceChildren(fragment);
-    nextFocus?.focus({ preventScroll: true });
+    renderRows(rows, ratios);
+    const ordering = sortSummary() ?? (saved[group].length ? uiText('จัดลำดับเอง', 'Custom order')
+      : group === 'fast' ? uiText('เรียงตามขนาดการเปลี่ยนแปลง 24 ชม.', 'Sorted by 24h price change') : stockGroupText.all);
     summary.textContent = searchedRatio ? uiText(`อัตราส่วน ${pairName(searchedRatio)} · ${rows.length} คู่ที่ตรงด้วย`, `${pairName(searchedRatio)} ratio · ${rows.length} other matching pairs`)
       : query ? uiText(`${rows.length + ratios.length} ผลการค้นหาใน${favoritesOnly ? uiText('รายการโปรด', "Favorites") : uiText('คริปโต', "Crypto")}`, `${rows.length + ratios.length} search results in ${favoritesOnly ? uiText('รายการโปรด', "Favorites") : uiText('คริปโต', "Crypto")}`)
       : favoritesOnly ? uiText(`${visible.length + ratios.length} คู่โปรดในกลุ่ม`, `${visible.length + ratios.length} favorites in this group`)
-      : markets.length ? uiText(`${visible.length} คู่ · ${saved[group].length ? uiText('จัดลำดับเอง', "Custom order") : group === 'fast' ? uiText('เรียงตามขนาดการเปลี่ยนแปลง 24 ชม.', "Sorted by 24h price change") : uiText('เรียงตามมูลค่าซื้อขาย 24 ชม.', "Sorted by 24h trading value")}`, `${visible.length} pairs · ${saved[group].length ? uiText('จัดลำดับเอง', "Custom order") : group === 'fast' ? uiText('เรียงตามขนาดการเปลี่ยนแปลง 24 ชม.', "Sorted by 24h price change") : uiText('เรียงตามมูลค่าซื้อขาย 24 ชม.', "Sorted by 24h trading value")}`)
+      : markets.length ? uiText(`${visible.length} คู่ · ${ordering}`, `${visible.length} pairs · ${ordering}`)
         : uiText('กำลังจัดรายการคู่', "Preparing pairs…");
     summary.classList.toggle('is-searching', Boolean(query));
     note.textContent = failed ? uiText('อัปเดตรายการจาก Binance ไม่ได้', "Could not refresh the Binance watchlist.")
@@ -520,6 +571,14 @@ export function bindMarketPicker(
     }
   }
 
+  for (const button of sortButtons) {
+    button.addEventListener('click', () => {
+      const column = button.dataset.marketSort as SortColumn;
+      sorts.set(section, { column, direction: nextSortDirection(column) });
+      list.scrollTop = 0;
+      render();
+    });
+  }
   search.addEventListener('input', () => {
     list.scrollTop = 0;
     render();

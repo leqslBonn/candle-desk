@@ -494,6 +494,25 @@ body[data-market-source="ecb"] .legend #close { color: var(--gold); }
 }
 .market-columns > :first-child, .market-row > :first-child { text-align: left; }
 .market-columns { color: var(--muted); font-size: .8125rem; min-height: 30px; border-block: 1px solid var(--rule); }
+.market-columns button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 3px;
+  min-width: 0;
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+}
+.market-columns button:first-child { justify-content: flex-start; }
+.market-columns button > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.market-columns button:is(:hover, :focus-visible) { color: var(--text); background: var(--hover); outline-offset: -1px; }
+.market-columns button[aria-pressed="true"] { color: var(--text); font-weight: 700; }
+.market-sort-arrow { flex: none; font-size: .7rem; }
+.market-columns button[aria-pressed="true"] .market-sort-arrow { color: var(--gold); }
 .market-list { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--border-strong) var(--panel); }
 .market-row { min-height: 37px; border: 0; border-bottom: 1px solid var(--rule); background: transparent; color: var(--text); font-size: .8125rem; font-variant-numeric: tabular-nums; }
 .market-row:hover { background: var(--hover); }
@@ -589,7 +608,7 @@ body[data-market-source="ecb"] .legend #close { color: var(--gold); }
   .workspace:not(.watchlist-wide) #markets-favorites { flex-basis: 25px; }
   .workspace:not(.watchlist-wide) :is(.market-difference, .ratio-kind) { display: none; }
   .workspace:not(.watchlist-wide) :is(.market-columns, .market-row) {
-    grid-template-columns: minmax(41px, .8fr) minmax(61px, 1.22fr) minmax(43px, .95fr);
+    grid-template-columns: minmax(41px, .8fr) minmax(61px, 1.22fr) minmax(52px, .95fr);
     gap: 4px;
     padding-inline: 7px;
   }
@@ -799,7 +818,7 @@ body[data-market-source="ecb"] .legend #close { color: var(--gold); }
 }
 @media (min-width: 981px) {
   .workspace-app .workspace:not(.watchlist-wide) :is(.market-columns, .market-row) {
-    grid-template-columns: minmax(60px, 1.15fr) minmax(54px, 1fr) minmax(40px, .78fr);
+    grid-template-columns: minmax(60px, 1.15fr) minmax(54px, 1fr) minmax(52px, .78fr);
     gap: 3px;
     padding-inline: 6px;
     font-size: .75rem;

@@ -324,7 +324,12 @@
               <button id="markets-favorites" type="button" aria-pressed="false" aria-label="รายการโปรด" title="เฉพาะคู่โปรดในกลุ่ม">★</button>
             </div>
           </header>
-          <div class="market-columns" aria-hidden="true" id="market-columns"><span id="market-column-name">คู่ USDT</span><span>ราคา</span><span class="market-difference">Δ 24 ชม.</span><span>24 ชม. %</span></div>
+          <div class="market-columns" id="market-columns">
+            <button type="button" data-market-sort="base" aria-pressed="false"><span id="market-column-name">คู่ USDT</span><span class="market-sort-arrow" aria-hidden="true">↕</span></button>
+            <button type="button" data-market-sort="price" aria-pressed="false"><span>ราคา</span><span class="market-sort-arrow" aria-hidden="true">↕</span></button>
+            <button type="button" class="market-difference" data-market-sort="priceChange" aria-pressed="false"><span>Δ 24 ชม.</span><span class="market-sort-arrow" aria-hidden="true">↕</span></button>
+            <button type="button" data-market-sort="change" aria-pressed="false"><span>24 ชม. %</span><span class="market-sort-arrow" aria-hidden="true">↕</span></button>
+          </div>
           <div class="market-list" id="market-list" aria-label="รายการคู่คริปโต"></div>
           <div class="market-feedback">
             <span id="market-feedback" role="status">กำลังโหลดรายการจาก Binance…</span>

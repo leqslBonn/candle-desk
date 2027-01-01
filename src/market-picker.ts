@@ -22,6 +22,7 @@ const maximumWatchlistWidth = 520;
 const wideTableWidth = 304;
 const sectionKey = 'candle-desk.market-section.v1';
 const stockGroupKey = 'candle-desk.stock-group.v1';
+const watchlistSortKey = 'candle-desk.watchlist-sort.v1';
 const orderKey = 'watchlist:config';
 type Group = keyof WatchlistOrder;
 const groupNames: Record<Group, string> = { bigcap: 'Big Cap', fast: uiText('ซิ่ง', "Movers") };
@@ -36,6 +37,7 @@ const sortLabels = {
 };
 type SortColumn = keyof typeof sortLabels;
 type SortDirection = 'ascending' | 'descending';
+type WatchlistSort = { column: SortColumn; direction: SortDirection };
 const marketSymbols = new Intl.Collator('en', { numeric: true });
 const sectionText: Record<Section, { title: string; column: string; search: string; label: string; noun: string }> = {
   crypto: { title: uiText('ตลาดคริปโต', "Crypto market"), column: uiText('คู่ USDT', "USDT pair"), search: uiText('ค้นหา เช่น ETH, SOL หรือ ETH/BTC', "Search e.g. ETH, SOL, or ETH/BTC"), label: uiText('คริปโต', "Crypto"), noun: uiText('คู่', "pairs") },
@@ -111,7 +113,7 @@ export function bindMarketPicker(
   let futuresFailed = false;
   let futuresLoading = false;
   let section: Section = 'crypto';
-  const sorts = new Map<Section, { column: SortColumn; direction: SortDirection }>();
+  const sorts = new Map<Section, WatchlistSort>();
   let stockGroup: StockGroup = 'tech';
   try {
     const savedSection = localStorage.getItem(sectionKey);
@@ -119,6 +121,14 @@ export function bindMarketPicker(
     const savedGroup = localStorage.getItem(stockGroupKey);
     if (savedGroup === 'tech' || savedGroup === 'etf' || savedGroup === 'all') stockGroup = savedGroup;
   } catch { /* Start with crypto. */ }
+  try {
+    for (const name of sections) {
+      const [column, direction] = localStorage.getItem(`${watchlistSortKey}.${name}`)?.split(':') ?? [];
+      if (Object.hasOwn(sortLabels, column ?? '') && (direction === 'ascending' || direction === 'descending')) {
+        sorts.set(name, { column: column as SortColumn, direction });
+      }
+    }
+  } catch { /* Keep the default order when storage is unavailable. */ }
   let activeSymbol = 'BTCUSDT';
   let loading = false;
   let failed = false;
@@ -574,7 +584,10 @@ export function bindMarketPicker(
   for (const button of sortButtons) {
     button.addEventListener('click', () => {
       const column = button.dataset.marketSort as SortColumn;
-      sorts.set(section, { column, direction: nextSortDirection(column) });
+      const direction = nextSortDirection(column);
+      sorts.set(section, { column, direction });
+      try { localStorage.setItem(`${watchlistSortKey}.${section}`, `${column}:${direction}`); }
+      catch { /* Keep the sort for this session. */ }
       list.scrollTop = 0;
       render();
     });
